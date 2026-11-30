@@ -8,7 +8,7 @@ const i=arbol.indexOf('create function private.arbol_prever_experiencia'),f=arbo
 const migracion=readFileSync(new URL('../supabase/migrations/20261130120000_llaves_subida_nivel.sql',import.meta.url),'utf8').replace("notify pgrst,'reload schema';",'');
 let gm=true;
 try{
- await db.exec(`create role anon; create role authenticated; create schema private;
+ await db.exec(`create role anon; create role authenticated; create role service_role; create schema private;
   create table public.gm(activo boolean); insert into public.gm values(true);
   create function private.tienda_es_gm() returns boolean language sql as $$select activo from public.gm$$;
   create function private.arbol_acceso(bigint,boolean) returns void language sql as $$select$$;

@@ -55,7 +55,11 @@ begin
  return jsonb_build_object('creaciones',forja,'personajes',pjs);
 end;$$;
 revoke all on function private.llaves_reemplazar_atributo(text,text) from public,anon;
+-- El envoltorio público es security invoker: quien llama necesita ejecutar la función privada (el GM se comprueba dentro).
+grant execute on function private.llaves_reemplazar_atributo(text,text) to authenticated;
 create function public.llaves_reemplazar_atributo(p_de text,p_a text) returns jsonb language sql security invoker set search_path='' as $$select private.llaves_reemplazar_atributo(p_de,p_a)$$;
-grant execute on function public.llaves_reemplazar_atributo(text,text) to authenticated;
+-- Igual que el resto de RPC públicas: solo usuarios con sesión (el GM se comprueba dentro).
+revoke all on function public.llaves_reemplazar_atributo(text,text) from public,anon;
+grant execute on function public.llaves_reemplazar_atributo(text,text) to authenticated,service_role;
 notify pgrst,'reload schema';
 commit;
