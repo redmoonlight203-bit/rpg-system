@@ -64,7 +64,7 @@ test('fuera de turno solo se acepta una acción legendaria propia',async()=>{
  const r=await s.handler(req({operacion:"actuar",version:3,accion_id:"hab:h:leg",objetivo_id:"b"}));
  assert.equal(r.status,200);assert.equal(s.escrituras.length,1);
  const datos=s.escrituras[0].p_datos,a=datos.miembros.find(m=>m.id==='a');
- assert.equal(datos.actual,'b');assert.equal(a.gasto_acciones.legendaria,1);assert.ok(datos.miembros.find(m=>m.id==='b').vida<100);
+ assert.equal(datos.actual,'b');assert.equal(a.gasto_acciones.legendaria,1);assert.ok(datos.registro.some(l=>/Zarpa/.test(l)),'la Zarpa se resolvió (el servidor tira dados reales: puede fallar el golpe)');
  // Sin acciones legendarias no se ofrecen fuera de turno.
  const t=servidor({turno:false,legendaria:false});
  data=await (await t.handler(req({}))).json();assert.equal(data.puede_legendaria,false);
