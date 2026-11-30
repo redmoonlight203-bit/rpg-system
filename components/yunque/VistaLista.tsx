@@ -26,7 +26,7 @@ const SECCIONES:Seccion[]=[
 /** Sangría del bloque: módulos bajo su acción; condiciones y efectos según su anidamiento en la regla. */
 function nivel(n:Nodo):number{
  if(esNodoFicha(n.id))return n.id.split(':').length-1;
- if(n.animacionContexto)return n.animacionContexto==='regla'?1:2;
+ if(n.animacionContexto)return ['regla','pasiva','potenciador'].includes(n.animacionContexto)?1:2;
  if(n.tipo==='si')return n.ruta.filter(k=>k==='condicion'||k==='condiciones').length;
  if(n.tipo==='entonces')return 2+n.ruta.filter(k=>k==='exito'||k==='fallo').length;
  if(n.ruta[0]==='efectos'&&n.tipo!=='accion')return 1;

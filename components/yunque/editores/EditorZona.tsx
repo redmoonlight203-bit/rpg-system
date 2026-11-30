@@ -2,6 +2,7 @@
 // Editor del módulo «Zona» del Yunque: el área de la acción queda en el tablero (nube, niebla, campo…).
 // Se configura sin programar: duración, mantenimiento, bonos dentro por bando y qué pasa al disiparse.
 // El motor solo conoce la primitiva (lib/zonas.ts); la Nebulización es una combinación de estos campos.
+import {BotonAnimacionRegla} from './BotonesAnimacion';
 import {Fichas,Interruptor,Rueda,Texto,type Opcion} from '../Controles';
 import {ATRIBUTOS_ZONA,NOMBRE_ATRIBUTO_ZONA,COLORES_ZONA,ASPECTOS_ZONA,type AspectoZona,describirZona,validarZona,type ColorZona,type DefinicionZona,type DisipacionZona} from '../../../lib/zonas';
 import {CATALOGO_ESTADOS,definicionBase} from '../../../lib/estados';
@@ -51,6 +52,8 @@ export default function EditorZona({zona:z,onChange}:{zona:DefinicionZona;onChan
    <Interruptor etiqueta="Pueden evitarlo con una salvación" valor={!!d.salvacion} onChange={v=>setD({salvacion:v?{cd:12,atributo:'salvacion'}:undefined})}/>
    {d.salvacion&&<label className="yq-campo"><span>{"Dificultad"}</span><Rueda nombre="cd-zona" etiqueta="Dificultad" valor={d.salvacion.cd} min={1} max={40} onChange={cd=>setD({salvacion:{...d.salvacion!,cd:Math.round(cd)}})}/></label>}
   </div>}
+  <BotonAnimacionRegla titulo={`Zona · ${z.nombre||'sin nombre'}`} texto="Animación al disiparse" momento="Al disiparse la zona"
+   valor={z.animacion} onChange={animacion=>set({animacion})}/>
   {frase&&<p className="yq-frase" aria-live="polite">{frase}</p>}
   {error&&<p role="alert" className="yq-error">{error}</p>}
  </div>;

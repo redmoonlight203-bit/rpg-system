@@ -4,6 +4,7 @@
 import {Trash2} from 'lucide-react';
 import IconoYugen from '../../IconoYugen';
 import SelectorIconoYugen from '../../SelectorIconoYugen';
+import {BotonAnimacionRegla} from './BotonesAnimacion';
 import {Fichas,Rueda,Texto,Interruptor,type Opcion} from '../Controles';
 import EditorDefensas from './EditorDefensas';
 import {CAPAS_ESTADO,NOMBRE_CAPA,ICONO_CAPA,iconoEstado,iconoAutomatico,CATALOGO_ESTADOS,NOMBRE_PRIMITIVA,ICONO_PRIMITIVA,describirEstado,validarDefinicionEstado,type DefinicionEstado,type Primitiva,type TipoPrimitiva,type CategoriaEstado,type DuracionEstado} from '../../../lib/estados';
@@ -39,6 +40,8 @@ export default function EditorEstados({valor,onChange}:{valor:DefinicionEstado;o
   <details className="yq-estado-icono"><summary><IconoYugen id={iconoEstado(d)} size={22}/>Icono{d.icono?'':' (automático)'}</summary>
    <SelectorIconoYugen value={d.icono||''} automatico={iconoAutomatico(d)} onChange={icono=>set({icono:icono||undefined})}/>
   </details>
+  <BotonAnimacionRegla titulo={`Estado · ${d.nombre||'sin nombre'}`} texto="Animación al aplicarse" momento="Al aplicarse el estado"
+   valor={d.animacion} onChange={animacion=>set({animacion})}/>
   <Fichas etiqueta="Categoría" opciones={CATEGORIAS} valor={d.categoria} onChange={categoria=>set({categoria,subcategoria:categoria==='mental'?d.subcategoria||'control':undefined})} tono="arcano"/>
   {d.categoria==='mental'&&<Fichas etiqueta="Tipo de efecto mental" opciones={['control','miedo','ilusion','confusion','memoria','posesion'].map(s=>({valor:s,nombre:s.replace('ilusion','ilusión').replace('confusion','confusión').replace('posesion','posesión')}))} valor={d.subcategoria} onChange={subcategoria=>set({subcategoria})}/>}
   <label className="yq-campo"><span>Origen (inmunidades)</span><select value={d.origen||''} onChange={e=>set({origen:e.target.value||undefined})}><option value="">Sin origen elemental</option>{ELEMENTOS.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>

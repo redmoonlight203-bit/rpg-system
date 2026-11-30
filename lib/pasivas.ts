@@ -1,4 +1,6 @@
 import type {OrigenPlantilla} from './yunque-origen';
+import type {AnimacionRegla} from './vfx';
+import {animacionSueltaValida} from './estados';
 export type ReglaPasiva = {
   origen?: OrigenPlantilla;
   id: string;
@@ -25,6 +27,8 @@ export type ReglaPasiva = {
   elemento?: string;
   represalia_dados?: number;
   represalia_caras?: number;
+  /** Efecto visual que se reproduce sobre la criatura cada vez que la pasiva se activa. */
+  animacion?: AnimacionRegla;
 };
 export function validarPasivas(rs: ReglaPasiva[]) {
   if (rs.length > 20) return "Máximo veinte reglas.";
@@ -89,6 +93,8 @@ export function validarPasivas(rs: ReglaPasiva[]) {
       ].includes(r.elemento)
     )
       return "Elemento pasivo inválido.";
+    if (!animacionSueltaValida(r.animacion))
+      return `${r.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
   }
   return null;
 }

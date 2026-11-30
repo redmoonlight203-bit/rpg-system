@@ -219,7 +219,8 @@ export type Combatiente = {
 };
 export type CambioVida = {id:string;delta:number};
 export type MovimientoVisual = {id:string;desde:Posicion;hasta:Posicion;tipo?:"dash"|"salto"|"teletransporte"|"carrera"|"forzado"};
-export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number};
+/** `golpe`: capa de un potenciador que espera al impacto de la técnica en esa casilla. */
+export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number;golpe?:boolean};
 export type EventoVisual = {emisor?:string;action_id?:string;secuencia?:number;recibido_en?:number;creado_en?:number;vfx?:ConfiguracionVFX;geometria_vfx?:GeometriaVFX;movimientos?:MovimientoVisual[];transformaciones?:AparicionVisual[];activaciones?:AparicionVisual[];area?:Posicion[];id:string;nombre:string;dados:{caras:number;valor:number}[];resultado?:string;cambios_vida?:CambioVida[];animacion?:Efecto["animacion"];arma_visual?:import('./animaciones-armas').TipoAnimacionArma;esqueleto?:import('./esqueletos').Esqueleto;desde?:Posicion;hasta?:Posicion};
 export type Combate = {
   reaccion_pendiente?:SolicitudReaccion;
@@ -726,6 +727,7 @@ function aplicarDefinicion(c: Combate, t: Combatiente, d: DefinicionEstado, fuen
   let turnos = turnosIniciales(d, duracion);
   if (permiso === 'resiste' && turnos > 1) { turnos = Math.max(1, Math.floor(turnos / 2)); log(c, `${t.nombre} resiste ${d.nombre}: dura ${turnos} turno(s).`); }
   estado(t, d.id, d.nombre, turnos, bonosDefinicion(d), { ...(definicionBase(d.id) === d ? {} : { def: d }), ...(fuente ? { fuente } : {}), ...(d.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}), ...extras });
+  encolarActivacion(c, d.animacion, t);
   return true;
 }
 function estado(
@@ -783,6 +785,7 @@ function activarReglas(
 ) {
   for (const r of rs) {
     log(c, `${t.nombre}: ${r.nombre} (${r.evento}).`);
+    encolarActivacion(c, r.animacion, t);
     recuperar(t, r);
     progresoReglaPasiva(c,t,r,'activar_regla');
     if (a.id !== t.id && (r.represalia_dados || 0) > 0) {
@@ -1129,6 +1132,7 @@ function entrar(c: Combate, m: Combatiente, rng: RNG) {
   mantenerVisiones(c, m);
   for (const r of reglas(m))
     if (r.evento === "inicio_turno" && cumple(m, r)) {
+      encolarActivacion(c, r.animacion, m);
       recuperar(m, r);
       progresoReglaPasiva(c,m,r,'activar_regla');
       log(c, `${m.nombre}: ${r.nombre} al iniciar turno.`);
@@ -1225,6 +1229,19 @@ function iniciarInterno(c: Combate, rng: RNG) {
 // En cola solo durante la resolución. Nunca copiamos una animación del turno anterior.
 const activacionesPendientes=new WeakMap<Combate,AparicionVisual[]>();
 const geometriaPendiente=new WeakMap<Combate,GeometriaVFX>();
+/** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
+function encolarActivacion(c:Combate,animacion:{id?:unknown;escala?:unknown}|undefined,donde:Combatiente|Posicion|undefined,golpe=false){
+  if(!animacion||typeof animacion.id!=='string'||!/^[a-z0-9_-]{1,120}$/.test(animacion.id)||!donde)return;
+  let posicion:Posicion|undefined,tamano=1;
+  if('id' in donde){const p=posicionesTablero(c)[donde.id],h=huellaDe(donde);if(p){posicion={x:p.x+(h.ancho-1)/2,y:p.y+(h.alto-1)/2};tamano=Math.max(h.ancho,h.alto);}}
+  else posicion=donde;
+  const activaciones=activacionesPendientes.get(c)||[];
+  if(!posicion||activaciones.length>=24)return;
+  const escala=animacion.escala;
+  activaciones.push({id:String(activaciones.length),animacion:animacion.id,posicion,
+    escala:typeof escala==='number'&&Number.isFinite(escala)&&escala>=.5&&escala<=4?escala:Math.min(4,Math.max(1.5,tamano)+1),...(golpe?{golpe}:{})});
+  activacionesPendientes.set(c,activaciones);
+}
 function siguienteInterno(c: Combate, rng: RNG) {
   if (c.fase !== "en_curso") throw Error("Inicia el combate.");
   const n = copia(c),
@@ -1934,8 +1951,9 @@ function actuarBase(
   if (potenciadores.length) {
     if (e.efecto !== "dano") throw Error("Solo las técnicas de daño aceptan potenciadores.");
     const r = potenciar(e, rasgosDe(a), potenciadores);
-    e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}) };
+    e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}), ...(r.capas.length ? { capas_potenciador: r.capas } : {}) };
     extra = r.coste;
+    for (const capa of r.capas) if (capa.momento === 'lanzar') encolarActivacion(n, capa, a);
     for (const p of extra.recursos) { const d = recursosDe(a).find(x => x.id === p.id); if (!d || saldoRecurso(a, d) < p.cantidad) throw Error(`${p.nombre}: saldo insuficiente.`); }
   }
   const
@@ -2246,6 +2264,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
           ...(defEstado?.duracion.tipo === "hasta_su_turno" ? { inicio: true } : {}),
         },
       );
+      if (!legado) encolarActivacion(n, defEstado?.animacion, t);
       if (defEstado && primitivas(defEstado, "cesion_control").length) log(n, `${t.nombre} pierde el control: ${primitivas(defEstado, "cesion_control")[0].controlador === "gm" ? "el GM decide sus actos" : `${a.nombre} decide sus actos`}.`);
     } else {
       let v = Math.max(
@@ -2437,6 +2456,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     const blanco=t.posicion??posicionesTablero(n)[t.id];
     if(blanco)geometria.impactos.push(casillasHuella(t,blanco));
   }
+  for(const capa of e.capas_potenciador||[])if(capa.momento==='impacto')encolarActivacion(n,capa,t,true);
   emitirMotor(n, 'impactar', a, a, t, rng, e);
   const permiteEstados = !(supera && e.salvacion?.exito === "solo_estado");
   let total = 0, combo = false, tipoVulnerable = "";
@@ -2803,16 +2823,7 @@ function ejecutarRegla(c:Combate,yo:Combatiente,clave:string,r:Regla,actor:Comba
  if(!r.enfriamiento)m.proximos[clave]=yo.turnos;
  log(c,`${yo.nombre} · ${r.nombre}`);
  // Tras comprobar y pagar la regla, antes de que sus efectos cambien la posición o la forma.
- if(typeof r.animacion?.id==='string'&&/^[a-z0-9_-]{1,120}$/.test(r.animacion.id)){
-  const p=posicionesTablero(c)[yo.id],h=huellaDe(yo);
-  const activaciones=activacionesPendientes.get(c)||[];
-  if(p&&activaciones.length<24){
-   const escala=r.animacion.escala;
-   activaciones.push({id:String(activaciones.length),animacion:r.animacion.id,posicion:{x:p.x+(h.ancho-1)/2,y:p.y+(h.alto-1)/2},
-    escala:typeof escala==='number'&&Number.isFinite(escala)&&escala>=.5&&escala<=4?escala:Math.min(4,Math.max(1.5,h.ancho,h.alto)+1)});
-   activacionesPendientes.set(c,activaciones);
-  }
- }
+ encolarActivacion(c,r.animacion,yo);
  efectosMotor(r.efectos,ctx,clave);
  const [origen,id]=clave.split(':');
  if(id&&['pasiva','hab','equipo'].includes(origen))progresar(c,yo,'activar_regla',id);
@@ -2828,6 +2839,7 @@ function aplicarEstadoRegla(ctx:ContextoMotor,t:Combatiente,e:EfectoRegla,clave:
  if(permiso==='resiste'&&turnos>1){turnos=Math.max(1,Math.floor(turnos/2));log(ctx.c,`${t.nombre} resiste el estado: dura ${turnos} turno(s).`);}
  estado(t,def.id,nombre,turnos,bonosDefinicion(def),{...(e.estado_def?{def:e.estado_def}:{}),cd:12,atributo:'salvacion',fuente:ctx.yo.id,...(def.duracion.tipo==='hasta_su_turno'?{inicio:true}:{})});
  log(ctx.c,`${t.nombre} sufre ${nombre}.`);
+ encolarActivacion(ctx.c,def.animacion,t);
  return true;
 }
 function efectosMotor(efectos:EfectoRegla[],ctx:ContextoMotor,origen:string){
@@ -3589,6 +3601,8 @@ function disiparZona(n:Combate,z:ZonaActiva,rng:RNG,motivo:string){
   n.zonas=(n.zonas||[]).filter(x=>x.uid!==z.uid);
   if(!n.zonas.length)delete n.zonas;
   log(n,`${z.def.nombre} se disipa (${motivo}).`);
+  const celdas=z.celdas.map(k=>k.split(',').map(Number)).filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y));
+  if(celdas.length)encolarActivacion(n,z.def.animacion,{x:celdas.reduce((s,[x])=>s+x,0)/celdas.length,y:celdas.reduce((s,[,y])=>s+y,0)/celdas.length});
   const d=z.def.al_disiparse;if(!d)return;
   const def=definicionBase(d.estado);
   if(!def){log(n,`${z.def.nombre}: el estado «${d.estado}» no existe en el catálogo.`);return;}

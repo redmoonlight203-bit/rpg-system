@@ -15,6 +15,8 @@ import {normalizarReaccion,lineaCosteReaccion} from "./reacciones";
 import {leerOrigen,MENSAJE_ORIGEN} from "./yunque-origen";
 import {plantillaPorId} from "./yunque-plantillas";
 import {definicionBase,definicionAplicada,describirEstado,TIPOS_ESTADO_LEGADO} from "./estados";
+/** Un estado admite animación si tiene definición propia o es uno del catálogo con duración propia (no los antiguos con dados de la acción). */
+export const estadoAnimable=(e:Pick<Efecto,'estado_def'|'estado_tipo'>):boolean=>!!e.estado_def||!!definicionBase(e.estado_tipo)&&!TIPOS_ESTADO_LEGADO.includes(e.estado_tipo||'narrativo');
 /**
  * Grafo DERIVADO del Borrador (solo lectura): `aGrafo` nunca modifica `b`.
  * El Borrador es la única fuente de verdad; las ediciones son operaciones puras sobre él.
@@ -30,7 +32,7 @@ export type Nodo={id:string;tipo:TipoNodo;ruta:Ruta;titulo:string;frase:string;e
  /** Línea corta siempre visible bajo la frase (coste y usos de una reacción). */
  insignia?:string;
  /** Un editor contextual conserva su nodo mientras exista el dueño de los datos. */
- animacionContexto?:'etapas'|'regla'|'reaccion';
+ animacionContexto?:'etapas'|'regla'|'reaccion'|'pasiva'|'estado'|'zona'|'potenciador';
  /** Solo en acciones, reglas y pasivas desplegadas desde una plantilla. */
  plantilla?:SelloPlantilla;
  /** Acción «siempre activa» (defensas, rasgos, conceptos): se muestra y se agrupa como pasiva. */
@@ -69,10 +71,11 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   n.plantilla={id:o.plantilla,nombre:p?p.nombre:o.plantilla,version:o.version,huerfana:!p};
  };
  const cable=(d:string,pd:string,h:string,ph='entrada')=>{cables.push({id:`${d}:${pd}>${h}:${ph}`,desde:{nodo:d,puerto:pd},hasta:{nodo:h,puerto:ph}});};
- const animacionContextual=(padre:string,tipo:TipoNodo,ruta:Ruta,titulo:string,frase:string,contexto:NonNullable<Nodo['animacionContexto']>)=>{
-  const puerto=salida('animacion',['vfx'],'Animación');
+ const animacionContextual=(padre:string,tipo:TipoNodo,ruta:Ruta,titulo:string,frase:string,contexto:NonNullable<Nodo['animacionContexto']>,
+  propio?:{puerto:string;etiqueta:string;id:string})=>{
+  const puerto=salida(propio?.puerto??'animacion',['vfx'],propio?.etiqueta??'Animación');
   nodos.find(n=>n.id===padre)?.puertos.push(puerto);
-  const id=`vfx:${padre}`;
+  const id=propio?.id??`vfx:${padre}`;
   nodo(id,'vfx',ruta,titulo,frase,null,[entrada([tipo])]);
   nodos[nodos.length-1].animacionContexto=contexto;
   cable(padre,puerto.id,id);
@@ -123,11 +126,22 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   }
   if(e.transformacion)animacionContextual(`transformacion:${e.id}`,'transformacion',[...ruta,'transformacion'],'Animaciones de transformación','Entrada y aura por etapa.','etapas');
   if(reaccion?.principal&&!reaccion.esquiva_opuesta)animacionContextual(`reaccion:${e.id}`,'reaccion',ruta,'Animación de reacción','Efecto al activar la reacción.','reaccion');
+  if(e.efecto==='estado'&&!e.solo_pasivo&&estadoAnimable(e)){const a=(e.estado_def||definicionBase(e.estado_tipo))?.animacion;animacionContextual(`estado:${e.id}`,'estado',ruta,'Animación del estado',a?'Efecto al aplicarse el estado.':'Sin efecto: pulsa para elegir uno.','estado');}
   if(e.recurso)modulo('recurso','recurso','Recurso',`${e.recurso.nombre}: inicia en ${e.recurso.inicial}, cambia ${e.recurso.cambio}.`);
   if(e.vfx)modulo('vfx','vfx','Animación','Animación configurada.');
   if(e.tabla_armas)modulo('tabla_armas','tabla_armas','Tabla de armas',`d${e.tabla_armas.caras}: un arma por cara.`);
   if(e.vision)modulo('vision','vision','Visión',texto(()=>describirVision(e.vision!).resumen,'Ojo sin describir.'),fallo(()=>validarVision(e.vision)));
   if(e.zona)modulo('zona','zona','Zona',texto(()=>describirZona(e.zona!,id=>definicionBase(id)?.nombre||id),'Zona sin describir.'),fallo(()=>validarZona(e.zona)));
+  // Cada potenciador de un rasgo tiene su capa visual (al lanzar y en cada golpe), que crece con el gasto.
+  (Array.isArray(e.rasgo?.potenciadores)?e.rasgo.potenciadores:[]).forEach((p,k)=>{
+   if(!p?.id)return;
+   const capas=Object.keys(p.animacion||{}).length;
+   animacionContextual(id,'accion',[...ruta,'rasgo','potenciadores',k],`Animación · ${p.nombre||'Potenciador'}`,
+    capas?`${capas===2?'Al lanzar y en cada golpe':p.animacion?.lanzar?'Al lanzar':'En cada golpe'}; crece con lo que se gasta.`:'Sin capa: pulsa para elegir una.','potenciador',
+    {puerto:`potenciador:${p.id}`,etiqueta:`${p.nombre||'Potenciador'} · Animación`,id:`vfx:${id}:potenciador:${p.id}`});
+   const n=nodos[nodos.length-1];if(e.solo_pasivo)n.pasivo=true;
+  });
+  if(e.zona)animacionContextual(`zona:${e.id}`,'zona',[...ruta,'zona'],'Animación de la zona',e.zona.animacion?'Efecto al disiparse la zona.':'Sin efecto: pulsa para elegir uno.','zona');
   if(e.manifestacion)modulo('manifestacion','manifestacion','Manifestación',texto(()=>describirManifestacion(e.manifestacion!),'Manifestación sin describir.'),fallo(()=>validarManifestacion(e.manifestacion)));
   if(e.remoto)modulo('remoto','remoto','Vínculo remoto',texto(()=>describirAccionRemota(e.remoto!),'Sin describir.'),fallo(()=>validarAccionRemota(e.remoto)));
   if(e.cadena)modulo('cadena','cadena','Cadena',texto(()=>describirCadena(e.cadena!),'Cadena sin describir.'),fallo(()=>validarCadena(e.cadena)));
@@ -176,6 +190,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   nodo(id,'pasiva',['reglas_pasivas',i],p.nombre||'Pasiva',`${EVENTOS_PASIVA[p.evento]??p.evento}, ${CONDICIONES_PASIVA[p.condicion]??p.condicion}.`,fallo(()=>validarPasivas([p])),[entrada(['nucleo'])]);
   sellar(id,p);
   cable('nucleo','pasivas',id);
+  // Una pasiva permanente no «se activa»: solo las que reaccionan a un momento tienen animación.
+  if(p.evento!=='permanente'){animacionContextual(id,'pasiva',['reglas_pasivas',i],'Animación de pasiva',p.animacion?'Efecto al activarse la pasiva.':'Sin efecto: pulsa para elegir uno.','pasiva');nodos[nodos.length-1].pasivo=true;}
  });
  // Vínculos con otras creaciones
  const vincular=(grupo:string,creacionId:string,ruta:Ruta,etiqueta:string)=>{

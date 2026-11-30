@@ -9,6 +9,7 @@
  * Todo es configuración: la Nebulización es solo una combinación de estas piezas.
  * Módulo puro (el motor Edge lo incrusta).
  */
+import type {AnimacionRegla} from './vfx';
 export type ColorZona='azul'|'gris'|'blanco'|'violeta'|'dorado'|'rojo'|'verde';
 export const COLORES_ZONA:ColorZona[]=['azul','gris','blanco','violeta','dorado','rojo','verde'];
 /** Cómo se dibuja en el tablero: nube con volumen, tormenta con relámpagos, niebla baja o cúpula de energía. */
@@ -42,6 +43,8 @@ export type DefinicionZona={
  /** La acción solo crea la zona: no necesita objetivos en el área ni les aplica su efecto. */
  solo_zona?:boolean;
  al_disiparse?:DisipacionZona;
+ /** Efecto visual que se reproduce en el centro de la zona al disiparse. */
+ animacion?:AnimacionRegla;
  descripcion?:string;
 };
 export type ZonaActiva={uid:string;def:DefinicionZona;creador:string;bando:string;celdas:string[];restantes:number;
@@ -82,6 +85,8 @@ export function validarZona(z:DefinicionZona|undefined):string|null{
   if(d.salvacion&&(!entero(d.salvacion.cd,1,40)||typeof d.salvacion.atributo!=='string'||!d.salvacion.atributo))return 'Al disiparse: salvación inválida.';
  }
  if(z.descripcion!==undefined&&(typeof z.descripcion!=='string'||z.descripcion.length>300))return 'Descripción de zona demasiado larga.';
+ const a=z.animacion as {id?:unknown;escala?:unknown}|undefined;
+ if(a!==undefined&&(!a||typeof a!=='object'||typeof a.id!=='string'||!/^[a-z0-9_-]{1,100}$/.test(a.id)||a.escala!==undefined&&(typeof a.escala!=='number'||!Number.isFinite(a.escala)||a.escala<0.5||a.escala>4)))return 'Animación de la zona inválida.';
  return null;
 }
 const firma=(n:number)=>n>0?`+${n}`:`${n}`;
