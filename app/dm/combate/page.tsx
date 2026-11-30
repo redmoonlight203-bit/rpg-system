@@ -624,7 +624,9 @@ export default function CampoCombate() {
         const vinculo=await supabase.from('personajes').select('id')
           .eq('forja_origen_id',origenId).eq('forja_principal',true)
           .eq('estado_vida','vivo').eq('estado_aprobacion','aprobado').maybeSingle();
-        if(vinculo.error)throw Error(vinculo.error.message);
+        // Vercel puede publicar esta pantalla antes de que se aplique la migración.
+        if(vinculo.error&&!(vinculo.error.code==='42703'&&vinculo.error.message.includes('forja_principal')))
+          throw Error(vinculo.error.message);
         if(vinculo.data){
           const r=await supabase.rpc('combate_preparar_jugador',{p_personaje:vinculo.data.id});
           if(r.error)throw Error(r.error.message);

@@ -37,7 +37,7 @@ export default function ProgresoForja({id, etiquetas}: {id: string; etiquetas: R
     .select('id,nombre,nivel,exp_total,puntos_habilidad,atributos')
     .eq('forja_origen_id', id).eq('forja_principal', true)
     .eq('estado_vida','vivo').eq('estado_aprobacion','aprobado').maybeSingle<Ficha>();
-   if (fallo) throw fallo;
+   if (fallo && !(fallo.code === '42703' && fallo.message.includes('forja_principal'))) throw fallo;
    if (!ficha) {
     dialogo.current?.close();
     setProgreso(null);
