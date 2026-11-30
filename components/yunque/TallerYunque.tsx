@@ -3,7 +3,7 @@
 // de verdad; cada gesto es una Operacion pura (`aplicar`) y sus errores se muestran como aviso, nunca rompen.
 import {CatalogoReglas} from '../SelectorRegla';
 import {memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type Dispatch,type SetStateAction} from 'react';
-import {BookOpen,Hammer,LayoutList,Redo2,Undo2,Workflow} from 'lucide-react';
+import {BookOpen,Eye,EyeOff,Hammer,LayoutList,PenLine,Redo2,Undo2,Workflow} from 'lucide-react';
 import IconoYugen from '../IconoYugen';
 import {Runa,Sello} from '../ui/Juego';
 import Lienzo,{type ContenidoNodo,type GuiaPieza,type LienzoAPI} from './Lienzo';
@@ -12,6 +12,8 @@ import ArenaDolls from './ArenaDolls';
 import VistaLista from './VistaLista';
 import ResumenPlantillas from './ResumenPlantillas';
 import type {CambioPlantilla} from '../../lib/yunque-plantillas-vivas';
+import EditorNodoFicha,{GestionVariantes} from './EditorNodoFicha';
+import {enlaceDeVariante,esNodoFicha,idNodoVariante,varianteDeNodo,type DestinoPoder} from '../../lib/yunque-ficha';
 import CajonFicha from './CajonFicha';
 import {useBalanceBorrador} from './PruebaBalance';
 import {claveDe as claveHistorial,useHistorial} from './useHistorial';
@@ -40,11 +42,13 @@ import type {CondicionRegla,EfectoRegla} from '../../lib/reglas';
 import {ICONO_EFECTO_REGLA,ICONO_EVENTO,enlazableDe,piezasVinculo,planSoltar,probarSoltar,tipoPermitido,type Destino,type Pieza} from '../../lib/yunque-grimorio';
 import {nombreHueco,planEnlazar,type Enlazable} from '../../lib/yunque-vinculos';
 import {mensajeError} from '../../lib/errores';
-import {aGrafo,estabilizar,leerRuta,type Grafo,type Nodo,type TipoNodo} from '../../lib/yunque-grafo';
+import {aGrafo,estabilizar,leerRuta,ocultarRamaFicha,type Grafo,type Nodo,type TipoNodo} from '../../lib/yunque-grafo';
 import {aplicar,copiar,type Fragmento,type Operacion} from '../../lib/yunque-operaciones';
 import {NODO,disponer,guardarPosiciones,leerPosiciones,type Punto} from '../../lib/yunque-disposicion';
+import type {VarianteMonstruo} from '../../lib/monstruos';
 import type {Borrador} from '../../lib/yunque-borrador';
 import './yunque.css';
+import './ficha-yunque.css';
 
 export type {ContextoTaller,Creable} from './contexto';
 type Props={b:Borrador;setB:Dispatch<SetStateAction<Borrador>>;ctx:ContextoTaller;guardando:boolean;error:string;
@@ -52,7 +56,8 @@ type Props={b:Borrador;setB:Dispatch<SetStateAction<Borrador>>;ctx:ContextoTalle
  documento:string;mesa:Map<string,Suelto[]>;navegacion:React.ReactNode;onNuevo:()=>void;onEditarVinculo:(id:string)=>void;
  onGuardar:()=>Promise<boolean>|boolean;
  /** Crear una pieza nueva dentro del personaje (flujo `padre` de la Forja). */
- crearDentro?:(tipo:Creable,slot?:string)=>void;
+ crearDentro?:(tipo:Creable,slot?:string,destino?:DestinoPoder)=>void;
+ regreso?:DestinoPoder|null;nodoInicial?:string;
  /** El borrador es una pieza nueva creada dentro de un personaje (flujo `padre`): disposición propia y sin «Monstruos». */
  hijo?:boolean;
  /** Avisa a la Forja de que empieza otro borrador (p. ej. «Monstruos»): un guardado en curso ya no le da su `id`. */
@@ -87,13 +92,12 @@ const escribiendo=(t:EventTarget|null)=>{
 };
 const PASO_FLECHA=20;
 
-export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNuevo,onEditarVinculo,onGuardar,guardando,error,crearDentro,hijo=false,onNuevaSesion,faltantes:faltantesProp,cambiosPlantilla,onCerrarCambios}:Props){
+export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNuevo,onEditarVinculo,onGuardar,guardando,error,crearDentro,regreso,nodoInicial,hijo=false,onNuevaSesion,faltantes:faltantesProp,cambiosPlantilla,onCerrarCambios}:Props){
  // Lista por defecto en pantallas estrechas (sigue al ancho hasta que el GM elige una vista).
  const estrecha=useSyncExternalStore(suscribirAncho,esEstrecha,()=>false);
  const [vistaElegida,setVista]=useState<Vista|null>(null);
  const vista:Vista=vistaElegida??(estrecha?'lista':'lienzo');
  const [ficha,setFicha]=useState(false);
- const [anclaFicha,setAnclaFicha]=useState<string|null>(null);
  const botonFicha=useRef<HTMLButtonElement>(null);
  const listaCaja=useRef<HTMLDivElement>(null);
  const fuentesColeccion=useMemo(()=>ctx.creaciones.filter(c=>c.id!==b.id).map(c=>({reglas:c.reglas,efectos:c.configuracion_dados})),[ctx.creaciones,b.id]);
@@ -101,14 +105,17 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  const piezasEnlace=useMemo(()=>enlazables(ctx,b.id),[ctx,b.id]);
  const porId=useMemo(()=>new Map<string,EnlazableVista>(piezasEnlace.map(p=>[p.id,p])),[piezasEnlace]);
  // Solo lo que sigue en La Creación (aprobado): un vínculo a algo archivado se ve roto.
- const contextoGrafo=useMemo(()=>({creaciones:activas(ctx)}),[ctx]);
+ const monstruo=esMonstruoB(b,ctx);
+ const contextoGrafo=useMemo(()=>({creaciones:activas(ctx),monstruo,naturalezas:ctx.naturalezas}),[ctx,monstruo]);
  // El grafo conserva los nodos que no cambiaron (misma identidad): los nodos memorizados del lienzo no se repintan.
  const [derivado,setDerivado]=useState<{b:Borrador;ctx:typeof contextoGrafo;grafo:Grafo}>(()=>({b,ctx:contextoGrafo,grafo:aGrafo(b,contextoGrafo)}));
- let grafo=derivado.grafo;
+ let grafoCompleto=derivado.grafo;
  if(derivado.b!==b||derivado.ctx!==contextoGrafo){
-  grafo=estabilizar(derivado.grafo,aGrafo(b,contextoGrafo));
-  setDerivado({b,ctx:contextoGrafo,grafo});
+  grafoCompleto=estabilizar(derivado.grafo,aGrafo(b,contextoGrafo));
+  setDerivado({b,ctx:contextoGrafo,grafo:grafoCompleto});
  }
+ const [fichaOculta,setFichaOculta]=useState(false);
+ const grafo=useMemo(()=>fichaOculta?ocultarRamaFicha(grafoCompleto):grafoCompleto,[fichaOculta,grafoCompleto]);
  const clave=prefijoPosicion+(b.id||'nuevo:'+documento+(hijo?':hijo':''));
  // `persistir`: la disposición cambió y se escribe en localStorage (en un efecto, nunca dentro de un actualizador).
  const [guardadas,setGuardadas]=useState(()=>({clave,p:leerPosiciones(clave),persistir:false}));
@@ -123,7 +130,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  const [tamanos,setTamanos]=useState<Record<string,{w:number;h:number}>>({});
  const posiciones=useMemo(()=>disponer(grafo,guardadas.p,tamanos),[grafo,guardadas.p,tamanos]);
  const historial=useHistorial(b,setB,onNuevaSesion);
- const [eleccion,setSeleccion]=useState<string|null>('nucleo');
+ const [eleccion,setSeleccion]=useState<string|null>(nodoInicial||'nucleo');
  const [animacion,setAnimacion]=useState<{documento:string;accion:string|null;contexto?:string;etapa?:string}|null>(null);
  // Las piezas sin conectar se conservan al navegar dentro de la misma página.
  const [sueltosDe,setSueltosDe]=useState<{clave:string;lista:Suelto[]}>(()=>({clave,lista:hijo?[]:mesa.get(b.id||documento)||[]}));
@@ -256,8 +263,22 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   avisar(`«${pieza.nombre}» queda sin conectar: llévala hasta ${pieza.tipo==='si'?'una regla':pieza.tipo==='entonces'?'una regla o un efecto':'una acción'} para que forme parte de la creación.`,'info');
  }
  const faltantes=useCallback((id:string)=>faltantesProp?faltantesProp(id):faltantesDe(bRef.current,ctx,id),[faltantesProp,ctx]);
+ function destinoVariante(borrador:Borrador,item:Enlazable,destino:Destino|null){
+  if(!destino)return null;
+  const v=varianteDeNodo(borrador,destino.nodo);
+  if(!v)return null;
+  const nodo=destino.puerto?.startsWith('hueco:')?`${idNodoVariante(v.id)}:pieza:${destino.puerto.slice(6)}`:destino.nodo;
+  return {id:v.id,cambios:enlaceDeVariante(v,nodo,item)};
+ }
  /** Enlazar una creación de la colección: sobre un hueco de la figura va a ese hueco; en el núcleo o el vacío, a su sitio. */
  function enlazar(item:Enlazable,destino:Destino|null){
+  const variante=destinoVariante(bRef.current,item,destino);
+  if(variante){
+   if(!variante.cambios){avisar('Elige un espacio compatible o el nodo de poderes de la variante.');return;}
+   ejecutar([{op:'fijar',ruta:['monstruo'],valor:{...bRef.current.monstruo!,variantes:bRef.current.monstruo!.variantes.map(v=>v.id===variante.id?{...v,...variante.cambios}:v)}}],
+    undefined,`«${item.nombre}» se enlaza a la variante.`,destino!.nodo);
+   return;
+  }
   const slot=destino?.puerto?.startsWith('hueco:')?destino.puerto.slice(6):undefined;
   if(destino&&destino.nodo!=='nucleo'){avisar(`Suelta «${item.nombre}» sobre el núcleo o en un hueco de su figura.`);return;}
   const fallos=faltantes(item.id);
@@ -267,8 +288,9 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   const hueco=Object.entries((ops[0] as {valor:unknown}).valor as Record<string,string>).find(([,v])=>v===item.id)?.[0];
   ejecutar(ops,undefined,item.tipo==='habilidad'||item.tipo==='pasiva'?`«${item.nombre}» se suma a sus ${item.tipo==='habilidad'?'habilidades':'pasivas'}.`:`«${item.nombre}» equipada en ${nombreHueco(hueco??'')}.`,'nucleo');
  }
- function crear(tipo:Creable,slot?:string){
-  if(crearDentro)crearDentro(tipo,slot);
+ function crear(tipo:Creable,slot?:string,destino?:DestinoPoder){
+  if(crearDentro&&!hijo)crearDentro(tipo,slot,destino);
+  else if(hijo)avisar('Termina esta creación para continuar con el personaje.','info');
   else avisar('Crear una pieza dentro del personaje solo funciona desde La Forja.','info');
  }
  /** La lista también recibe piezas arrastradas: el bloque (o hueco) bajo el cursor es el destino. */
@@ -294,7 +316,8 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
    const sel=seleccion&&!seleccion.startsWith('suelto:')?{nodo:seleccion}:null;
    // Sin posición: los nodos conectados van a su sitio automático; una pieza suelta aparece en el centro de la vista.
    const c=api.centro();
-   soltarPieza(pieza,sel&&!enlazableDe(pieza)&&(pieza.clave==='modulo:vfx'?(!!contextoDeNodo(sel.nodo)||!!accionDeNodo(sel.nodo)):probarSoltar(bRef.current,pieza,sel))?sel:null,null,{x:Math.round(c.x-130),y:Math.round(c.y-60)});
+   const item=enlazableDe(pieza);
+   soltarPieza(pieza,sel&&(item?!!destinoVariante(bRef.current,item,sel)?.cambios:(pieza.clave==='modulo:vfx'?(!!contextoDeNodo(sel.nodo)||!!accionDeNodo(sel.nodo)):probarSoltar(bRef.current,pieza,sel)))?sel:null,null,{x:Math.round(c.x-130),y:Math.round(c.y-60)});
    return;
   }
   if(!api.dentro(pantalla.x,pantalla.y))return;
@@ -306,7 +329,11 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   const api=apiActual();
   if(!pieza||!pantalla||!api){setArrastre(null);return;}
   setArrastre(a=>{
-   const compatibles=a?.pieza===pieza?a.compatibles:enlazableDe(pieza)?new Set(['nucleo']):new Set(grafo.nodos.filter(n=>pieza.clave==='modulo:vfx'?(!!contextoDeNodo(n.id)||!!accionDeNodo(n.id)):probarSoltar(bRef.current,pieza,{nodo:n.id})).map(n=>n.id));
+   const item=enlazableDe(pieza);
+   const compatibles=a?.pieza===pieza?a.compatibles:item?new Set(['nucleo',...grafo.nodos.filter(n=>{
+    if(n.tipo==='equipo_variante')return item.tipo==='objeto';
+    return !!destinoVariante(bRef.current,item,{nodo:n.id})?.cambios;
+   }).map(n=>n.id)]):new Set(grafo.nodos.filter(n=>pieza.clave==='modulo:vfx'?(!!contextoDeNodo(n.id)||!!accionDeNodo(n.id)):probarSoltar(bRef.current,pieza,{nodo:n.id})).map(n=>n.id));
    const dentro=api.dentro(pantalla.x,pantalla.y);
    return {pieza,compatibles,dentro,sobre:dentro?api.destinoEn(pantalla.x,pantalla.y):null,punto:dentro?api.aMundo(pantalla.x,pantalla.y):null};
   });
@@ -321,6 +348,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  }
  /** Lleva la vista y el foco a un nodo (en el lienzo o en la lista) en cuanto se pinta elegido. */
  function enfocarNodo(id:string){
+  if(esNodoFicha(id))setFichaOculta(false);
   setSeleccion(id);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const el=vista==='lista'
@@ -352,6 +380,11 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   if(destino.startsWith('suelto:')){conectarSuelto(destino,{nodo:origen.nodo,puerto:origen.puerto});return;}
   if(grafo.cables.some(c=>c.desde.nodo===origen.nodo&&c.desde.puerto===origen.puerto&&c.hasta.nodo===destino))return;
   const n=grafo.nodos.find(x=>x.id===destino),o=grafo.nodos.find(x=>x.id===origen.nodo);if(!n||!o)return;
+  if((o.tipo==='poderes_variante'||o.tipo==='equipo_variante')&&n.tipo==='vinculo'){
+   const pieza=porId.get(String(leer(bRef.current,n.ruta)||''));
+   if(pieza)enlazar(pieza,{nodo:o.id});
+   return;
+  }
   if(o.tipo==='transformacion'&&origen.puerto.startsWith('poder:')){
    const forma=bRef.current.efectos[o.ruta[1] as number]?.transformacion;
    const accion=bRef.current.efectos[n.ruta[1] as number];
@@ -404,6 +437,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
    const sel=t?.matches('.yq-nodo[data-nodo]')?t.dataset.nodo!:seleccion;
    if(ctrl&&k==='v'){e.preventDefault();pegarNodo();return;}
    if(!sel)return;
+   if(esNodoFicha(sel)&&(ctrl||e.key==='Delete'))return;
    // Con texto seleccionado, Ctrl+C copia el texto como siempre.
    if(ctrl&&k==='c'){if(sel.startsWith('suelto:')||window.getSelection()?.toString())return;e.preventDefault();copiarNodo(sel);return;}
    if(ctrl&&k==='d'){e.preventDefault();if(!sel.startsWith('suelto:')&&sel!=='nucleo')ejecutar([{op:'duplicar',nodo:sel}]);return;}
@@ -427,20 +461,25 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  useEffect(()=>{const f=(e:KeyboardEvent)=>teclas.current(e);window.addEventListener('keydown',f);return ()=>window.removeEventListener('keydown',f);},[]);
 
  const balance=useBalanceBorrador(b,ctx);
- /** Abre el cajón Ficha y lleva el foco dentro (o a la sección `ancla`); al cerrarlo, el foco vuelve a quien lo abrió. */
+ /** Al cerrar el cuaderno, el foco vuelve a quien lo abrió. */
  const abridor=useRef<HTMLElement|null>(null);
- function abrirFicha(ancla?:string){
+ function abrirFicha(){
   if(!ficha)abridor.current=document.activeElement instanceof HTMLElement&&!document.activeElement.closest('#yq-ficha')?document.activeElement:null;
-  setFicha(true);setAnclaFicha(ancla??null);
+  setFicha(true);
  }
  function cerrarCajon(){
   setFicha(false);
   const a=abridor.current;abridor.current=null;
   (a?.isConnected?a:botonFicha.current)?.focus();
  }
+ function editarVariante(id:string,cambios:Partial<VarianteMonstruo>){
+  const variantes=bRef.current.monstruo?.variantes;
+  if(!variantes?.some(v=>v.id===id))return;
+  patchFicha({monstruo:{...bRef.current.monstruo!,variantes:variantes.map(v=>v.id===id?{...v,...cambios}:v)}});
+ }
  const patchFicha=(p:Partial<Borrador>)=>{ejecutar(Object.entries(p).map(([k,v])=>({op:'fijar',ruta:[k],valor:v})));};
  const piezasColeccion=useMemo(()=>b.tipo==='personaje'?piezasVinculo(piezasEnlace,{id:b.id,nombre:b.nombre},ctx.creaciones):[],[b.tipo,b.id,b.nombre,piezasEnlace,ctx.creaciones]);
- const errores=grafo.nodos.filter(n=>n.error);
+ const errores=grafoCompleto.nodos.filter(n=>n.error);
  const lleva:TipoNodo[]=b.tipo==='objeto'?[...(NUCLEO_LLEVA[b.tipo]||[]),'artefacto']:(NUCLEO_LLEVA[b.tipo]||[]);
  const agregar=(tipo:TipoNodo)=>operar({op:'agregar',tipo,padre:'nucleo'});
  const marco=useRef(0);
@@ -476,6 +515,8 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   if(!dentro)return {texto:vista==='lista'?'Suéltala sobre un bloque de la lista':'Suéltala en el lienzo',tono:'neutro'};
   const item=enlazableDe(pieza);
   if(item){
+   const variante=destinoVariante(b,item,sobre);
+   if(variante)return variante.cambios?{texto:'Se enlaza a la variante',tono:'bien'}:{texto:'Elige un espacio o nodo de poderes compatible',tono:'mal'};
    if(sobre&&sobre.nodo!=='nucleo')return {texto:'Suéltala sobre el núcleo o en un hueco',tono:'mal'};
    const slot=sobre?.puerto?.startsWith('hueco:')?sobre.puerto.slice(6):undefined;
    try{planEnlazar(b,item,slot,ctx.creaciones);}catch(e){return {texto:mensajeError(e,'No encaja ahí'),tono:'mal'};}
@@ -501,6 +542,12 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  /** Icono, pie y editor de un nodo. El editor solo se crea para el nodo elegido (el único que lo muestra). */
  const contenidoBase=(n:Nodo):ContenidoNodo=>{
   const conEditor=n.id===seleccion;
+  if(n.tipo==='variantes')return {pie:<GestionVariantes b={b} patch={patchFicha} abrir={enfocarNodo}/>};
+  if(esNodoFicha(n.id)){
+   if(!conEditor)return {};
+   const hijos=grafo.cables.filter(c=>c.desde.nodo===n.id).flatMap(c=>grafo.nodos.find(x=>x.id===c.hasta.nodo)||[]);
+   return {editor:<EditorNodoFicha key={n.id} b={b} nodo={n} hijos={hijos} ctx={ctx} patch={patchFicha} editarVariante={editarVariante} abrir={enfocarNodo} editarCreacion={onEditarVinculo} regreso={regreso} crearPoder={crearDentro&&!hijo?(tipo,destino)=>crear(tipo,undefined,destino):undefined}/>};
+  }
   if(n.tipo==='artefacto')return {editor:conEditor?<><EditorArtefacto valor={b.artefacto} onChange={artefacto=>patchFicha({artefacto})} atributos={atributosVisibles(b,ctx)} pestanas={pestanasArtefacto(b.id)}/>{b.artefacto&&<LaboratorioInventario key={b.id||'borrador'} configurar={artefacto=>patchFicha({artefacto})} ctx={ctx} fuente={b.id} config={b.artefacto}/>}</>:undefined};
   if(n.tipo==='nucleo')return {
    icono:b.icono||(b.ramaMonstruo?'bestia':ICONO_CREACION[b.tipo]),
@@ -510,7 +557,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
      onElegir={setSeleccion} onQuitar={slot=>ejecutar([{op:'quitar',nodo:`vinculo:${slot}:${b.equipamiento[slot]}`}])} onCrear={crear}/>}
     <div className="yq-forjar-rapido">{lleva.filter(t=>t!=='vinculo').map(t=><button type="button" key={t} data-familia={familiaDe(t)} onClick={()=>agregar(t)}>+ {t==='cuando'?'Regla':NOMBRE_TIPO[t]}</button>)}
      {b.tipo==='personaje'&&<><button type="button" data-familia="vinculo" onClick={()=>crear('habilidad')}>Crear habilidad</button><button type="button" data-familia="vinculo" onClick={()=>crear('pasiva')}>Crear pasiva</button></>}
-     {esMonstruoB(b,ctx)&&<button type="button" data-familia="vinculo" onClick={()=>abrirFicha('yq-ficha-especie')}>Especie y variantes</button>}
+     <button type="button" data-familia="nucleo" onClick={()=>enfocarNodo('ficha')}><BookOpen size={14}/> Ficha</button>
     </div>
    </>,
    editor:!conEditor?undefined:<EditorNucleo b={b} nodo={n} operar={o=>operar(o)} ejecutar={ops=>ejecutar(ops)} reemplazar={reemplazar} hijo={hijo} guardando={guardando} ctx={ctx}/>,
@@ -573,7 +620,12 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
     <button type="button" aria-pressed={vista==='lienzo'} onClick={()=>setVista('lienzo')}><Workflow size={15} aria-hidden="true"/>Lienzo</button>
     <button type="button" aria-pressed={vista==='lista'} onClick={()=>setVista('lista')}><LayoutList size={15} aria-hidden="true"/>Lista</button>
    </div>
-   <button ref={botonFicha} type="button" className="yq-barra-ficha" aria-expanded={ficha} aria-controls="yq-ficha" onClick={()=>ficha?cerrarCajon():abrirFicha()}><BookOpen size={15} aria-hidden="true"/>Ficha</button>
+   <button type="button" className="yq-barra-ficha" onClick={()=>enfocarNodo('ficha')}><BookOpen size={15} aria-hidden="true"/>Ficha</button>
+   <button type="button" className="yq-barra-ficha" aria-label={fichaOculta?'Mostrar nodos de Ficha':'Ocultar nodos de Ficha'}
+    aria-expanded={!fichaOculta} onClick={()=>setFichaOculta(v=>!v)} title={fichaOculta?'Mostrar nodos de Ficha':'Ocultar nodos de Ficha'}>
+    {fichaOculta?<Eye size={16}/>:<EyeOff size={16}/>}
+   </button>
+   <button ref={botonFicha} type="button" className="yq-barra-ficha" aria-expanded={ficha} aria-controls="yq-ficha" onClick={()=>ficha?cerrarCajon():abrirFicha()}><PenLine size={15} aria-hidden="true"/>Textos</button>
    {navegacion}
    <button type="button" className="yq-barra-ficha" disabled={guardando} onClick={()=>void forjar()}>{guardando?'Guardando…':'Guardar'}</button>
    <button type="button" className="yq-forjar" disabled={guardando||hijo} onClick={onNuevo} title="Abrir un lienzo vacío"><Hammer size={16} aria-hidden="true"/>Forjar</button>
@@ -621,7 +673,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
    {errores.length>0&&<ul className="yq-revisar">{errores.map(n=><li key={n.id}><button type="button" onClick={()=>setSeleccion(n.id)}><b>{n.titulo}</b><span>{n.error}</span></button></li>)}</ul>}
    <ArenaDolls b={b} ctx={ctx} grafo={grafo} onEncender={encender}/>
   </aside>
-  <CajonFicha balance={balance} ancla={anclaFicha} b={b} patch={patchFicha} ctx={ctx} abierto={ficha} onCerrar={cerrarCajon}/>
+  <CajonFicha balance={balance} b={b} patch={patchFicha} ctx={ctx} abierto={ficha} onCerrar={cerrarCajon}/>
  </div></CatalogoReglas></CatalogoReglas>;
 }
 

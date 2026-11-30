@@ -17,6 +17,7 @@ import VistaCodice from "./codices/VistaCodice";
 import {useConfigCodices} from "./codices/useConfigCodices";
 import {avanzarRastro, type Codice} from "../lib/codices";
 import TallerCodices from "./codices/TallerCodices";
+import type {NivelesCreacion} from '../lib/niveles-creaciones';
 import type {ConfiguracionMonstruo} from "../lib/monstruos";
 import type {ConfiguracionArtefacto} from "../lib/artefactos";
 import type {RequisitosUso} from "../lib/combate";
@@ -24,6 +25,8 @@ import type {VinculoNaturaleza} from "../lib/yunque-borrador";
 import type {InvocacionEditor} from "./EditorInvocacion";
 
 export type PiezaGaleria = {
+  linea_evolutiva?: import('../lib/evolucion').LineaEvolutiva | null;
+  textos_poderes?: Record<string,string> | null;
   formas_historia?: import("./FormasHistoria").FormaHistoria[];
   personal_de?: string | null;
   alma_en_uso?:boolean;icono?: string | null; id: string; nombre: string; tipo: string; tipo_creacion?: TipoCreacion;
@@ -33,6 +36,7 @@ export type PiezaGaleria = {
   stats_rango: Record<string, { min: number; max: number }>;
   habilidades: string[]; pasivas: string[]; equipamiento: Record<string, string>;
   configuracion_dados: Efecto[]; reglas_pasivas: ReglaPasiva[]; reglas: Regla[];
+  niveles_creacion?: NivelesCreacion | null;
   configuracion_monstruo?: ConfiguracionMonstruo | null;
   configuracion_artefacto?: ConfiguracionArtefacto | null;
   configuracion_invocacion?: InvocacionEditor | null;

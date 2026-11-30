@@ -1,3 +1,6 @@
+import {esNodoFicha,idNodoVariante} from './yunque-ficha';
+import {probabilidadEquipo} from './monstruos';
+import {etapaVigenteLore} from './evolucion';
 import type {Borrador} from "./yunque-borrador";
 import {fraseAlcance} from './tablero-alcance';
 import {EFECTOS_NOMBRE,SLOTS,validarEfectos,validarReaccion,type Efecto} from "./creacion";
@@ -15,7 +18,9 @@ import {definicionBase,definicionAplicada,describirEstado,TIPOS_ESTADO_LEGADO} f
  * Grafo DERIVADO del Borrador (solo lectura): `aGrafo` nunca modifica `b`.
  * El Borrador es la única fuente de verdad; las ediciones son operaciones puras sobre él.
  */
-export type TipoNodo='artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'zona'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
+export const TIPOS_FICHA=['ficha','legado','tamano','naturaleza','niveles','variantes','variante','atributos_variante','equipo_variante','poderes_variante','pieza_variante','poder_variante'] as const;
+export type TipoFicha=typeof TIPOS_FICHA[number];
+export type TipoNodo=TipoFicha | 'artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'zona'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
 export type Ruta=(string|number)[];
 export type Puerto={id:string;lado:'entrada'|'salida';acepta:TipoNodo[];etiqueta?:string};
 /** Vínculo del nodo con su plantilla viva; `huerfana`: la plantilla ya no existe en el catálogo. */
@@ -31,8 +36,14 @@ export type Nodo={id:string;tipo:TipoNodo;ruta:Ruta;titulo:string;frase:string;e
  pasivo?:boolean};
 export type Cable={id:string;desde:{nodo:string;puerto:string};hasta:{nodo:string;puerto:string}};
 export type Grafo={nodos:Nodo[];cables:Cable[]};
+export function ocultarRamaFicha(grafo:Grafo):Grafo{
+ return {
+  nodos:grafo.nodos.filter(n=>!esNodoFicha(n.id)).map(n=>n.id==='nucleo'?{...n,puertos:n.puertos.filter(p=>p.id!=='ficha')}:n),
+  cables:grafo.cables.filter(c=>!esNodoFicha(c.desde.nodo)&&!esNodoFicha(c.hasta.nodo)),
+ };
+}
 /** `estado`: solo las creaciones aprobadas (o sin estado, p. ej. en pruebas) cuentan como presentes en La Creación. */
-export type ContextoGrafo={creaciones:{id:string;nombre:string;tipo_creacion?:string;estado?:string}[]};
+export type ContextoGrafo={creaciones:{id:string;nombre:string;tipo_creacion?:string;estado?:string}[];monstruo?:boolean;naturalezas?:{id:string;nombre:string}[]};
 /** Una creación archivada o pendiente ya no está en La Creación: sus vínculos se marcan como rotos. */
 export const vigente=(c:{estado?:string}):boolean=>!c.estado||c.estado==='aprobado';
 const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
@@ -65,6 +76,7 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   nodos[nodos.length-1].animacionContexto=contexto;
   cable(padre,puerto.id,id);
  };
+ const monstruo=ctx.monstruo??b.ramaMonstruo;
  const ofertaRequisitos=b.tipo!=='personaje'||Object.keys(b.requisitos_uso||{}).length>0;
  // Núcleo
  nodo('nucleo','nucleo',[],String(b.nombre??'').trim()||'Sin nombre',`${b.tipo}${b.clasificacion?' · '+b.clasificacion:''}`,null,[
@@ -169,7 +181,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
  };
  b.habilidades.forEach((id,i)=>vincular('habilidad',id,['habilidades',i],'Habilidad'));
  b.pasivas.forEach((id,i)=>vincular('pasiva',id,['pasivas',i],'Pasiva'));
- for(const [slot,id] of Object.entries(b.equipamiento))if(id)vincular(slot,id,['equipamiento',slot],`Equipo · ${SLOTS.find(x=>x.clave===slot)?.nombre??slot}`);
+ for(const [slot,id] of Object.entries(b.equipamiento))if(id)vincular(slot,id,['equipamiento',slot],
+  `Equipo · ${SLOTS.find(x=>x.clave===slot)?.nombre??slot}${monstruo?` · ${probabilidadEquipo(b.monstruo?.probabilidades_equipo?.[slot])} % de aparición`:''}`);
  // Invocación y requisitos
  if(b.invocacion){
   nodo('invocacion','invocacion',['invocacion'],'Invocación',`Modo ${b.invocacion.modo}, hasta clase ${b.invocacion.claseMaxima}, ${b.invocacion.duracionTurnos} turnos.`,null,[entrada(['nucleo','accion'])]);
@@ -186,6 +199,58 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   nodos.find(n=>n.id==='nucleo')!.puertos.push(salida('artefacto',['artefacto'],'Artefacto'));
   if(b.artefacto){nodo('artefacto','artefacto',['artefacto'],'Artefacto',b.artefacto?`${b.artefacto.niveles?.length??0} niveles · Inventario de prueba`:'Configurar niveles, formas y absorción.',null,[entrada(['nucleo'])]);
   cable('nucleo','artefacto','artefacto');}
+ }
+ const raiz=nodos.find(n=>n.id==='nucleo')!;
+ const ficha=(padre:Nodo,id:string,tipo:TipoFicha,ruta:Ruta,titulo:string,frase:string,puerto:string=titulo,error:string|null=null)=>{
+  const salidaId=tipo==='variante'?'variantes':tipo==='pieza_variante'?'piezas':tipo==='poder_variante'?'poderes':tipo;
+  if(!padre.puertos.some(p=>p.id===salidaId))padre.puertos.push(salida(salidaId,[tipo],puerto));
+  nodo(id,tipo,ruta,titulo,frase,error,[entrada([padre.tipo])]);
+  cable(padre.id,salidaId,id);
+  return nodos[nodos.length-1];
+ };
+ const f=ficha(raiz,'ficha','ficha',[],'Ficha',b.tipo==='personaje'?'Identidad, etapas y configuración de combate.':'Configuración de la creación.');
+ if(b.tipo==='personaje'){
+  const etapa=etapaVigenteLore(b.linea);
+  ficha(f,'ficha:legado','legado',['linea'],'Evolución y legado',etapa?`Lore actual · ${etapa.nombre}`:'Etapas de vida y evoluciones.','Legado');
+  ficha(f,'ficha:tamano','tamano',['huella'],'Tamaño',`${b.huella?.ancho??1} × ${b.huella?.alto??1} en el tablero.`);
+  const naturaleza=ctx.naturalezas?.find(x=>x.id===b.naturalezaVinculo?.naturaleza_id);
+  ficha(f,'ficha:naturaleza','naturaleza',['naturalezaVinculo'],'Naturaleza adquirida',naturaleza?.nombre||'Ninguna naturaleza.','Naturaleza');
+ }
+ if(monstruo||['habilidad','pasiva','objeto'].includes(b.tipo)){
+  const cantidad=b.niveles?.niveles.length;
+  ficha(f,'ficha:niveles','niveles',['niveles'],'Progresión por nivel',cantidad?`${cantidad} ${cantidad===1?'nivel configurado':'niveles configurados'}.`:'Define los desbloqueos.','Progresión');
+ }
+ if(monstruo){
+  const variantes=b.monstruo?.variantes||[];
+  const pesoTotal=variantes.reduce((n,v)=>n+v.peso,0);
+  const grupo=ficha(f,'ficha:variantes','variantes',['monstruo'],'Variantes',`${variantes.length} ${variantes.length===1?'aparición alternativa':'apariciones alternativas'}.`);
+  variantes.forEach((v,i)=>{
+   const id=idNodoVariante(v.id),ruta:Ruta=['monstruo','variantes',i];
+   const vNode=ficha(grupo,id,'variante',ruta,v.nombre||'Variante sin nombre',
+    pesoTotal>0?`Aparición · ${Math.round(v.peso/pesoTotal*1000)/10} %`:'Peso de aparición sin configurar.','Variantes');
+   const huella=v.huella||b.huella;
+   ficha(vNode,id+':tamano','tamano',[...ruta,'huella'],'Tamaño',`${huella?.ancho??1} × ${huella?.alto??1}${v.huella?' propio':' de la especie'}.`);
+   ficha(vNode,id+':atributos','atributos_variante',[...ruta,'bonos'],'Estadísticas',
+    `${Object.values(v.bonos).filter(Boolean).length} ajustes al perfil de la especie.`);
+   const eq=ficha(vNode,id+':equipo','equipo_variante',[...ruta,'equipamiento'],'Equipamiento',
+    `${Object.keys(v.equipamiento).length} espacios con equipo propio.`,'Equipo');
+   eq.puertos.push(salida('piezas',['pieza_variante','vinculo'],'Espacios'));
+   for(const [slot,pieza] of Object.entries(v.equipamiento)){
+    const nombre=SLOTS.find(x=>x.clave===slot)?.nombre||slot;
+    const resumen=pieza.modo==='generado'?pieza.nombre||'Equipo generado':pieza.opciones.map(id=>ctx.creaciones.find(c=>c.id===id)?.nombre||'Objeto no disponible').join(' / ');
+    ficha(eq,id+':pieza:'+slot,'pieza_variante',[...ruta,'equipamiento',slot],nombre,resumen?`${resumen} · ${probabilidadEquipo(pieza.probabilidad)} % de aparición`:'Selecciona un objeto.','Espacios');
+   }
+   const poderes=ficha(vNode,id+':poderes','poderes_variante',ruta,'Habilidades y pasivas',
+    `${v.habilidades.length} habilidades · ${v.pasivas.length} pasivas.`,'Poderes');
+   poderes.puertos.push(salida('poderes',['poder_variante','vinculo'],'Poderes'));
+   for(const [campo,tipo] of [['habilidades','Habilidad'],['pasivas','Pasiva']] as const){
+    v[campo].forEach((ref,k)=>{
+     const c=ctx.creaciones.find(x=>x.id===ref&&vigente(x));
+     ficha(poderes,`${id}:${campo}:${ref}`,'poder_variante',[...ruta,campo,k],c?.nombre||'Poder no disponible',tipo,'Poderes',
+      c?null:'Esta creación ya no está en La Creación.');
+    });
+   }
+  });
  }
  return {nodos,cables};
 }

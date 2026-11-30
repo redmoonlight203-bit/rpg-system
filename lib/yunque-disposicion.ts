@@ -1,3 +1,4 @@
+import {esNodoFicha} from './yunque-ficha';
 import type {Grafo,TipoNodo} from "./yunque-grafo";
 /** Disposición automática del lienzo del Yunque. Pura y determinista; sin React. */
 export type Punto={x:number;y:number};
@@ -5,7 +6,7 @@ export const NODO={ancho:260,alto:140,separacionX:80,separacionY:40};
 /** Tamaño medido de un nodo; sin medida se usa `NODO`. */
 export type Tamano={w:number;h:number};
 export type Tamanos=Record<string,Tamano>;
-const BASE:Record<TipoNodo,number>={artefacto:1,nucleo:0,accion:1,pasiva:1,vinculo:1,requisitos:1,invocacion:1,
+const BASE:Partial<Record<TipoNodo,number>>={artefacto:1,nucleo:0,accion:1,pasiva:1,vinculo:1,requisitos:1,invocacion:1,
  alcance:2,salvacion:2,estado:2,reaccion:2,transformacion:2,recurso:2,vfx:2,tabla_armas:2,vision:2,zona:2,cuando:2,si:3,entonces:4};
 const finito=(n:unknown)=>typeof n==='number'&&Number.isFinite(n);
 const medida=(tam:Tamanos,id:string):Tamano=>{const t=tam[id];return {w:t&&finito(t.w)&&t.w>0?t.w:NODO.ancho,h:t&&finito(t.h)&&t.h>0?t.h:NODO.alto};};
@@ -22,7 +23,7 @@ export function disponer(g:Grafo,guardadas:Record<string,Punto>={},tam:Tamanos={
   let cambio=false;
   for(const c of g.cables){
    const d=c.desde.nodo,h=c.hasta.nodo;
-   if((tipo[h]==='si'||tipo[h]==='entonces')&&col[d]!==undefined&&col[h]<col[d]+1){col[h]=col[d]+1;cambio=true;}
+   if((tipo[h]==='si'||tipo[h]==='entonces'||esNodoFicha(h))&&col[d]!==undefined&&col[h]<col[d]+1){col[h]=col[d]+1;cambio=true;}
   }
   if(!cambio)break;
  }

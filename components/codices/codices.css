@@ -370,3 +370,14 @@
 .cx-taller .cx-regla-resumen{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:0!important;padding:6px 4px!important;border:0!important;background:none!important;color:var(--color-text)!important;font:13px var(--font-sans)!important;text-align:left;cursor:pointer}
 .cx-regla-resumen svg{flex:none;transition:transform .18s}
 .cx-regla-plegable.is-abierta .cx-regla-resumen svg{transform:rotate(180deg)}
+
+.cx-niveles{display:grid;gap:12px}
+.cx-niveles section{border:1px solid currentColor;padding:10px 12px;border-radius:4px}
+.cx-niveles h4{margin:0 0 5px;font:600 16px var(--font-display)}
+.cx-niveles ul{margin:0;padding-inline-start:18px;list-style:disc;font-size:.875rem}
+.cx-niveles ul ul{list-style:circle}
+.cx-niveles p{margin:0;font-size:.875rem}
+.cx-pagina .cx-niveles section{border-color:color-mix(in srgb,var(--color-ink) 28%,transparent)}
+
+.cx-retrato-variante { height:clamp(128px,25vw,210px);overflow:hidden;border:1px solid currentColor;border-radius:4px;margin-bottom:10px }
+.cx-retrato-variante .foto-encuadrada { width:100%;height:100% }

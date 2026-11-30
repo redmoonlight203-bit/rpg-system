@@ -582,7 +582,7 @@
 .yq-taller .yq-vlista{display:grid;gap:22px;max-width:860px;margin:0 auto;padding:20px 20px 64px}
 .yugen-page .yq-vlista-seccion h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:600 13px var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--color-gold-soft)}
 .yq-taller .yq-vlista-seccion h2 small{padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--color-gold) 14%,var(--color-well));font:600 11px var(--font-sans);letter-spacing:0;color:var(--color-gold)}
-.yq-taller .yq-vlista-seccion ol{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.yq-taller .yq-vlista-seccion>ol{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .yq-taller .yq-bloque{position:relative;margin-left:calc(var(--yq-nivel,0) * 18px);border:1px solid color-mix(in srgb,var(--yq-tinte) 30%,var(--color-line));border-left:3px solid var(--yq-tinte);
  background:linear-gradient(100deg,color-mix(in srgb,var(--yq-tinte) 9%,var(--color-raised)),var(--color-raised) 45%);box-shadow:0 10px 26px -20px #000;transition:transform .15s ease,opacity .15s ease}
 .yq-taller .yq-bloque::before{content:'';position:absolute;left:-12px;top:-7px;bottom:50%;width:9px;border-left:1px dashed color-mix(in srgb,var(--yq-tinte) 45%,transparent);border-bottom:1px dashed color-mix(in srgb,var(--yq-tinte) 45%,transparent);opacity:0}
