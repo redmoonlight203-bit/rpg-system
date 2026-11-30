@@ -15,10 +15,10 @@ const soltar=(b,p,destino)=>{const ops=planSoltar(b,p,destino);assert.ok(ops,'de
 const base=(tipo='habilidad')=>{const b=json(vacio());b.nombre='Prueba';b.tipo=tipo;return b;};
 const por=(b,id)=>aGrafo(b,ctx).nodos.find(n=>n.id===id);
 
-test('el grimorio tiene las familias pedidas, los 15 eventos y los 13 efectos de regla',()=>{
+test('el grimorio tiene las familias pedidas, los 19 eventos y los 13 efectos de regla',()=>{
  const familias=new Set(PIEZAS.map(p=>p.familia));
  for(const f of ['acciones','modulos','eventos','condiciones','efectos','pasivas','plantillas'])assert.ok(familias.has(f),f);
- assert.equal(PIEZAS.filter(p=>p.familia==='eventos').length,15);
+ assert.equal(PIEZAS.filter(p=>p.familia==='eventos').length,19);
  assert.equal(PIEZAS.filter(p=>p.familia==='efectos').length,13);
  assert.equal(new Set(PIEZAS.map(p=>p.clave)).size,PIEZAS.length,'claves únicas');
  for(const n of ['Al impactar','Vida < 50 %','Curar'])pieza(n);

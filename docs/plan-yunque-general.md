@@ -3,6 +3,7 @@
 > - **Hecho · Grimorio, primer bloque (fase 3):** sección «Reacción al recibir un golpe» en cada acción del Yunque, con frase en vivo y plantillas de Kion (`components/EditorReaccion.tsx`).
 > - **Verificado · jugador inmortal:** a 0 de vida queda inconsciente; solo el GM registra la muerte o borra el personaje (`tests/inmortal.test.mjs`).
 > - **Bloqueado · fase 0:** faltan las 20 mecánicas de la mesa (pregunta abierta 1).
+> - **Hecho · 30-11-2026:** primitivas «Cadena», «Manifestación remota» (vínculo portador–objeto), «Conexión» y «Vida del objeto»; eventos al ser atacado, al morir alguien cerca y al unirse/separarse ([manifestacion.md](manifestacion.md)).
 > - **Pendiente:** primitivas 1, 3–14 (disparador «observar», vínculo, cadena, zona, reserva gastable, umbral, inmunidad, copia, percepción, eliminación, capa/portal, al caer configurable, movimiento), resto del grimorio, medición 16/20 y prueba final con Kion (vuelo y movimiento).
 
 # Plan: Yunque general (crear mecánicas por combinación, sin programar cada una)

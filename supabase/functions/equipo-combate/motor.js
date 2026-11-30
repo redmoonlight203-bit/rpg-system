@@ -975,7 +975,7 @@ const NOMBRE_DISPARADOR = {
     fin_de_turno: 'Al terminar el turno de un enemigo cercano',
 };
 const RESULTADOS_POR_DISPARADOR = {
-    antes_ser_atacado: ['reducir', 'contraatacar', 'salvacion', 'animacion'],
+    antes_ser_atacado: ['reducir', 'contraatacar', 'intercambiar', 'salvacion', 'animacion'],
     despues_ser_atacado: ['reducir', 'devolver', 'reservar', 'salvacion', 'animacion', 'contraatacar', 'esquiva_opuesta', 'seguimiento'],
     tras_fallar_ataque: ['repetir_tirada'],
     tras_fallar_prueba: ['repetir_tirada'],
@@ -1291,8 +1291,8 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
-const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero' };
-const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala' };
+const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
+const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
 const SALV = { cd: 12, atributo: 'salvacion' };
 /** Catálogo base. Los estados del motor antiguo son ahora definiciones; sus resultados no cambian. */
@@ -1372,6 +1372,8 @@ function validarDefinicionEstado(d) {
             return 'Bonos inválidos.';
         if (p.tipo === 'capa' && !CAPAS_ESTADO.includes(p.capa))
             return 'Elige la capa del tablero.';
+        if (p.tipo === 'anular_ataques' && (!entero(p.cargas, 1, 10) || !['intento', 'impacto'].includes(p.consume)))
+            return 'Anular ataques: de 1 a 10 cargas que se gastan al intento o al impacto.';
         if (p.tipo === 'inmunidad') {
             const e = validarInmunidades(p.inmunidades);
             if (e)
@@ -1431,6 +1433,8 @@ function describirEstado(d) {
             partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
+        if (p.tipo === 'anular_ataques')
+            partes.push(`anula ${p.cargas === 1 ? 'el siguiente ataque' : `los siguientes ${p.cargas} ataques`} que ${p.consume === 'intento' ? 'reciba' : 'le impacten'}`);
         if (p.tipo === 'inmunidad')
             partes.push(`inmune a ${p.inmunidades.map(i => i.valor.replace(/_/g, ' ')).join(', ')}`);
     }
@@ -1718,8 +1722,8 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
-const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero' };
-const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala' };
+const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
+const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
 const SALV = { cd: 12, atributo: 'salvacion' };
 /** Catálogo base. Los estados del motor antiguo son ahora definiciones; sus resultados no cambian. */
@@ -1799,6 +1803,8 @@ function validarDefinicionEstado(d) {
             return 'Bonos inválidos.';
         if (p.tipo === 'capa' && !CAPAS_ESTADO.includes(p.capa))
             return 'Elige la capa del tablero.';
+        if (p.tipo === 'anular_ataques' && (!entero(p.cargas, 1, 10) || !['intento', 'impacto'].includes(p.consume)))
+            return 'Anular ataques: de 1 a 10 cargas que se gastan al intento o al impacto.';
         if (p.tipo === 'inmunidad') {
             const e = validarInmunidades(p.inmunidades);
             if (e)
@@ -1858,6 +1864,8 @@ function describirEstado(d) {
             partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
+        if (p.tipo === 'anular_ataques')
+            partes.push(`anula ${p.cargas === 1 ? 'el siguiente ataque' : `los siguientes ${p.cargas} ataques`} que ${p.consume === 'intento' ? 'reciba' : 'le impacten'}`);
         if (p.tipo === 'inmunidad')
             partes.push(`inmune a ${p.inmunidades.map(i => i.valor.replace(/_/g, ' ')).join(', ')}`);
     }
@@ -2354,8 +2362,8 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
-const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero' };
-const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala' };
+const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
+const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
 const SALV = { cd: 12, atributo: 'salvacion' };
 /** Catálogo base. Los estados del motor antiguo son ahora definiciones; sus resultados no cambian. */
@@ -2435,6 +2443,8 @@ function validarDefinicionEstado(d) {
             return 'Bonos inválidos.';
         if (p.tipo === 'capa' && !CAPAS_ESTADO.includes(p.capa))
             return 'Elige la capa del tablero.';
+        if (p.tipo === 'anular_ataques' && (!entero(p.cargas, 1, 10) || !['intento', 'impacto'].includes(p.consume)))
+            return 'Anular ataques: de 1 a 10 cargas que se gastan al intento o al impacto.';
         if (p.tipo === 'inmunidad') {
             const e = validarInmunidades(p.inmunidades);
             if (e)
@@ -2494,6 +2504,8 @@ function describirEstado(d) {
             partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
+        if (p.tipo === 'anular_ataques')
+            partes.push(`anula ${p.cargas === 1 ? 'el siguiente ataque' : `los siguientes ${p.cargas} ataques`} que ${p.consume === 'intento' ? 'reciba' : 'le impacten'}`);
         if (p.tipo === 'inmunidad')
             partes.push(`inmune a ${p.inmunidades.map(i => i.valor.replace(/_/g, ' ')).join(', ')}`);
     }
@@ -2723,6 +2735,237 @@ function zonasParaTablero(zonas) {
 }
 
 return { bonosEnZona, claveEstadoZona, zonaContiene, zonasSobrantes, zonasParaTablero };
+})();
+const { casillasSegmento, casillasCorredor, filtrarParidad, opuesta, claveCasilla, siguienteSalto } = (() => {
+const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const CLAVE = /^[a-z_][a-z0-9_]{0,40}$/;
+const AFECTA = ['enemigos', 'aliados', 'todos'];
+function validarDano(d, quien) {
+    if (!d)
+        return null;
+    if (!entero(d.cantidad, 0, 50) || !entero(d.caras, 2, 100))
+        return `${quien}: dados inválidos.`;
+    if (d.modificador !== undefined && !entero(d.modificador, -999, 999))
+        return `${quien}: modificador inválido.`;
+    if (d.tipo_dano !== undefined && (typeof d.tipo_dano !== 'string' || d.tipo_dano.length > 40))
+        return `${quien}: tipo de daño inválido.`;
+    return null;
+}
+function validarManifestacion(m) {
+    if (!m || typeof m !== 'object')
+        return 'Manifestación sin definir.';
+    if (m.nombre !== undefined && (typeof m.nombre !== 'string' || m.nombre.length > 60))
+        return 'Nombre de la manifestación demasiado largo.';
+    if (!entero(m.movimiento, 0, 30))
+        return 'Movimiento de la manifestación: de 0 a 30 casillas.';
+    if (!entero(m.armadura, 0, 40))
+        return 'ARM de la manifestación: de 0 a 40.';
+    if (!entero(m.ph, 0, 50))
+        return 'PH propios: de 0 a 50.';
+    if (!entero(m.vida, 1, 999))
+        return 'Vida de la manifestación: de 1 a 999.';
+    if (!entero(m.alcance_separar, 1, 30))
+        return 'Distancia al separarse: de 1 a 30 casillas.';
+    if (!['al_ser_atacado', 'al_ser_impactado', 'nunca'].includes(m.retorno))
+        return 'Elige cuándo vuelve al portador.';
+    if (!['portador', 'manifestacion'].includes(m.paga))
+        return 'Elige quién paga sus técnicas.';
+    if (m.atravesar) {
+        const f = validarDano(m.atravesar, 'Daño al atravesar');
+        if (f)
+            return f;
+        if (!AFECTA.includes(m.atravesar.afecta))
+            return 'Daño al atravesar: elige a quién afecta.';
+        if (!['avanzar', 'impedir'].includes(m.atravesar.al_terminar_ocupada))
+            return 'Daño al atravesar: elige qué pasa al terminar en una casilla ocupada.';
+    }
+    if (m.descripcion !== undefined && (typeof m.descripcion !== 'string' || m.descripcion.length > 300))
+        return 'Descripción demasiado larga.';
+    return null;
+}
+function validarAccionRemota(r) {
+    if (!r || typeof r !== 'object')
+        return 'Configuración remota inválida.';
+    if (r.emisor !== undefined && !['portador', 'manifestacion'].includes(r.emisor))
+        return 'Emisor inválido.';
+    if (r.requiere !== undefined && !['unido', 'separado'].includes(r.requiere))
+        return 'Requisito de vínculo inválido.';
+    if (r.reunir !== undefined && !['antes', 'despues'].includes(r.reunir))
+        return 'Momento de la reunión inválido.';
+    if (r.intercambiar !== undefined && typeof r.intercambiar !== 'boolean')
+        return 'Intercambio inválido.';
+    if (r.reunir && r.intercambiar)
+        return 'Una acción no puede reunir e intercambiar a la vez.';
+    if ((r.reunir || r.intercambiar) && r.emisor === 'manifestacion')
+        return 'Reunir o intercambiar lo hace el portador.';
+    if ((r.reunir || r.intercambiar) && r.requiere === 'unido')
+        return 'Reunir o intercambiar exige el objeto separado.';
+    return null;
+}
+function validarCadena(c) {
+    if (!c || typeof c !== 'object')
+        return 'Cadena sin definir.';
+    if (!entero(c.alcance_rebote, 1, 20))
+        return 'Rebote: de 1 a 20 casillas.';
+    if (!entero(c.max_por_objetivo, 1, 5))
+        return 'Impactos por objetivo: de 1 a 5.';
+    if (!AFECTA.includes(c.afecta))
+        return 'Cadena: elige a quién afecta.';
+    if (c.usos_conductor !== undefined && !entero(c.usos_conductor, 1, 10))
+        return 'Usos del conductor: de 1 a 10.';
+    if (c.max_saltos !== undefined && !entero(c.max_saltos, 1, 60))
+        return 'Saltos máximos: de 1 a 60.';
+    return null;
+}
+function validarConexion(c) {
+    if (!c || typeof c !== 'object')
+        return 'Conexión sin definir.';
+    if (!CLAVE.test(c.clave || ''))
+        return 'La conexión necesita una clave (minúsculas y guiones bajos).';
+    if (typeof c.nombre !== 'string' || !c.nombre.trim() || c.nombre.length > 60)
+        return 'La conexión necesita un nombre.';
+    if (!c.salvacion || !entero(c.salvacion.cd, 1, 40) || typeof c.salvacion.atributo !== 'string' || !c.salvacion.atributo)
+        return 'Conexión: salvación inválida.';
+    if (c.max_conexiones !== undefined && !entero(c.max_conexiones, 1, 10))
+        return 'Conexiones simultáneas: de 1 a 10.';
+    if (c.cable) {
+        const f = validarDano(c.cable, 'Cable');
+        if (f)
+            return f;
+        if (!entero(c.cable.mantenimiento_ph, 0, 20))
+            return 'Cable: mantenimiento de 0 a 20 PH.';
+        if (!AFECTA.includes(c.cable.afecta))
+            return 'Cable: elige a quién afecta.';
+    }
+    return null;
+}
+function validarDescarga(d) {
+    if (!d || !CLAVE.test(d.clave || ''))
+        return 'La descarga necesita la clave de su conexión.';
+    if (d.salvacion_romper && (!entero(d.salvacion_romper.cd, 1, 40) || !d.salvacion_romper.atributo))
+        return 'Descarga: salvación para romper inválida.';
+    return null;
+}
+function validarVidaObjeto(v) {
+    if (!v || !entero(v.maxima, 1, 9999))
+        return 'Vida del objeto: de 1 a 9999.';
+    if (v.nombre !== undefined && (typeof v.nombre !== 'string' || v.nombre.length > 60))
+        return 'Nombre de la vida del objeto demasiado largo.';
+    return null;
+}
+function validarCosteVidaObjeto(c) {
+    if (!c || !entero(c.cantidad, 0, 50) || !entero(c.caras, 1, 100))
+        return 'Coste en vida del objeto: dados inválidos.';
+    if (c.modificador !== undefined && !entero(c.modificador, -999, 999))
+        return 'Coste en vida del objeto: modificador inválido.';
+    if (!['impedir', 'hasta_cero'].includes(c.insuficiente))
+        return 'Coste en vida del objeto: elige qué pasa si no alcanza.';
+    return null;
+}
+const formula = (d) => `${d.cantidad}d${d.caras}${d.modificador ? ` ${d.modificador > 0 ? '+' : '−'} ${Math.abs(d.modificador)}` : ''}`;
+const quien = (a) => a === 'enemigos' ? 'enemigos' : a === 'aliados' ? 'aliados' : 'cualquier criatura';
+function describirManifestacion(m) {
+    const p = [`Se separa hasta ${m.alcance_separar} casillas y actúa con iniciativa propia (mueve ${m.movimiento}, ARM ${m.armadura})`,
+        'el portador conserva los bonos y habilidades del objeto',
+        m.paga === 'portador' ? 'sus técnicas las paga el portador' : 'paga sus técnicas con sus propios PH',
+        m.retorno === 'al_ser_atacado' ? 'vuelve al portador si la atacan' : m.retorno === 'al_ser_impactado' ? 'vuelve al portador si la impactan' : 'solo vuelve por contacto o habilidad',
+        'se une al entrar en la casilla del portador (o al revés)'];
+    if (m.atravesar)
+        p.push(`atraviesa criaturas: ${formula(m.atravesar)} a ${quien(m.atravesar.afecta)} (una vez por objetivo y turno)`);
+    if (m.reservar_manos)
+        p.push('sus manos siguen reservadas');
+    return p.join('; ') + '.';
+}
+function describirAccionRemota(r) {
+    const p = [];
+    if (r.emisor === 'manifestacion')
+        p.push('La usa la manifestación en su turno');
+    if (r.requiere)
+        p.push(r.requiere === 'unido' ? 'solo con el objeto unido' : 'solo con el objeto separado');
+    if (r.reunir)
+        p.push(r.reunir === 'antes' ? 'el portador se teletransporta a la manifestación y después se resuelve' : 'se resuelve y el portador se teletransporta a la manifestación');
+    if (r.intercambiar)
+        p.push('portador y manifestación intercambian posiciones sin unirse');
+    return p.length ? p.join('; ') + '.' : 'La usa el portador.';
+}
+function describirCadena(c) {
+    return `Rebota hasta ${c.alcance_rebote} casillas entre ${quien(c.afecta)}; hasta ${c.max_por_objetivo} ${c.max_por_objetivo === 1 ? 'impacto' : 'impactos'} por objetivo, nunca dos seguidos${c.conductor_manifestacion ? '; la manifestación puede conducirlo sin recibir daño' : ''}.`;
+}
+function describirConexion(c) {
+    const p = [`Quien falle una salvación CD ${c.salvacion.cd} queda conectado («${c.nombre}»)`];
+    if (c.max_conexiones)
+        p.push(`máximo ${c.max_conexiones} a la vez`);
+    if (c.cable)
+        p.push(`dirigida a la propia manifestación tiende un cable: ${formula(c.cable)} a ${quien(c.cable.afecta)} que lo toquen, ${c.cable.mantenimiento_ph} PH por turno`);
+    return p.join('; ') + '.';
+}
+const claveCasilla = (p) => `${p.x},${p.y}`;
+/** Casillas que toca el segmento entre dos centros de casilla (muestreo denso, sin los extremos). */
+function casillasSegmento(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 4));
+    const vistas = new Map();
+    for (let i = 0; i <= n; i++) {
+        const t = i / n, x = a.x + dx * t, y = a.y + dy * t;
+        // Se toman las casillas cuyos bordes cruza el segmento (supercubierta aproximada).
+        for (const p of [{ x: Math.round(x), y: Math.round(y) }]) {
+            const k = claveCasilla(p);
+            if (!vistas.has(k))
+                vistas.set(k, p);
+        }
+    }
+    vistas.delete(claveCasilla(a));
+    vistas.delete(claveCasilla(b));
+    return [...vistas.values()];
+}
+/** Corredor entre dos emisores: las casillas a `ancho` o menos (Chebyshev) del segmento que los une, extremos incluidos. */
+function casillasCorredor(a, b, ancho, dim) {
+    const linea = [a, ...casillasSegmento(a, b), b];
+    const vistas = new Map();
+    for (const p of linea)
+        for (let dx = -ancho; dx <= ancho; dx++)
+            for (let dy = -ancho; dy <= ancho; dy++) {
+                const q = { x: p.x + dx, y: p.y + dy };
+                if (q.x < 0 || q.y < 0 || q.x >= dim.columnas || q.y >= dim.filas)
+                    continue;
+                vistas.set(claveCasilla(q), q);
+            }
+    return [...vistas.values()];
+}
+const opuesta = (p) => p === 'blancas' ? 'negras' : 'blancas';
+function filtrarParidad(casillas, paridad, referencia, emisor) {
+    const base = referencia === 'emisor' ? (emisor.x + emisor.y) % 2 : 0;
+    return casillas.filter(p => ((p.x + p.y - base) % 2 + 2) % 2 === (paridad === 'blancas' ? 0 : 1));
+}
+/** Avanza desde `desde` en la dirección `paso` hasta la primera casilla libre (o null si se sale del tablero o choca con un muro). */
+function siguienteLibre(desde, paso, libre, valida, limite = 60) {
+    if (!paso.x && !paso.y)
+        return null;
+    let p = { ...desde };
+    for (let i = 0; i < limite; i++) {
+        p = { x: p.x + paso.x, y: p.y + paso.y };
+        if (!valida(p))
+            return null;
+        if (libre(p))
+            return p;
+    }
+    return null;
+}
+/**
+ * Siguiente salto de una cadena: dentro del alcance, distinto del último dañado y con impactos disponibles.
+ * Prefiere a quien menos impactos lleva (así la cadena alcanza a todos antes de repetir) y luego al más cercano;
+ * desempate estable por identidad.
+ */
+function siguienteSalto(desde, candidatos, alcance, ultimo, impactos, maximo) {
+    return candidatos.filter(c => c.id !== ultimo && (impactos[c.id] || 0) < maximo)
+        .map(c => ({ ...c, d: c.distancia ?? Math.abs(c.pos.x - desde.x) + Math.abs(c.pos.y - desde.y) }))
+        .filter(c => c.d <= alcance).sort((a, b) => (impactos[a.id] || 0) - (impactos[b.id] || 0) || a.d - b.d || a.id.localeCompare(b.id))[0]?.id;
+}
+const nuevaManifestacion = () => ({ movimiento: 6, armadura: 0, ph: 0, vida: 1, alcance_separar: 3, retorno: 'al_ser_atacado', paga: 'portador' });
+const nuevaCadena = () => ({ alcance_rebote: 4, max_por_objetivo: 2, afecta: 'enemigos' });
+const nuevaConexion = () => ({ clave: 'conexion', nombre: 'Conexión', salvacion: { cd: 12, atributo: 'salvacion' } });
+const nuevaVidaObjeto = () => ({ maxima: 20 });
+
+return { casillasSegmento, casillasCorredor, filtrarParidad, opuesta, claveCasilla, siguienteSalto };
 })();
 export { describirConcepto };
 const { tipoAnimacionArma } = (() => {
@@ -3349,12 +3592,12 @@ export function estadisticas(m) {
             excluidos.add(slot);
     for (const slot of excluidos)
         for (const [k, v] of Object.entries(m.configuracion.equipamiento?.[slot]?.stats || {}))
-            if (k in s && !['peso', 'durabilidad', 'dano', 'caras_dano', 'dados_dano'].includes(k))
+            if (k in s && !['peso', 'durabilidad', 'dano', 'caras_dano', 'dados_dano', 'vida_objeto_actual'].includes(k))
                 s[k] -= v;
     if (m.configuracion.progresion)
         for (const p of Object.values(equipoVisible(m))) {
             for (const [k, v] of Object.entries(nivelDeCopia(m, p.id)?.stats || {})) {
-                if (!['peso', 'durabilidad', 'dano', 'caras_dano', 'dados_dano'].includes(k))
+                if (!['peso', 'durabilidad', 'dano', 'caras_dano', 'dados_dano', 'vida_objeto_actual'].includes(k))
                     s[k] = (s[k] || 0) + v;
             }
         }
@@ -3645,7 +3888,8 @@ function accionesDePasivas(m) {
     });
 }
 function efectosConReaccion(m) {
-    const fuentes = [...habilidadesDe(m), ...Object.values(piezas(m)).filter(p => !!nivelDeCopia(m, p.id)), ...accionesDePasivas(m)];
+    // Las piezas equipadas aportan sus reacciones (antes solo las copias con niveles).
+    const fuentes = [...habilidadesDe(m), ...Object.values(piezas(m)).filter(p => !!nivelDeCopia(m, p.id) || (p.efectos || []).some(e => !!e.reaccion && e.remoto?.emisor !== 'manifestacion')).map(p => nivelDeCopia(m, p.id) ? p : { ...p, efectos: (p.efectos || []).filter(e => !!e.reaccion && e.remoto?.emisor !== 'manifestacion') }), ...accionesDePasivas(m)];
     const ids = m.configuracion.progresion?.copias;
     return fuentes.flatMap(h => (h.efectos || []).map(e => normalizarReaccion(h.id && ids?.[h.id] ? { ...e, id: `nivel/${h.id}/${e.id}` } : e)));
 }
@@ -3660,7 +3904,7 @@ function disponibilidad(c, t, p, r) {
     if (!permiteReacciones(t.estados.map(definicionDe)))
         return null;
     const coste = enFormaGratis(t, p) ? 0 : (r.coste ?? p.coste_ph ?? 0);
-    if (phDisponibles(t) < coste || (r.una_por_ronda && t.rondas_reacciones?.[p.id] === c.ronda))
+    if (phDisponibles(pagadorDe(c, t)) < coste || (r.una_por_ronda && t.rondas_reacciones?.[p.id] === c.ronda))
         return null;
     const u = t.usos_reaccion?.[p.id];
     if (r.enfriamiento && u && c.ronda <= u.ultima + r.enfriamiento)
@@ -3684,7 +3928,8 @@ function ofrecer(c, t, d, rng, disparador, anotar = true) {
         const u = t.usos_reaccion?.[d.p.id];
         t.usos_reaccion = { ...t.usos_reaccion, [d.p.id]: { encuentro: (u?.encuentro || 0) + 1, ronda: c.ronda, en_ronda: (u && u.ronda === c.ronda ? u.en_ronda : 0) + 1, ultima: c.ronda } };
     }
-    t.ph = phDisponibles(t) - d.coste;
+    const pagador = pagadorDe(c, t);
+    pagador.ph = phDisponibles(pagador) - d.coste;
     const copia = copiaReaccion(d.p);
     if (copia)
         progresar(c, t, 'reaccion', copia);
@@ -3841,7 +4086,7 @@ function resolverPrincipal(c, dueno, d, rng, ctx) {
 /** Ofrece el disparador a cada candidato y resuelve las que acepta. */
 function dispararReacciones(c, candidatos, disparador, rng, ctx) {
     for (const dueno of candidatos)
-        for (const previa of evaluarReacciones(c, dueno, disparador, ctx)) {
+        for (const previa of evaluarReacciones(c, dueno, disparador, ctx).filter(x => !x.r.principal?.intercambiar)) {
             if (ctx.hasta?.())
                 return;
             // Otra reacción aceptada antes pudo gastar los PH o los usos: se vuelve a comprobar.
@@ -4116,6 +4361,7 @@ function moverForzado(c, m, p, fuente, rng) {
     for (const x of c.miembros)
         x.posicion = pos[x.id];
     m.posicion = { ...actual };
+    anotarTrayecto(c, m.id, [desde, actual]);
     c.evento_visual = { ...(c.evento_visual || { id: crypto.randomUUID(), nombre: m.nombre, dados: [] }), movimientos: [...(c.evento_visual?.movimientos || []), { id: m.id, desde, hasta: actual, tipo: 'forzado' }] };
     log(c, `${m.nombre} ${p.sentido === 'alejar' ? 'huye' : 'se acerca'} ${pasos} ${pasos === 1 ? 'casilla' : 'casillas'} (${actual.x + 1}, ${actual.y + 1}).`);
     aplicarTerreno(c, m, rng);
@@ -4204,7 +4450,8 @@ function siguienteInterno(c, rng) {
         });
         normalizar(a);
         avanzarZonas(n, a, rng);
-        if (a.invocacion) {
+        mantenerCables(n, a);
+        if (a.invocacion && !a.manifestacion) {
             a.invocacion.restantes--;
             if (a.invocacion.restantes <= 0) {
                 a.vida = 0;
@@ -4244,6 +4491,11 @@ function registrar(c, fn, rng = dadoSeguro, autor = c.actual) {
     let n = fn();
     for (const m of n.miembros)
         delete m.reduccion_reaccion;
+    if (c.fase === 'en_curso' && n.fase === 'en_curso') {
+        barrerCables(c, n, rng);
+        muertesCercanas(c, n, rng);
+        reconciliarManifestaciones(n, rng);
+    }
     if (c.fase === 'en_curso') {
         for (const m of n.miembros) {
             const anterior = c.miembros.find(x => x.id === m.id);
@@ -4335,7 +4587,8 @@ export function cambiarSituacion(c, id, situacion) {
         throw Error('Participante no encontrado.'); m.situacion = situacion; if (situacion === 'muerto')
         m.vida = 0; log(n, `${m.nombre}: ${situacion}.`); return n; });
 }
-function limpiarFinal(n) { delete n.zonas; n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
+function limpiarFinal(n) { delete n.zonas; delete n.conexiones; for (const m of n.miembros)
+    delete m.separado; n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
     if (m.transformacion)
         Object.assign(m, terminarTransformacion(m));
     m.transformaciones_usadas = [];
@@ -4390,7 +4643,7 @@ export function configurarParticipante(c, id, patch) {
 }
 /** Legacy attacks receive finite reach even inside saved encounter snapshots. Explicit ranges win. */
 export function conAlcance(e, contexto = '') {
-    if (e.tablero || !['dano', 'estado'].includes(e.efecto))
+    if (e.tablero || !['dano', 'estado'].includes(e.efecto) || e.manifestacion || (e.remoto?.intercambiar && e.efecto === 'estado'))
         return e;
     const texto = `${contexto} ${e.nombre || ''} ${e.arma_nombre || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     let alcance = 1;
@@ -4464,7 +4717,8 @@ export function acciones(m) {
     const lista = [];
     if (m.transformacion && !m.transformacion.descontrolada)
         lista.push({ id: 'volver_forma', nombre: 'Volver a la forma original', efecto: { ...basico(), efecto: 'transformacion' }, enfriamiento: 0 });
-    if (m.arma)
+    if (m.manifestacion) { /* una manifestación solo usa las técnicas de su objeto */ }
+    else if (m.arma)
         lista.push({
             id: "ataque",
             nombre: `Atacar con ${m.arma.nombre}`,
@@ -4479,14 +4733,16 @@ export function acciones(m) {
         });
     else {
         const equipo = piezas(m);
-        const ataqueArma = (p) => p?.efectos?.find(e => e.efecto === 'dano' && !e.solo_pasivo && !reaccionDe(normalizarReaccion(e)));
+        if (m.separado)
+            delete equipo[m.separado.slot];
+        const ataqueArma = (p) => p?.efectos?.find(e => e.efecto === 'dano' && !e.solo_pasivo && !reaccionDe(normalizarReaccion(e)) && visibleRemoto(m, e));
         const p = [equipo.mano_der, equipo.mano_izq].find(ataqueArma);
         if (p)
             lista.push({ id: 'ataque', nombre: `Atacar con ${p.nombre}`, efecto: ataqueArma(p), enfriamiento: 0, ilustracion: ilustracionFuente(p), progreso_id: m.configuracion.progresion?.copias[p.id || ''] ? p.id : undefined });
-        else if (manosLibres(m) > 0 || conceptosDe(m).desarmado.requiere_mano === false)
+        else if (manosParaDesarmado(m) > 0 || conceptosDe(m).desarmado.requiere_mano === false)
             lista.push({ id: 'ataque', nombre: conceptosDe(m).desarmado.nombre, efecto: desarmadoDe(m), enfriamiento: 0 });
     }
-    if ((m.arma || lista.some(a => a.id === 'ataque' && a.efecto.id !== 'basico')) && (manosLibres(m) > 0 || conceptosDe(m).desarmado.requiere_mano === false))
+    if (!m.manifestacion && (m.arma || lista.some(a => a.id === 'ataque' && a.efecto.id !== 'basico')) && (manosParaDesarmado(m) > 0 || conceptosDe(m).desarmado.requiere_mano === false))
         lista.push({ id: 'desarmado', nombre: `${conceptosDe(m).desarmado.nombre} · ${conceptosDe(m).desarmado.requiere_mano === false ? 'arma natural' : 'mano libre'}`, efecto: desarmadoDe(m), enfriamiento: 0 });
     for (const h of [...habilidadesDe(m).filter(h => !requisitosFuente(m, h).length), ...accionesDePasivas(m)]) {
         const config = h.configuracion_invocacion;
@@ -4524,7 +4780,7 @@ export function acciones(m) {
     const permitidos = new Set(definiciones.find(d => d.id === m.transformacion?.definicion_id)?.etapas.find(e => e.id === m.transformacion?.etapa_id)?.habilidades || []);
     // Un ojo permanente sin dados propios es una pasiva: no aparece como acción.
     // Solo habilidad y equipo eligen presupuesto; un ataque múltiple siempre es la acción principal.
-    return lista.map((a) => ({ ...a, presupuesto: /^(hab|equipo):/.test(a.id) && !disparosRafaga(a.efecto) ? tipoPresupuesto(a.efecto) : 'principal' })).filter(a => !a.efecto.solo_pasivo).filter(a => !reaccionDe(normalizarReaccion(a.efecto))).filter(a => !(a.efecto.vision?.modo === 'permanente' && !(a.efecto.cantidad > 0))).filter(a => !exclusivos.has(a.efecto.id) || permitidos.has(a.efecto.id)).filter(a => !a.efecto.requisito_forma || (estadisticas(m)[a.efecto.requisito_forma.atributo] || 0) >= a.efecto.requisito_forma.minimo).flatMap((a) => {
+    return lista.map((a) => ({ ...a, presupuesto: /^(hab|equipo):/.test(a.id) && !disparosRafaga(a.efecto) ? tipoPresupuesto(a.efecto) : 'principal' })).filter(a => !a.efecto.solo_pasivo && visibleRemoto(m, a.efecto)).filter(a => !reaccionDe(normalizarReaccion(a.efecto))).filter(a => !(a.efecto.vision?.modo === 'permanente' && !(a.efecto.cantidad > 0))).filter(a => !exclusivos.has(a.efecto.id) || permitidos.has(a.efecto.id)).filter(a => !a.efecto.requisito_forma || (estadisticas(m)[a.efecto.requisito_forma.atributo] || 0) >= a.efecto.requisito_forma.minimo).flatMap((a) => {
         const d = a.efecto.transformacion;
         if (d?.transiciones?.length)
             return opcionesDeForma(m, a, d);
@@ -4539,7 +4795,32 @@ export function acciones(m) {
             return { ...a, efecto: conAlcance(efecto, a.nombre), bloqueada: 'La voz del artefacto te lo niega.' };
         const conTablero = conAlcance(efecto, a.nombre), pots = rasgos.length && efecto.efecto === 'dano' ? potenciadoresDisponibles(m, conTablero, rasgos) : [];
         return { ...a, efecto: conTablero, ...(pots.length ? { potenciadores: pots } : {}) };
-    });
+    }).map(a => a.efecto.usos_encuentro && (m.usos_accion?.[a.id] || 0) >= a.efecto.usos_encuentro ? { ...a, bloqueada: a.bloqueada || 'Sin usos en este encuentro.' } : a);
+}
+/** Una acción ligada a una manifestación solo aparece en quien puede usarla ahora (unido o separado). */
+export function visibleRemoto(m, e) {
+    if (m.manifestacion)
+        return !e.manifestacion;
+    const r = e.remoto;
+    if (e.manifestacion && m.separado)
+        return false;
+    if (!r)
+        return true;
+    if (r.emisor === 'manifestacion')
+        return false;
+    if (r.requiere === 'separado' || r.reunir || r.intercambiar)
+        return !!m.separado;
+    if (r.requiere === 'unido')
+        return !m.separado;
+    return true;
+}
+/** Manos libres para el desarmado: un objeto separado no ocupa la mano (aunque la reserve para el equipo). */
+export function manosParaDesarmado(m) {
+    if (!m.separado)
+        return manosLibres(m);
+    const equipamiento = { ...m.configuracion.equipamiento };
+    delete equipamiento[m.separado.slot];
+    return manosLibres({ ...m, configuracion: { ...m.configuracion, equipamiento } });
 }
 /** Transformación por grafo: una acción por cada forma a la que se puede ir
  * desde la actual. La vuelta a la realidad es «volver_forma». Cambiar entre formas
@@ -4949,6 +5230,15 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         throw Error('La voz del artefacto te lo niega.');
     if (!act)
         throw Error("La acción no existe.");
+    if (act.efecto.usos_encuentro && (a.usos_accion?.[act.id] || 0) >= act.efecto.usos_encuentro && !a.rafaga)
+        throw Error("Sin usos en este encuentro.");
+    if (act.efecto.remoto && !visibleRemoto(a, act.efecto))
+        throw Error(act.efecto.remoto.requiere === 'unido' ? "Solo con el objeto unido." : "Necesita el objeto separado.");
+    if (act.efecto.manifestacion) {
+        if ((a.cooldowns[act.id] || 0) > 0)
+            throw Error("Habilidad en enfriamiento.");
+        return separarManifestacion(n, a, act, centro, rng);
+    }
     // Las opciones de una transformación por grafo («accion>forma») comparten el enfriamiento de su acción.
     if (!continua && (a.cooldowns[act.id.split(">")[0]] || 0) > 0)
         throw Error("Habilidad en enfriamiento.");
@@ -5036,6 +5326,12 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     let e = act.efecto;
     if (e.requiere_zona && !continua && !(n.zonas || []).some(z => z.creador === a.id && z.def.id === e.requiere_zona))
         throw Error(`${act.nombre} necesita una zona activa: ${e.requiere_zona.replace(/_/g, ' ')}.`);
+    if (e.remoto && !continua && (e.remoto.reunir || e.remoto.intercambiar) && !manifestacionDe(n, a))
+        throw Error(`${act.nombre} necesita el objeto separado.`);
+    if (e.remoto?.reunir === 'antes' && !continua)
+        reunirPorTeletransporte(n, a, rng);
+    if (e.remoto?.intercambiar && !continua)
+        intercambiarConManifestacion(n, a);
     const disparos = disparosRafaga(e);
     if (e.rafaga && !disparos)
         throw Error("El ataque múltiple solo es para acciones de daño.");
@@ -5064,7 +5360,30 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const s = estadisticas(a), coste = continua ? 0 : (e.coste_ph || 0) + extra.ph, fatiga = continua ? 0 : (e.coste_fatiga || 0) + extra.fatiga, t = n.miembros.find((m) => m.id === objetivoId);
     if (coste > 0 && (s.silencio_ph || 0) > 0)
         throw Error('Silencio del Núcleo impide gastar PH.');
+    const pagador = pagadorDe(n, a);
+    const propia = t && !continua && e.conexion?.cable && manifestacionDe(n, a)?.id === t.id ? t : undefined;
+    if (propia) {
+        if (phDisponibles(pagador) < coste)
+            throw Error('PH insuficientes.');
+        if (fatiga && (a.agotado || a.fatiga + fatiga > (s.fatiga || 0)))
+            throw Error('Fatiga insuficiente.');
+        pagador.ph = phDisponibles(pagador) - coste;
+        a.fatiga += fatiga;
+        if (fatiga)
+            a.uso_fatiga = true;
+        a.accion_usada = true;
+        if (act.enfriamiento)
+            a.cooldowns[act.id] = act.enfriamiento + 1;
+        if (e.usos_encuentro)
+            a.usos_accion = { ...a.usos_accion, [act.id]: (a.usos_accion?.[act.id] || 0) + 1 };
+        log(n, `${act.nombre}: coste ${coste} PH.`);
+        tenderCable(n, a, propia, e.conexion);
+        return n;
+    }
+    if (e.descarga && !continua && !(t && (n.conexiones || []).some(k => k.tipo === 'objetivo' && k.clave === e.descarga.clave && k.origen === a.id && k.destino === t.id)))
+        throw Error(`${act.nombre} solo puede dirigirse a un objetivo conectado.`);
     const tactica = e.tablero;
+    const remota = !!tactica && ['manifestacion', 'corredor', 'dos_emisores'].includes(tactica.origen_area || '');
     if (tactica) {
         const fallo = validarTactica(e);
         if (fallo)
@@ -5082,7 +5401,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const dimensiones = dimensionesTablero(n);
     const requiereAreaMovil = tactica?.origen_area === 'aterrizaje' || tactica?.origen_area === 'recorrido';
     const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador, tactica.origen_area === 'recorrido') : undefined;
-    const punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
+    let punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
     let objetivos = t ? [t] : [];
     let areaZona;
     const geometria = e.vfx?.secuencia && origen ? {
@@ -5106,7 +5425,47 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const dash = e.efecto === 'desplazamiento';
     if (dash && (!centro || !tactica || !Number.isInteger(tactica.alcance) || tactica.alcance < 1 || tactica.alcance > 30 || !casillasAlcanzables(n, a.id, tactica.alcance)[centro.x + ',' + centro.y]))
         throw Error('Elige una casilla libre y alcanzable para el dash.');
-    if (tactica && !dash) {
+    if (tactica && remota) {
+        // Áreas de dos emisores: centradas en la manifestación, en el corredor entre ambos o en casillas alternas.
+        const emisor = a.manifestacion ? a : manifestacionDe(n, a);
+        const pm = emisor ? posiciones[emisor.id] : undefined;
+        if (tactica.origen_area !== 'dos_emisores' && (!pm || emisor === a && tactica.origen_area === 'corredor'))
+            throw Error(`${act.nombre} necesita el objeto separado.`);
+        const forma = { ...tactica, origen_area: 'objetivo' };
+        let area;
+        if (tactica.origen_area === 'manifestacion')
+            area = areaDesde(pm, pm, forma, dimensiones);
+        else if (tactica.origen_area === 'corredor')
+            area = casillasCorredor(origen, pm, tactica.ancho_corredor ?? 1, dimensiones);
+        else {
+            const par = tactica.paridad;
+            const sinEmisor = (c0, celdas) => par.incluye_emisor ? celdas : celdas.filter(p => p.x !== c0.x || p.y !== c0.y);
+            area = sinEmisor(origen, filtrarParidad(areaDesde(origen, origen, forma, dimensiones), par.portador, par.referencia, origen));
+            if (pm && emisor !== a)
+                area = [...area, ...sinEmisor(pm, filtrarParidad(areaDesde(pm, pm, forma, dimensiones), opuesta(par.portador), par.referencia, pm))];
+        }
+        area = [...new Map(area.filter(p => n.mapa?.celdas[claveHuella(p)] !== 'muro').map(p => [claveHuella(p), p])).values()];
+        if (geometria)
+            geometria.area = area;
+        const celdas = new Set(area.map(claveHuella));
+        const excluidos = new Set(e.efecto === 'dano' ? [a.id, emisor?.id, a.manifestacion?.portador].filter((x) => !!x) : [emisor && emisor !== a ? emisor.id : ''].filter(Boolean));
+        objetivos = n.miembros.filter(m => !excluidos.has(m.id) && !m.manifestacion?.unida && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
+            && (e.efecto !== 'dano' || objetivoDelArea(a, m, e)) && (e.efecto === 'dano' || objetivoDelArea(a, m, { ...e, tablero: { ...tactica, forma: 'individual' } }))
+            && !!posiciones[m.id] && casillasHuella(m, posiciones[m.id]).some(q => celdas.has(claveHuella(q))));
+        if (e.zona) {
+            areaZona = area;
+            if (e.zona.solo_zona)
+                objetivos = [];
+        }
+        if (!objetivos.length && !e.zona && !e.remoto?.reunir)
+            throw Error('No hay objetivos válidos en el área.');
+        for (const m of n.miembros)
+            m.posicion = posiciones[m.id];
+        punto = pm || origen;
+        const centroArea = punto;
+        objetivos.sort((u, v) => distanciaCasillas(posiciones[u.id], centroArea) - distanciaCasillas(posiciones[v.id], centroArea) || u.id.localeCompare(v.id));
+    }
+    else if (tactica && !dash) {
         if (apuntaPatron && (!apuntado || !origen || (apuntado.x === origen.x && apuntado.y === origen.y) || !cabeHuella({}, apuntado, dimensiones, () => false)))
             throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
         if (!apuntado || (!patron && (!cabeHuella({}, apuntado, dimensiones, () => false) || distanciaEntreFichas(a, origen, {}, apuntado) > tactica.alcance)))
@@ -5132,7 +5491,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             if (e.zona.solo_zona)
                 objetivos = [];
         }
-        if (!objetivos.length && !e.zona)
+        if (!objetivos.length && !e.zona && !e.remoto?.reunir)
             throw Error('No hay objetivos válidos en el área.');
         for (const m of n.miembros)
             m.posicion = posiciones[m.id];
@@ -5151,10 +5510,10 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     }
     if (typeof coste !== 'number' || !Number.isFinite(coste) || coste < 0)
         throw Error('Coste de PH inválido.');
-    if (phDisponibles(a) < coste)
+    if (phDisponibles(pagador) < coste)
         throw Error("PH insuficientes.");
-    a.ph = phDisponibles(a);
-    if (e.efecto !== "crear_arma" && !t && !tactica)
+    pagador.ph = phDisponibles(pagador);
+    if (e.efecto !== "crear_arma" && !t && !tactica && !e.remoto?.intercambiar)
         throw Error("Elige un objetivo.");
     const forzando = fatiga > 0 && (a.agotado || a.fatiga + fatiga > (s.fatiga || 0));
     if (forzando && !forzar)
@@ -5184,7 +5543,9 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         a.recursos_especiales = { ...a.recursos_especiales, [d.id]: gastarRecurso(d, saldoRecurso(a, d), p.cantidad) };
         log(n, `${a.nombre} gasta ${p.cantidad} ${d.nombre} (quedan ${a.recursos_especiales[d.id]}).`);
     }
-    a.ph -= coste;
+    pagador.ph -= coste;
+    if (!continua)
+        cobrarVidaObjeto(n, a, act, rng);
     if (coste > 0 && (s.retribucion || 0) > 0) {
         const golpe = Math.min(6, coste);
         Object.assign(a, danarTransformado(a, golpe).actor);
@@ -5202,6 +5563,8 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         a.agotado = true;
     if (act.enfriamiento && !continua)
         a.cooldowns[act.id] = act.enfriamiento + 1;
+    if (e.usos_encuentro && !continua)
+        a.usos_accion = { ...a.usos_accion, [act.id]: (a.usos_accion?.[act.id] || 0) + 1 };
     if (disparos) {
         const restantes = continua ? a.rafaga.restantes - 1 : disparos - 1;
         const numero = disparos - restantes;
@@ -5220,7 +5583,9 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         }
     }
     if (!continua)
-        log(n, `${act.nombre}: coste ${coste} PH y ${fatiga} Fatiga.`);
+        log(n, `${act.nombre}: coste ${coste} PH y ${fatiga} Fatiga${pagador !== a ? ` (paga ${pagador.nombre})` : ''}.`);
+    if (e.remoto?.intercambiar && !tactica && !t)
+        return n;
     // Misma frase que la vista previa del menú de potenciadores: lo previsto y lo registrado coinciden.
     if (potenciadores.length)
         log(n, `Técnica potenciada: ${describirPotenciado(e.nombre || act.nombre, e, extra)}.`);
@@ -5316,6 +5681,25 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             break;
         resolverEfecto(n, a, objetivo, e, act, rng, punto);
     }
+    if (e.cadena && objetivos.length === 1 && a.vida > 0 && !continua)
+        resolverCadena(n, a, objetivos[0], e, act, rng);
+    if (e.conexion && a.vida > 0)
+        for (const objetivo of objetivos) {
+            if (objetivo.id === a.id || objetivo.manifestacion || !combatienteActivo(objetivo))
+                continue;
+            if (salvacion(n, objetivo, e.conexion.salvacion.cd, e.conexion.salvacion.atributo, rng))
+                log(n, `${objetivo.nombre} evita ${e.conexion.nombre}.`);
+            else
+                conectar(n, a, objetivo, e.conexion);
+        }
+    if (e.descarga?.salvacion_romper && t && combatienteActivo(t) && salvacion(n, t, e.descarga.salvacion_romper.cd, e.descarga.salvacion_romper.atributo, rng)) {
+        n.conexiones = (n.conexiones || []).filter(k => !(k.tipo === 'objetivo' && k.clave === e.descarga.clave && k.origen === a.id && k.destino === t.id));
+        if (!n.conexiones.length)
+            delete n.conexiones;
+        log(n, `${t.nombre} rompe la conexión.`);
+    }
+    if (e.remoto?.reunir === 'despues' && a.vida > 0 && manifestacionDe(n, a) && !continua)
+        reunirPorTeletransporte(n, a, rng);
     if (tactica && punto)
         log(n, `${act.nombre}: ${patron ? 'patrón desde' : tactica.origen_area === 'recorrido' ? 'recorrido' : 'centro'} (${punto.x + 1}, ${punto.y + 1}), ${objetivos.length} objetivos afectados.`);
     return n;
@@ -5377,8 +5761,12 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 v = Math.floor(v / 2);
             if (supera && e.salvacion?.exito === "anula")
                 v = 0;
-            if (e.efecto === "curacion")
-                curarCombatiente(t, v);
+            if (e.efecto === "curacion") {
+                if (e.cura_objeto)
+                    curarObjetos(t, v);
+                else
+                    curarCombatiente(t, v);
+            }
             if (e.efecto === "recuperar_ph")
                 t.ph = Math.min(estadisticas(t).ph || 0, t.ph + v);
             if (e.efecto === "reducir_fatiga" && !t.agotado)
@@ -5424,9 +5812,40 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 }
             }
         }
+        // Intercambio con la manifestación: el ataque se redirige al objeto separado.
+        if (t.separado && (!e.tablero || e.tablero.forma === "individual"))
+            for (const previa of evaluarReacciones(n, t, "antes_ser_atacado", { efecto: e }).filter(x => x.r.principal?.intercambiar)) {
+                const d = disponibilidad(n, t, previa.p, previa.r);
+                if (!d || !ofrecer(n, t, d, rng, "antes_ser_atacado"))
+                    continue;
+                try {
+                    const m = intercambiarConManifestacion(n, t);
+                    log(n, `El ataque de ${a.nombre} se redirige a ${m.nombre}.`);
+                    n.objetivo_final = m.id;
+                    t = m;
+                }
+                catch (err) {
+                    log(n, `${t.nombre}: ${err instanceof Error ? err.message : 'no puede intercambiarse'}.`);
+                }
+                break;
+            }
+        if (retornoAlSerAtacado(n, t, 'al_ser_atacado', rng)) {
+            n.resultado = "Fallo";
+            return n;
+        }
         dispararReacciones(n, [t], "antes_ser_atacado", rng, { efecto: e, victima: a, protegido: () => t, hasta: () => a.vida <= 0 });
         if (a.vida <= 0) {
             log(n, `${a.nombre} cae por una reacción antes de impactar.`);
+            return n;
+        }
+        emitirMotor(n, 'ser_atacado', t, a, t, rng, e);
+        if (a.vida <= 0) {
+            log(n, `${a.nombre} cae antes de impactar.`);
+            return n;
+        }
+        if (gastarAnulacion(n, t, 'intento')) {
+            n.resultado = "Fallo";
+            emitirMotor(n, 'fallar', a, a, t, rng, e);
             return n;
         }
     }
@@ -5512,28 +5931,64 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
         emitirMotor(n, 'fallar', a, a, t, rng, e);
         return n;
     }
+    if (a.id !== t.id && retornoAlSerAtacado(n, t, 'al_ser_impactado', rng)) {
+        n.resultado = "Fallo";
+        return n;
+    }
+    if (a.id !== t.id && gastarAnulacion(n, t, 'impacto')) {
+        n.resultado = "Fallo";
+        emitirMotor(n, 'fallar', a, a, t, rng, e);
+        return n;
+    }
     let mitadPorEsquiva = false;
     if (a.id !== t.id && !tiene(t, 'ciego')) {
-        const defensas = efectosConReaccion(t).filter(p => p.reaccion?.esquiva_opuesta).sort((p, q) => (q.reaccion?.prioridad || 0) - (p.reaccion?.prioridad || 0));
-        for (const p of defensas) {
-            const r = p.reaccion, dadosEsquiva = r.esquiva_opuesta, forma = t.transformacion?.definicion_id;
+        // Esquivas enfrentadas: las propias y las de quien protege a criaturas cercanas (a sí mismo o a su manifestación).
+        const pos = posicionesTablero(n), objetivo = t;
+        const cerca = (w, p) => {
+            const o = p.reaccion?.esquiva_opuesta?.protege;
+            if (!o || w.id === objetivo.id || w.bando !== objetivo.bando || !combatienteActivo(w))
+                return null;
+            const emisor = o.desde === 'manifestacion' ? manifestacionDe(n, w) : w;
+            if (!emisor || !pos[emisor.id] || !pos[objetivo.id] || distanciaEntreFichas(emisor, pos[emisor.id], objetivo, pos[objetivo.id]) > o.alcance)
+                return null;
+            return emisor;
+        };
+        const defensas = [...efectosConReaccion(t).filter(p => p.reaccion?.esquiva_opuesta).map(p => ({ dueno: t, p, emisor: t })),
+            ...n.miembros.flatMap(w => efectosConReaccion(w).filter(p => p.reaccion?.esquiva_opuesta?.protege).map(p => ({ dueno: w, p, emisor: cerca(w, p) })).filter((x) => !!x.emisor))]
+            .sort((x, y) => (y.p.reaccion?.prioridad || 0) - (x.p.reaccion?.prioridad || 0));
+        for (const { dueno, p, emisor } of defensas) {
+            const r = p.reaccion, dadosEsquiva = r.esquiva_opuesta, forma = dueno.transformacion?.definicion_id;
             if ((r.forma && r.forma !== forma) || (r.sin_forma && r.sin_forma === forma) || (r.naturaleza && (r.naturaleza === 'magica') !== (e.naturaleza === 'magica' || e.coste_ph > 0)))
                 continue;
-            const disponible = disparadorDe(r) === 'despues_ser_atacado' ? disponibilidad(n, t, p, r) : null;
-            if (!disponible || !ofrecer(n, t, disponible, rng, 'despues_ser_atacado', false))
+            const disponible = disparadorDe(r) === 'despues_ser_atacado' ? disponibilidad(n, dueno, p, r) : null;
+            if (!disponible || !ofrecer(n, dueno, disponible, rng, 'despues_ser_atacado', false))
                 continue;
             const coste = disponible.coste;
             const ataque = totalAtaque ?? (rng(20) + (s.bono_impacto || 0)), esquiva = rng(dadosEsquiva.caras);
-            log(n, t.nombre + ' usa ' + p.nombre + ' (' + coste + ' PH): esquiva ' + esquiva + ' contra ataque ' + ataque + '.');
-            if (esquiva >= ataque) {
-                const contra = rng(dadosEsquiva.contra_caras);
-                Object.assign(a, danarTransformado(a, contra).actor);
+            log(n, dueno.nombre + ' usa ' + p.nombre + ' (' + coste + ' PH)' + (dueno !== t ? ' para proteger a ' + t.nombre : '') + ': esquiva ' + esquiva + ' contra ataque ' + ataque + '.');
+            const resultado = esquiva > ataque ? 'anula' : esquiva === ataque ? (dadosEsquiva.empate || 'anula') : (dadosEsquiva.al_fallar || 'mitad');
+            if (resultado === 'anula') {
+                const pa = pos[a.id], pe = pos[emisor.id];
+                const contraataca = !dadosEsquiva.contra_solo_adyacente || (!!pa && !!pos[t.id] && distanciaEntreFichas(a, pa, t, pos[t.id]) <= 1);
+                if (contraataca) {
+                    let contra = 0;
+                    for (let i = 0; i < (dadosEsquiva.contra_cantidad || 1); i++)
+                        contra += rng(dadosEsquiva.contra_caras);
+                    Object.assign(a, danarTransformado(a, contra).actor);
+                    log(n, dueno.nombre + ' esquiva y contraataca por ' + contra + ' de daño.');
+                    if (dadosEsquiva.empujar && a.vida > 0 && pe)
+                        empujarDesde(n, a, pe, dadosEsquiva.empujar);
+                }
+                else
+                    log(n, dueno.nombre + ' anula el ataque.');
                 n.resultado = 'Fallo';
-                log(n, t.nombre + ' esquiva y contraataca por ' + contra + ' de daño.');
                 emitirMotor(n, 'fallar', a, a, t, rng, e);
                 return n;
             }
-            mitadPorEsquiva = true;
+            if (resultado === 'mitad')
+                mitadPorEsquiva = true;
+            else
+                log(n, 'La defensa no basta: recibe el daño completo.');
             break;
         }
     }
@@ -5612,7 +6067,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             if (d)
                 aplicarDefinicion(n, t, d, a.id, undefined, {}, e);
         }
-    if (permiteEstados && e.estado_impacto && t.vida > 0)
+    if (permiteEstados && e.estado_impacto && t.vida > 0 && !(e.estado_solo_fallo && (supera || !e.salvacion)))
         aplicarDefinicion(n, t, e.estado_impacto, a.id, undefined, {}, e);
     // Elemental saves affect secondary states, never repeat the attack roll. Cada componente aplica los suyos.
     for (const elemento of elementosGolpe) {
@@ -5759,7 +6214,9 @@ export function estadosVisibles(m) {
 }
 /** Barra de recursos para la tarjeta y la ficha, con su nombre configurado. */
 export function recursosVisibles(m, gm = false) {
-    return recursosDe(m).filter(d => gm || d.visible !== "gm").map(d => ({ id: d.id, nombre: d.nombre, saldo: saldoRecurso(m, d), tope: topeRecurso(d, estadisticas(m)), color: d.color, visible: d.visible || "todos" }));
+    // La vida de los objetos vivos se muestra como un recurso más (barra con su máximo).
+    return [...recursosDe(m).filter(d => gm || d.visible !== "gm").map(d => ({ id: d.id, nombre: d.nombre, saldo: saldoRecurso(m, d), tope: topeRecurso(d, estadisticas(m)), color: d.color, visible: d.visible || "todos" })),
+        ...vidasObjetos(m).map(v => ({ id: `objeto:${v.id}`, nombre: `Vida de ${v.nombre}`, saldo: v.actual, tope: v.maxima, color: '#b0303a', visible: "todos" }))];
 }
 /** Genera recursos del catálogo ante un evento. Sin rasgos no hace nada (regresión). */
 function eventoRecurso(c, m, evento, etiquetas = []) {
@@ -5935,6 +6392,13 @@ function condicionMotor(c, ctx) {
         case 'estado': return tieneMotor(sujetoMotor(ctx, c.sujeto), c.estado);
         case 'elemento': return elementoDe(ctx.efecto) === c.elemento;
         case 'probabilidad': return ctx.rng(100) <= c.porcentaje;
+        case 'distancia': {
+            const otro = sujetoMotor(ctx, c.sujeto), p = posicionesTablero(ctx.c);
+            if (!p[ctx.yo.id] || !p[otro.id])
+                return false;
+            const d = distanciaEntreFichas(ctx.yo, p[ctx.yo.id], otro, p[otro.id]);
+            return c.operador === '<=' ? d <= c.valor : d >= c.valor;
+        }
         case 'comparar': {
             const m = sujetoMotor(ctx, c.sujeto), s = estadisticas(m);
             const actual = c.atributo === 'vida_actual' ? m.vida : c.atributo === 'ph_actual' ? m.ph : c.atributo === 'fatiga_actual' ? m.fatiga : s[c.atributo] || 0;
@@ -6026,7 +6490,9 @@ function efectosMotor(efectos, ctx, origen) {
     if (ctx.profundidad > 8)
         throw Error('Demasiadas ramas de efectos.');
     for (const [indice, e] of efectos.entries()) {
-        const destinos = ['aliados', 'enemigos', 'todos'].includes(e.destino) ? ctx.c.miembros.filter(m => (m.vida > 0 || e.tipo === 'curar' && situacionCombatiente(m) !== 'muerto') && (e.destino === 'todos' || (e.destino === 'aliados' ? m.bando === ctx.yo.bando : m.bando !== ctx.yo.bando))) : [sujetoMotor(ctx, e.destino)];
+        const pc = e.destino === 'cercanos' ? posicionesTablero(ctx.c) : undefined;
+        const destinos = e.destino === 'cercanos' ? ctx.c.miembros.filter(m => m.id !== ctx.yo.id && combatienteActivo(m) && !m.manifestacion && !!pc[m.id] && !!pc[ctx.yo.id] && distanciaEntreFichas(ctx.yo, pc[ctx.yo.id], m, pc[m.id]) <= (e.radio || 1))
+            : ['aliados', 'enemigos', 'todos'].includes(e.destino) ? ctx.c.miembros.filter(m => (m.vida > 0 || e.tipo === 'curar' && situacionCombatiente(m) !== 'muerto') && (e.destino === 'todos' || (e.destino === 'aliados' ? m.bando === ctx.yo.bando : m.bando !== ctx.yo.bando))) : [sujetoMotor(ctx, e.destino)];
         for (const t of destinos) {
             if (ctx.alcanceManual !== undefined && t.id !== ctx.yo.id && ['dano', 'estado', 'perder_accion'].includes(e.tipo)) {
                 const p = posicionesTablero(ctx.c);
@@ -6193,7 +6659,12 @@ export function cambiarEquipo(c, actorId, seleccion, rng = dadoSeguro) {
         }
         if (n.fase === 'en_curso' && n.politica?.modo !== 'entrenamiento' && (anterior.titulo?.id || '') !== (elegido.titulo?.id || ''))
             throw Error('El título solo se puede cambiar fuera de combate.');
-        if ((elegido.mano_der?.slot_tipo === 'dos_manos' && elegido.mano_izq) || (elegido.mano_izq?.slot_tipo === 'dos_manos' && elegido.mano_der))
+        if (m.separado && (anterior[m.separado.slot]?.id || '') !== (elegido[m.separado.slot]?.id || ''))
+            throw Error(`${anterior[m.separado.slot]?.nombre || 'El objeto'} está separado: únelo antes de cambiarlo.`);
+        const manifestada = m.separado ? n.miembros.find(x => x.id === m.separado.manifestacion) : undefined;
+        const liberaManos = !!manifestada && !manifestada.manifestacion?.def.reservar_manos;
+        const dosManos = (slot) => elegido[slot]?.slot_tipo === 'dos_manos' && !(liberaManos && slot === m.separado?.slot);
+        if ((dosManos('mano_der') && elegido.mano_izq) || (dosManos('mano_izq') && elegido.mano_der))
             throw Error('Un arma de dos manos ocupa ambas manos.');
         if (JSON.stringify(Object.entries(seleccionEquipo(m)).sort()) === JSON.stringify(Object.entries(seleccion).filter(([, id]) => id).sort()))
             throw Error('No hay cambios de equipamiento.');
@@ -6208,7 +6679,7 @@ export function cambiarEquipo(c, actorId, seleccion, rng = dadoSeguro) {
         }
         const bonos = (equipo) => { const b = {}; for (const p of Object.values(equipo))
             for (const [k, v] of Object.entries(p.stats || {}))
-                if (!['peso', 'durabilidad', 'dados_dano', 'caras_dano', 'dano'].includes(k))
+                if (!['peso', 'durabilidad', 'dados_dano', 'caras_dano', 'dano', 'vida_objeto_actual'].includes(k))
                     b[k] = (b[k] || 0) + v; return b; };
         const viejos = bonos(anterior), actuales = bonos(elegido);
         for (const k of new Set([...Object.keys(viejos), ...Object.keys(actuales)])) {
@@ -6328,7 +6799,7 @@ export function accionesEnCombate(c, m) {
 /** Las criaturas cuyo invocador cae o deja el combate se desvanecen al instante. */
 function desvanecerHuerfanas(n) {
     for (const m of n.miembros) {
-        if (!m.invocacion || m.vida <= 0)
+        if (!m.invocacion || m.vida <= 0 || m.manifestacion)
             continue;
         const dueno = n.miembros.find(x => x.id === m.invocacion.invocador);
         if (dueno && combatienteActivo(dueno))
@@ -6445,9 +6916,585 @@ export function incorporarInvocacion(c, actorId, habilidad, preparado, duracion,
     });
 }
 /** Tablero inicial sin editor de mapas. Las posiciones se guardan en el encuentro. */
+/** Columnas y filas del tablero (sin zonas ni cables). */
+function medidasTablero(c) {
+    return c.mapa ? { columnas: c.mapa.columnas, filas: c.mapa.filas } : { columnas: 12, filas: Math.max(8, Math.ceil(c.miembros.length / 8) + 2) };
+}
 export function dimensionesTablero(c) {
-    const zonas = c.zonas?.length ? { zonas: zonasParaTablero(c.zonas) } : {};
+    // Los cables entre emisores se pintan como franjas en el tablero (mismo canal visual que las zonas).
+    const cables = c.conexiones?.filter(k => k.tipo === 'cable') || [];
+    const pos = cables.length ? posicionesTablero(c) : {};
+    const franjas = cables.flatMap(k => pos[k.origen] && pos[k.destino] ? [{ uid: k.uid, nombre: k.nombre, color: 'violeta', aspecto: 'tormenta', bando: c.miembros.find(m => m.id === k.origen)?.bando || '',
+            celdas: casillasSegmento(pos[k.origen], pos[k.destino]).map(claveCasilla), restantes: 0, frase: `${k.nombre}: daña a quien lo toque.` }] : []);
+    const todas = [...(c.zonas?.length ? zonasParaTablero(c.zonas) : []), ...franjas];
+    const zonas = todas.length ? { zonas: todas } : {};
     return c.mapa ? { columnas: c.mapa.columnas, filas: c.mapa.filas, ...zonas } : { columnas: 12, filas: Math.max(8, Math.ceil(c.miembros.length / 8) + 2), ...zonas };
+}
+// ── Primitiva «Manifestación remota» (lib/manifestacion.ts): un objeto equipado que actúa como entidad propia. ──
+/** Portador de una manifestación (o undefined). */
+export function portadorDe(c, m) {
+    return m.manifestacion ? c.miembros.find(x => x.id === m.manifestacion.portador) : undefined;
+}
+/** Manifestación separada de un portador (o undefined). */
+export function manifestacionDe(c, m) {
+    const id = m.separado?.manifestacion;
+    return id ? c.miembros.find(x => x.id === id && !x.manifestacion?.unida) : undefined;
+}
+/** Quién paga los PH de lo que hace `m`: una manifestación puede cargar el coste a su portador. */
+export function pagadorDe(c, m) {
+    if (m.manifestacion?.def.paga !== 'portador')
+        return m;
+    return portadorDe(c, m) || m;
+}
+/** Efectos de una pieza que usa la manifestación (los demás siguen en el portador). */
+const efectosDeManifestacion = (p) => (p.efectos || []).filter(e => e.remoto?.emisor === 'manifestacion');
+/** Trayectos de esta resolución (para el barrido del cable). */
+const trayectosPendientes = new WeakMap();
+function anotarTrayecto(n, id, puntos) {
+    if (puntos.length < 2)
+        return;
+    const t = trayectosPendientes.get(n) || {};
+    t[id] = [...(t[id] || []), ...puntos.map(p => ({ ...p }))];
+    trayectosPendientes.set(n, t);
+}
+/** Separa la pieza de la acción como entidad en `centro`. Pagan coste y acción como cualquier acción. */
+function separarManifestacion(n, a, act, centro, rng) {
+    const def = act.efecto.manifestacion;
+    if (a.separado)
+        throw Error('El objeto ya está separado.');
+    if (a.manifestacion)
+        throw Error('Una manifestación no puede separar otra.');
+    const [origen, slot] = act.id.split(':');
+    const pieza = origen === 'equipo' ? piezas(a)[slot] : undefined;
+    if (!pieza)
+        throw Error('Solo un objeto equipado puede separarse.');
+    if (!centro || !Number.isInteger(centro.x) || !Number.isInteger(centro.y))
+        throw Error('Elige la casilla donde aparece.');
+    const pos = posicionesTablero(n), desde = pos[a.id];
+    if (!desde || distanciaEntreFichas(a, desde, {}, centro) > def.alcance_separar)
+        throw Error(`Debe aparecer a ${def.alcance_separar} casillas o menos.`);
+    if (!cabeHuella({}, centro, dimensionesTablero(n), q => n.mapa?.celdas[claveHuella(q)] === 'muro' || casillasOtras(n.miembros, pos, '').some(o => o.x === q.x && o.y === q.y)))
+        throw Error('La casilla está ocupada o fuera del tablero.');
+    if (!lineaEntreFichas(a, desde, {}, centro, n.mapa))
+        throw Error('Un muro bloquea la trayectoria.');
+    const coste = act.efecto.coste_ph || 0, fatiga = act.efecto.coste_fatiga || 0;
+    if (phDisponibles(a) < coste)
+        throw Error('PH insuficientes.');
+    if (fatiga && (a.agotado || a.fatiga + fatiga > (estadisticas(a).fatiga || 0)))
+        throw Error('Fatiga insuficiente.');
+    a.ph = phDisponibles(a) - coste;
+    a.fatiga += fatiga;
+    if (fatiga)
+        a.uso_fatiga = true;
+    const id = `manifestacion:${a.id}:${slot}:${n.ronda}:${a.turnos}`;
+    const temporal = { ...n, fase: 'preparacion', miembros: n.miembros.map(m => ({ ...m, posicion: pos[m.id] })) };
+    const nombre = def.nombre?.trim() || pieza.nombre;
+    const r = agregar(temporal, { id, forja_id: null, nombre, stats: { vida: def.vida, ph: def.ph, armadura: def.armadura, movimiento: def.movimiento, salvacion: 0, bono_impacto: estadisticas(a).bono_impacto || 0, iniciativa: 0 },
+        configuracion: { tipo_creacion: 'personaje', imagen_url: pieza.imagen_url, habilidades: [{ id: pieza.id || slot, nombre: pieza.nombre, stats: {}, efectos: copia(efectosDeManifestacion(pieza)), imagen_url: pieza.imagen_url }] } }, a.bando, rng);
+    r.fase = n.fase;
+    const m = r.miembros.find(x => x.id === id);
+    m.posicion = { ...centro };
+    m.invocacion = { invocador: a.id, habilidad: `manifestacion:${slot}`, restantes: 0 };
+    m.manifestacion = { portador: a.id, slot, objeto_id: pieza.id, def: copia(def) };
+    const portador = r.miembros.find(x => x.id === a.id);
+    portador.separado = { manifestacion: id, slot };
+    portador.accion_usada = true;
+    if (act.enfriamiento)
+        portador.cooldowns[act.id] = act.enfriamiento + 1;
+    const geo = geometriaPendiente.get(n);
+    if (geo)
+        geometriaPendiente.set(r, geo);
+    n = r;
+    anotarTrayecto(n, id, [desde, centro]);
+    log(n, `${portador.nombre} separa ${pieza.nombre}: aparece en (${centro.x + 1}, ${centro.y + 1}) con iniciativa ${m.iniciativa}.`);
+    emitirMotor(n, 'separarse', portador, portador, m, rng);
+    return n;
+}
+/**
+ * Une la manifestación con su portador: la entidad deja el tablero (o se marca para irse al cerrar su turno),
+ * los cables que dependen de ella se cortan y el portador recibe el evento «Al unirse» una sola vez.
+ */
+function unirManifestacion(n, m, motivo, rng) {
+    if (!m.manifestacion || m.manifestacion.unida)
+        return;
+    const p = portadorDe(n, m);
+    m.manifestacion.unida = true;
+    m.vida = 0;
+    delete m.posicion;
+    if (n.actual !== m.id)
+        n.miembros = n.miembros.filter(x => x.id !== m.id);
+    if (n.conexiones?.length) {
+        const antes = n.conexiones.length;
+        n.conexiones = n.conexiones.filter(k => k.origen !== m.id && k.destino !== m.id);
+        if (n.conexiones.length < antes)
+            log(n, 'El cable se corta al desaparecer uno de sus extremos.');
+        if (!n.conexiones.length)
+            delete n.conexiones;
+    }
+    if (!p) {
+        log(n, `${m.nombre} se desvanece.`);
+        return;
+    }
+    if (p.separado?.manifestacion === m.id)
+        delete p.separado;
+    log(n, `${m.nombre} vuelve con ${p.nombre} (${motivo}).`);
+    if (combatienteActivo(p))
+        emitirMotor(n, 'unirse', p, p, p, rng);
+}
+/** Manifestaciones sin vida o sin portador activo vuelven; portadores con una manifestación perdida se reconcilian. */
+function reconciliarManifestaciones(n, rng) {
+    for (const m of [...n.miembros]) {
+        if (!m.manifestacion || m.manifestacion.unida)
+            continue;
+        const p = portadorDe(n, m);
+        if (!p || !combatienteActivo(p))
+            unirManifestacion(n, m, 'su portador ya no puede sostenerla', rng);
+        else if (m.vida <= 0)
+            unirManifestacion(n, m, 'sin fuerza para seguir separada', rng);
+    }
+    for (const p of n.miembros)
+        if (p.separado && !manifestacionDe(n, p))
+            delete p.separado;
+    if (n.conexiones?.length) {
+        n.conexiones = n.conexiones.filter(k => [k.origen, k.destino].every(id => { const x = n.miembros.find(v => v.id === id); return !!x && combatienteActivo(x); }));
+        if (!n.conexiones.length)
+            delete n.conexiones;
+    }
+}
+/** Intercambia las casillas del portador y su manifestación (sin unirlos). */
+function intercambiarConManifestacion(n, a) {
+    const m = manifestacionDe(n, a);
+    if (!m)
+        throw Error('El objeto no está separado.');
+    const pos = posicionesTablero(n), pa = pos[a.id], pm = pos[m.id];
+    if (!pa || !pm)
+        throw Error('No hay posiciones para el intercambio.');
+    for (const x of n.miembros)
+        x.posicion = pos[x.id];
+    a.posicion = { ...pm };
+    m.posicion = { ...pa };
+    if (!cabeFichaEn(n, a, pm) || !cabeFichaEn(n, m, pa)) {
+        a.posicion = pa;
+        m.posicion = pm;
+        throw Error('No caben en la casilla del otro.');
+    }
+    anotarTrayecto(n, a.id, [pa, pm]);
+    anotarTrayecto(n, m.id, [pm, pa]);
+    log(n, `${a.nombre} y ${m.nombre} intercambian posiciones.`);
+    return m;
+}
+/** El portador se teletransporta a la casilla de su manifestación y se unen. */
+function reunirPorTeletransporte(n, a, rng) {
+    const m = manifestacionDe(n, a);
+    if (!m)
+        throw Error('El objeto no está separado.');
+    const pos = posicionesTablero(n), destino = pos[m.id], desde = pos[a.id];
+    for (const x of n.miembros)
+        x.posicion = pos[x.id];
+    unirManifestacion(n, m, 'teletransporte', rng);
+    a.posicion = { ...destino };
+    if (!cabeFichaEn(n, a, destino))
+        throw Error('El portador no cabe en la casilla de su manifestación.');
+    anotarTrayecto(n, a.id, [desde, destino]);
+    n.evento_visual = { ...(n.evento_visual || { id: crypto.randomUUID(), nombre: a.nombre, dados: [] }), movimientos: [...(n.evento_visual?.movimientos || []), { id: a.id, desde, hasta: destino, tipo: 'teletransporte' }] };
+    log(n, `${a.nombre} se teletransporta a (${destino.x + 1}, ${destino.y + 1}).`);
+    aplicarTerreno(n, a, rng);
+}
+/**
+ * Recorrido de una manifestación que atraviesa criaturas: camino más corto por casillas sin muro (ocupadas
+ * incluidas), se corta al tocar al portador y, si termina en una casilla ocupada, avanza a la siguiente libre.
+ */
+function planRecorridoManifestacion(c, m, destino) {
+    const def = m.manifestacion.def, pos = posicionesTablero(c), inicio = pos[m.id], dims = dimensionesTablero(c);
+    const portador = portadorDe(c, m);
+    const celdasPortador = new Set(portador && pos[portador.id] ? casillasHuella(portador, pos[portador.id]).map(claveHuella) : []);
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
+    const atraviesa = !!def.atravesar;
+    const muro = (p) => p.x < 0 || p.y < 0 || p.x >= dims.columnas || p.y >= dims.filas || c.mapa?.celdas[claveHuella(p)] === 'muro';
+    const limite = movimientoRestante(m);
+    const previo = { [claveHuella(inicio)]: null }, dist = { [claveHuella(inicio)]: 0 }, cola = [inicio];
+    for (let i = 0; i < cola.length; i++) {
+        const p = cola[i], k = claveHuella(p);
+        if (dist[k] >= limite)
+            continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const q = { x: p.x + dx, y: p.y + dy }, kq = claveHuella(q);
+            if (muro(q) || kq in dist)
+                continue;
+            if (!atraviesa && ocupadas.has(kq) && !celdasPortador.has(kq))
+                continue;
+            dist[kq] = dist[k] + 1;
+            previo[kq] = k;
+            cola.push(q);
+        }
+    }
+    const kd = claveHuella(destino);
+    if (!(kd in dist) || kd === claveHuella(inicio))
+        throw Error('Casilla fuera del movimiento disponible de la manifestación.');
+    const camino = [];
+    for (let k = kd; k; k = previo[k]) {
+        const [x, y] = k.split(',').map(Number);
+        camino.unshift({ x, y });
+    }
+    const corte = camino.findIndex((p, i) => i > 0 && celdasPortador.has(claveHuella(p)));
+    if (corte > 0)
+        return { camino: camino.slice(0, corte + 1), coste: corte, une: true };
+    const coste = camino.length - 1;
+    if (ocupadas.has(kd)) {
+        if (def.atravesar?.al_terminar_ocupada !== 'avanzar')
+            throw Error('No puede detenerse en una casilla ocupada.');
+        const a = camino[camino.length - 2], paso = { x: Math.sign(destino.x - a.x), y: Math.sign(destino.y - a.y) };
+        let p = { ...destino };
+        for (let i = 0; i < 60; i++) {
+            p = { x: p.x + paso.x, y: p.y + paso.y };
+            if (muro(p))
+                throw Error('No hay una casilla libre más allá en esa dirección.');
+            camino.push({ ...p });
+            if (celdasPortador.has(claveHuella(p)))
+                return { camino, coste, une: true };
+            if (!ocupadas.has(claveHuella(p)))
+                return { camino, coste, une: false };
+        }
+        throw Error('No hay una casilla libre más allá en esa dirección.');
+    }
+    return { camino, coste, une: false };
+}
+/** Daño de la manifestación a quienes atraviesa (una vez por objetivo en cada turno suyo; nunca al portador). */
+function danarAlAtravesar(n, m, camino, rng) {
+    const at = m.manifestacion.def.atravesar;
+    if (!at)
+        return;
+    const registro = m.manifestacion.atravesados?.turno === m.turnos ? m.manifestacion.atravesados : { turno: m.turnos, ids: [] };
+    m.manifestacion.atravesados = registro;
+    const pos = posicionesTablero(n);
+    const dano = { ...basico(), id: 'atravesar', nombre: `${m.nombre} · atravesar`, efecto: 'dano', tipo_dano: at.tipo_dano || 'cortante', ...(at.elemento ? { elemento: at.elemento } : {}) };
+    for (const p of camino.slice(1)) {
+        const k = claveHuella(p);
+        for (const t of n.miembros) {
+            if (t.id === m.id || t.id === m.manifestacion.portador || !combatienteActivo(t) || !pos[t.id] || registro.ids.includes(t.id))
+                continue;
+            if (at.afecta === 'enemigos' && t.bando === m.bando || at.afecta === 'aliados' && t.bando !== m.bando)
+                continue;
+            if (!casillasHuella(t, pos[t.id]).some(q => claveHuella(q) === k))
+                continue;
+            registro.ids.push(t.id);
+            const v = Math.max(0, dados(n, at.cantidad, at.caras, rng, dano.nombre) + (at.modificador || 0));
+            log(n, `${m.nombre} atraviesa a ${t.nombre}: ${v}.`);
+            recibir(n, m, t, dano, v, [], rng);
+        }
+    }
+}
+/** Mueve una manifestación con su política de recorrido. */
+function moverManifestacion(c, actorId, destino, rng) {
+    return registrar(c, () => {
+        const m0 = c.miembros.find(x => x.id === actorId);
+        if (c.fase !== 'en_curso' || c.actual !== actorId || !m0 || !combatienteActivo(m0))
+            throw Error('Solo puedes moverte durante tu turno.');
+        if (!destino || !Number.isInteger(destino.x) || !Number.isInteger(destino.y))
+            throw Error('Casilla inválida.');
+        const plan = planRecorridoManifestacion(c, m0, destino);
+        const n = copia(c), pos = posicionesTablero(c);
+        for (const x of n.miembros)
+            x.posicion = pos[x.id];
+        const m = n.miembros.find(x => x.id === actorId);
+        m.movimiento = { turno: m.turnos, gastado: (m.movimiento?.turno === m.turnos ? m.movimiento.gastado : 0) + plan.coste };
+        anotarTrayecto(n, m.id, plan.camino);
+        const final = plan.camino[plan.camino.length - 1];
+        log(n, `${m.nombre} se mueve ${plan.camino.length - 1} casillas.`);
+        danarAlAtravesar(n, m, plan.une ? plan.camino.slice(0, -1) : plan.camino, rng);
+        if (plan.une) {
+            unirManifestacion(n, m, 'entra en su casilla', rng);
+            return n;
+        }
+        m.posicion = { ...final };
+        aplicarTerreno(n, m);
+        return n;
+    }, rng);
+}
+/** Camino ortogonal más corto de un movimiento normal (para el barrido del cable). Sin camino: solo origen y destino. */
+function caminoMovimiento(c, id, desde, hasta) {
+    const m = c.miembros.find(x => x.id === id);
+    if (!m || !desde)
+        return [];
+    const pos = posicionesTablero(c), dims = dimensionesTablero(c), propia = manifestacionDe(c, m);
+    const ocupadas = new Set(casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, pos, id).map(claveHuella));
+    const ficha = huellaReserva(m), previo = { [claveHuella(desde)]: null }, cola = [desde];
+    for (let i = 0; i < cola.length && i < 4000; i++) {
+        const p = cola[i];
+        if (p.x === hasta.x && p.y === hasta.y)
+            break;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const q = { x: p.x + dx, y: p.y + dy }, k = claveHuella(q);
+            if (k in previo || !cabeHuella(ficha, q, dims, r => ocupadas.has(claveHuella(r)) || c.mapa?.celdas[claveHuella(r)] === 'muro'))
+                continue;
+            previo[k] = claveHuella(p);
+            cola.push(q);
+        }
+    }
+    if (!(claveHuella(hasta) in previo))
+        return [desde, hasta];
+    const camino = [];
+    for (let k = claveHuella(hasta); k; k = previo[k]) {
+        const [x, y] = k.split(',').map(Number);
+        camino.unshift({ x, y });
+    }
+    return camino;
+}
+/** Casillas a las que puede ir una manifestación (también la del portador, para unirse). */
+function alcanzablesManifestacion(c, m) {
+    const resultado = {}, dims = dimensionesTablero(c);
+    const limite = movimientoRestante(m);
+    if (!limite)
+        return {};
+    const p0 = posicionesTablero(c)[m.id];
+    if (!p0)
+        return {};
+    for (let y = Math.max(0, p0.y - limite); y <= Math.min(dims.filas - 1, p0.y + limite); y++)
+        for (let x = Math.max(0, p0.x - limite); x <= Math.min(dims.columnas - 1, p0.x + limite); x++) {
+            if (distanciaCasillas(p0, { x, y }) > limite || (x === p0.x && y === p0.y))
+                continue;
+            try {
+                const plan = planRecorridoManifestacion(c, m, { x, y });
+                resultado[`${x},${y}`] = plan.coste;
+            }
+            catch { /* inalcanzable */ }
+        }
+    return resultado;
+}
+/** Carga de «Anular ataques» que se gasta con este momento (intento o impacto). */
+function gastarAnulacion(n, t, momento) {
+    for (const s of t.estados) {
+        const p = primitivas(definicionDe(s), 'anular_ataques').find(x => x.consume === momento);
+        if (!p)
+            continue;
+        s.cargas_usadas = (s.cargas_usadas || 0) + 1;
+        const quedan = p.cargas - s.cargas_usadas;
+        if (quedan <= 0)
+            quitarEstado(t, s.tipo || s.id);
+        log(n, `${t.nombre}: ${s.nombre} anula el ataque${quedan > 0 ? ` (quedan ${quedan})` : ''}.`);
+        return true;
+    }
+    return false;
+}
+/** Retorno automático de una manifestación atacada. Devuelve true si el ataque queda sin blanco. */
+function retornoAlSerAtacado(n, t, momento, rng) {
+    if (!t.manifestacion || t.manifestacion.unida || t.manifestacion.def.retorno !== momento)
+        return false;
+    log(n, `El ataque alcanza a ${t.nombre}, que regresa de inmediato.`);
+    unirManifestacion(n, t, momento === 'al_ser_atacado' ? 'la atacaron' : 'la impactaron', rng);
+    return true;
+}
+// ── Primitiva «Conexión» (lib/manifestacion.ts): enlaces con objetivos y cable entre emisores. ──
+function conectar(n, a, t, def) {
+    const lista = n.conexiones ||= [];
+    if (lista.some(k => k.tipo === 'objetivo' && k.clave === def.clave && k.origen === a.id && k.destino === t.id))
+        return;
+    if (def.max_conexiones) {
+        const mias = lista.filter(k => k.tipo === 'objetivo' && k.clave === def.clave && k.origen === a.id);
+        for (const vieja of mias.slice(0, Math.max(0, mias.length - def.max_conexiones + 1)))
+            n.conexiones = n.conexiones.filter(k => k.uid !== vieja.uid);
+    }
+    (n.conexiones ||= []).push({ uid: `${def.clave}:${a.id}:${t.id}:${n.ronda}`, clave: def.clave, nombre: def.nombre, tipo: 'objetivo', origen: a.id, destino: t.id, turno_creacion: a.turnos });
+    log(n, `${t.nombre} queda conectado a ${a.nombre} (${def.nombre}).`);
+}
+function tenderCable(n, a, m, def) {
+    n.conexiones = (n.conexiones || []).filter(k => !(k.tipo === 'cable' && k.origen === a.id && k.clave === def.clave));
+    n.conexiones.push({ uid: `cable:${def.clave}:${a.id}:${n.ronda}:${a.turnos}`, clave: def.clave, nombre: def.nombre, tipo: 'cable', origen: a.id, destino: m.id, turno_creacion: a.turnos, cable: copia(def.cable) });
+    log(n, `${a.nombre} tiende ${def.nombre} hasta ${m.nombre}.`);
+}
+/** Conexiones activas de un combatiente (para la interfaz). */
+export function conexionesDe(c, id) {
+    return (c.conexiones || []).filter(k => k.origen === id || k.destino === id);
+}
+/** Al terminar el turno de quien tiende el cable: paga el mantenimiento o el cable se corta. */
+function mantenerCables(n, a) {
+    if (!n.conexiones?.length)
+        return;
+    for (const k of [...n.conexiones]) {
+        if (k.tipo !== 'cable' || k.origen !== a.id || a.turnos <= k.turno_creacion)
+            continue;
+        const ph = k.cable?.mantenimiento_ph || 0;
+        if (phDisponibles(a) < ph) {
+            n.conexiones = n.conexiones.filter(x => x.uid !== k.uid);
+            log(n, `${k.nombre} se corta: ${a.nombre} no puede mantenerlo.`);
+            continue;
+        }
+        if (ph) {
+            a.ph = phDisponibles(a) - ph;
+            log(n, `${a.nombre} mantiene ${k.nombre}: −${ph} PH (quedan ${a.ph}).`);
+        }
+    }
+    if (!n.conexiones.length)
+        delete n.conexiones;
+}
+/** Casillas cubiertas por el cable entre dos posiciones (sin los extremos). */
+const celdasCable = (a, b) => new Set(casillasSegmento(a, b).map(claveCasilla));
+/**
+ * Contacto dinámico del cable: tras cada cambio de posición, quien cruza el segmento o queda barrido por el
+ * movimiento de un extremo recibe su daño (una vez por turno si así se configura). No hay daño sin movimiento.
+ */
+function barrerCables(antes, n, rng) {
+    const tray = trayectosPendientes.get(n);
+    if (!tray || !n.conexiones?.some(k => k.tipo === 'cable'))
+        return;
+    const posAntes = posicionesTablero(antes), pos = posicionesTablero(n);
+    for (const k of [...n.conexiones]) {
+        if (k.tipo !== 'cable' || !k.cable)
+            continue;
+        const o = n.miembros.find(x => x.id === k.origen), d = n.miembros.find(x => x.id === k.destino);
+        if (!o || !d || !pos[o.id] || !pos[d.id])
+            continue;
+        const previo = posAntes[o.id] && posAntes[d.id] ? celdasCable(posAntes[o.id], posAntes[d.id]) : new Set();
+        const final = celdasCable(pos[o.id], pos[d.id]);
+        const barrido = new Set(final);
+        for (const p of tray[o.id] || [])
+            for (const q of celdasCable(p, pos[d.id]))
+                barrido.add(q);
+        for (const p of tray[d.id] || [])
+            for (const q of celdasCable(pos[o.id], p))
+                barrido.add(q);
+        const extremosMovidos = !!(tray[o.id] || tray[d.id]);
+        const turno = `${n.ronda}:${n.actual}`;
+        if (k.golpes?.turno !== turno)
+            k.golpes = { turno, ids: [] };
+        const dano = { ...basico(), id: 'cable', nombre: k.nombre, efecto: 'dano', tipo_dano: k.cable.tipo_dano || 'electrico', ...(k.cable.elemento ? { elemento: k.cable.elemento } : { elemento: 'electricidad' }) };
+        for (const t of [...n.miembros]) {
+            if (t.id === o.id || t.id === d.id || !combatienteActivo(t) || !pos[t.id])
+                continue;
+            if (k.cable.afecta === 'enemigos' && t.bando === o.bando || k.cable.afecta === 'aliados' && t.bando !== o.bando)
+                continue;
+            if (k.cable.una_vez_por_turno !== false && k.golpes.ids.includes(t.id))
+                continue;
+            const celdas = casillasHuella(t, pos[t.id]).map(claveHuella);
+            const barridaAhora = extremosMovidos && celdas.some(q => barrido.has(q) && !previo.has(q));
+            const cruza = (tray[t.id] || []).slice(1).some(p => final.has(claveCasilla(p)));
+            if (!barridaAhora && !cruza)
+                continue;
+            k.golpes.ids.push(t.id);
+            const v = Math.max(0, dados(n, k.cable.cantidad, k.cable.caras, rng, k.nombre) + (k.cable.modificador || 0));
+            log(n, `${t.nombre} toca ${k.nombre}: ${v}.`);
+            recibir(n, o, t, dano, v, [], rng);
+        }
+    }
+}
+/** Piezas equipadas con vida propia y su vida actual (la de este encuentro o la guardada en la instancia). */
+export function vidasObjetos(m) {
+    return Object.entries(m.configuracion.equipamiento || {}).flatMap(([slot, p]) => {
+        const v = (p.efectos || []).find(e => e.vida_objeto)?.vida_objeto;
+        if (!v)
+            return [];
+        const id = p.id || slot, guardada = m.vida_objetos?.[id];
+        const inicial = typeof p.stats?.vida_objeto_actual === 'number' ? p.stats.vida_objeto_actual : v.maxima;
+        return [{ id, slot, nombre: v.nombre?.trim() || p.nombre, actual: Math.max(0, Math.min(v.maxima, guardada ?? inicial)), maxima: v.maxima }];
+    });
+}
+function fijarVidaObjeto(m, id, valor) {
+    const v = vidasObjetos(m).find(x => x.id === id);
+    if (!v)
+        return;
+    m.vida_objetos = { ...m.vida_objetos, [id]: Math.max(0, Math.min(v.maxima, Math.round(valor))) };
+}
+/** Cobra el coste en vida del objeto de una acción (Castigo del amo). Sin la pieza viva, no se puede usar. */
+function cobrarVidaObjeto(n, a, act, rng) {
+    const coste = act.efecto.coste_vida_objeto;
+    if (!coste)
+        return;
+    const [origen, slot] = act.id.split(':');
+    const vidas = vidasObjetos(a), v = origen === 'equipo' ? vidas.find(x => x.slot === slot) : vidas[0];
+    if (!v)
+        throw Error('Esta acción necesita un objeto vivo equipado.');
+    if (v.actual <= 0)
+        throw Error(`${v.nombre} no tiene vida que sacrificar.`);
+    const pedido = Math.max(0, dados(n, coste.cantidad, coste.caras, rng, `${act.nombre} · sacrificio`) + (coste.modificador || 0));
+    if (pedido > v.actual && coste.insuficiente === 'impedir')
+        throw Error(`${v.nombre} solo tiene ${v.actual} de vida: el sacrificio (${pedido}) no se completa.`);
+    const pagado = Math.min(v.actual, pedido);
+    fijarVidaObjeto(a, v.id, v.actual - pagado);
+    log(n, `${v.nombre} sacrifica ${pagado} de su vida (${v.actual - pagado}/${v.maxima}).`);
+}
+/** Cura la vida de los objetos vivos de `t` (efecto «Curar» con «cura al objeto»). */
+function curarObjetos(t, cantidad) {
+    for (const v of vidasObjetos(t))
+        fijarVidaObjeto(t, v.id, v.actual + cantidad);
+}
+// ── Primitiva «Cadena»: rebotes con memoria de impactos por identidad. ──
+function resolverCadena(n, a, primero, e, act, rng) {
+    const cfg = e.cadena;
+    const impactos = { [primero.id]: 1 };
+    let ultimo = primero.id, desde = posicionesTablero(n)[primero.id], usosConductor = 0, saltos = 0, enConductor = false;
+    const maxSaltos = cfg.max_saltos || 60, conductor = cfg.conductor_manifestacion ? manifestacionDe(n, a) : undefined;
+    const golpe = { ...e, cadena: undefined, conexion: undefined, tablero: undefined };
+    while (saltos < maxSaltos && desde && a.vida > 0) {
+        const pos = posicionesTablero(n);
+        const candidatos = n.miembros.filter(m => m.id !== a.id && !m.manifestacion && combatienteActivo(m) && pos[m.id]
+            && (cfg.afecta === 'todos' || (cfg.afecta === 'enemigos') === (m.bando !== a.bando))
+            && lineaVisible(desde, pos[m.id], n.mapa))
+            .map(m => ({ id: m.id, pos: pos[m.id], distancia: distanciaEntreFichas({}, desde, m, pos[m.id]) }));
+        const siguiente = siguienteSalto(desde, candidatos, cfg.alcance_rebote, ultimo, impactos, cfg.max_por_objetivo);
+        if (!siguiente) {
+            const pc = conductor && n.miembros.includes(conductor) && !conductor.manifestacion?.unida ? pos[conductor.id] : undefined;
+            if (!enConductor && pc && usosConductor < (cfg.usos_conductor || 1) && distanciaCasillas(desde, pc) <= cfg.alcance_rebote) {
+                usosConductor++;
+                enConductor = true;
+                desde = pc;
+                log(n, `${act.nombre} rebota en ${conductor.nombre}.`);
+                continue;
+            }
+            break;
+        }
+        enConductor = false;
+        const t = n.miembros.find(m => m.id === siguiente);
+        saltos++;
+        impactos[t.id] = (impactos[t.id] || 0) + 1;
+        ultimo = t.id;
+        log(n, `${act.nombre} salta a ${t.nombre} (impacto ${impactos[t.id]} de ${cfg.max_por_objetivo}).`);
+        resolverEfecto(n, a, t, golpe, act, rng);
+        desde = posicionesTablero(n)[t.id];
+    }
+    if (saltos >= maxSaltos)
+        log(n, `${act.nombre} se detiene al alcanzar ${maxSaltos} saltos.`);
+}
+/** Empuja a `t` alejándolo de `desde` por casillas libres. */
+function empujarDesde(c, t, desde, casillas) {
+    const pos = posicionesTablero(c), dim = dimensionesTablero(c), origen = pos[t.id];
+    if (!origen)
+        return;
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, t.id).map(claveHuella));
+    let p = { ...origen };
+    for (let i = 0; i < casillas; i++) {
+        const dx = p.x - desde.x, dy = p.y - desde.y;
+        if (!dx && !dy)
+            break;
+        const pasos = Math.abs(dx) >= Math.abs(dy) ? [{ x: Math.sign(dx), y: 0 }, { x: 0, y: Math.sign(dy) }] : [{ x: 0, y: Math.sign(dy) }, { x: Math.sign(dx), y: 0 }];
+        const sig = pasos.filter(v => v.x || v.y).map(v => ({ x: p.x + v.x, y: p.y + v.y })).find(v => cabeHuella(huellaReserva(t), v, dim, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro'));
+        if (!sig)
+            break;
+        p = sig;
+    }
+    for (const x of c.miembros)
+        x.posicion = pos[x.id];
+    t.posicion = p;
+    if (distanciaCasillas(origen, p)) {
+        anotarTrayecto(c, t.id, [origen, p]);
+        log(c, `${t.nombre} es repelido ${distanciaCasillas(origen, p)} casillas.`);
+        aplicarTerreno(c, t);
+    }
+}
+/** Cuando cae alguien: las reglas «Cuando cae alguien cerca» de quienes estén a su alcance (sin exigir autoría). */
+function muertesCercanas(antes, n, rng) {
+    const caidos = n.miembros.filter(m => !m.manifestacion && m.vida <= 0 && (antes.miembros.find(x => x.id === m.id)?.vida || 0) > 0);
+    if (!caidos.length)
+        return;
+    const pos = { ...posicionesTablero(antes), ...posicionesTablero(n) };
+    for (const muerto of caidos)
+        for (const w of n.miembros) {
+            if (w.id === muerto.id || !combatienteActivo(w) || !pos[w.id] || !pos[muerto.id])
+                continue;
+            const d = distanciaEntreFichas(w, pos[w.id], muerto, pos[muerto.id]);
+            for (const { clave, regla } of reglasMotor(w))
+                if (regla.evento === 'muerte_cercana' && d <= (regla.alcance_evento || 1))
+                    ejecutarRegla(n, w, clave, regla, w, muerto, rng);
+        }
 }
 // ── Primitiva «Zona» (lib/zonas.ts): áreas que quedan en el tablero. ──
 /** Crea la zona en las casillas del área. Si el creador supera su máximo de zonas de esa clave, se disipa la más antigua. */
@@ -6548,7 +7595,7 @@ export function huellaReserva(m) {
     return { huella: { ancho: Math.max(base.ancho, actual.ancho), alto: Math.max(base.alto, actual.alto) } };
 }
 function casillasOtras(miembros, pos, id) {
-    return miembros.filter(m => m.id !== id).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
+    return miembros.filter(m => m.id !== id && pos[m.id]).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
 }
 export function cabeFichaEn(c, m, p, pos = posicionesTablero(c)) {
     const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
@@ -6765,7 +7812,7 @@ function aplicarFormaConEspacio(c, m, forma, rng, empuje = forma.transformacion?
     return true;
 }
 export function posicionesTablero(c) {
-    const d = dimensionesTablero(c), { columnas, filas } = d, resultado = {}, ocupadas = new Set();
+    const d = medidasTablero(c), { columnas, filas } = d, resultado = {}, ocupadas = new Set();
     const colocar = (m, p) => {
         const ficha = huellaReserva(m);
         if (!p || !cabeHuella(ficha, p, d, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro'))
@@ -6775,9 +7822,10 @@ export function posicionesTablero(c) {
             ocupadas.add(claveHuella(q));
         return true;
     };
-    for (const m of c.miembros)
+    const presentes = c.miembros.filter(m => !m.manifestacion?.unida);
+    for (const m of presentes)
         colocar(m, m.posicion);
-    for (const m of c.miembros)
+    for (const m of presentes)
         if (!resultado[m.id]) {
             const xs = Array.from({ length: columnas }, (_, i) => m.bando === 'jugador' ? (i + 1) % columnas : (2 * columnas - 2 - i) % columnas);
             for (const x of xs) {
@@ -6799,8 +7847,13 @@ export function casillasAlcanzables(c, actorId, alcance) {
     const m = c.miembros.find(m => m.id === actorId);
     if (!m || tiene(m, 'derribado'))
         return {};
+    if (m.manifestacion && alcance === undefined)
+        return alcanzablesManifestacion(c, m);
     const posiciones = posicionesTablero(c), inicio = posiciones[actorId], { columnas, filas } = dimensionesTablero(c);
-    return distanciasMovimiento(inicio, casillasOtras(c.miembros, posiciones, m.id), columnas, filas, c.mapa, alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
+    // El portador puede entrar en la casilla de su manifestación para unirse.
+    const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
+    const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id);
+    return distanciasMovimiento(inicio, otras, columnas, filas, c.mapa, alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
 }
 export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, limite, vuelo, ficha = {}) {
     if (!inicio)
@@ -6826,7 +7879,9 @@ export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, 
     delete distancias[`${inicio.x},${inicio.y}`];
     return distancias;
 }
-export function desplazar(c, actorId, destino) {
+export function desplazar(c, actorId, destino, rng = dadoSeguro) {
+    if (c.miembros.find(m => m.id === actorId)?.manifestacion)
+        return moverManifestacion(c, actorId, destino, rng);
     return registrar(c, () => {
         const actor = c.miembros.find(m => m.id === actorId);
         if (c.fase !== 'en_curso' || c.actual !== actorId || !actor || !combatienteActivo(actor))
@@ -6842,10 +7897,14 @@ export function desplazar(c, actorId, destino) {
         const m = n.miembros.find(m => m.id === actorId);
         m.posicion = { ...destino };
         m.movimiento = { turno: m.turnos, gastado: (m.movimiento?.turno === m.turnos ? m.movimiento.gastado : 0) + coste };
+        anotarTrayecto(n, m.id, caminoMovimiento(c, actorId, posiciones[actorId], destino));
+        const propia = manifestacionDe(n, m);
+        if (propia && posiciones[propia.id] && casillasHuella(m, destino).some(q => casillasHuella(propia, posiciones[propia.id]).some(r => r.x === q.x && r.y === q.y)))
+            unirManifestacion(n, propia, `${m.nombre} entra en su casilla`, rng);
         aplicarTerreno(n, m);
         log(n, `${m.nombre} se mueve ${coste} casillas. Movimiento restante: ${movimientoRestante(m)}.`);
         return n;
-    });
+    }, rng);
 }
 export { huellaDe };
 export const distanciaEntreFichas = distanciaHuellas;
@@ -6865,8 +7924,10 @@ export function validarTactica(e) {
             return fallo;
     }
     const avance = t.movimiento_lanzador;
-    if (t.origen_area && !['objetivo', 'lanzador', 'aterrizaje', 'recorrido'].includes(t.origen_area))
+    if (t.origen_area && !['objetivo', 'lanzador', 'aterrizaje', 'recorrido', 'manifestacion', 'corredor', 'dos_emisores'].includes(t.origen_area))
         return 'Origen del efecto inválido.';
+    if (t.origen_area === 'dos_emisores' && (!t.paridad || !['cuadrado', 'circulo', 'cruz'].includes(t.forma)))
+        return 'Dos emisores: área cuadrada, circular o en cruz y paridad configurada.';
     if (t.origen_area === 'lanzador' && t.alcance !== 0)
         return 'Los rugidos y auras deben tener alcance 0.';
     if (avance && (!['dash', 'salto', 'teletransporte', 'carrera'].includes(avance.tipo) || !Number.isInteger(avance.casillas) || avance.casillas < 1 || avance.casillas > 30 || !Number.isInteger(avance.alcance_golpe) || avance.alcance_golpe < 0 || avance.alcance_golpe > 20 || (avance.ancho !== undefined && (!Number.isInteger(avance.ancho) || avance.ancho < 0 || avance.ancho > 2)) || (t.forma !== 'individual' && !['aterrizaje', 'recorrido'].includes(t.origen_area || '')) || e.efecto !== 'dano'))
@@ -6952,6 +8013,9 @@ export function objetivoDelArea(a, t, e) {
         return false;
     if (e.efecto === 'dano' && a.id === t.id && area.afecta_lanzador === false)
         return false;
+    // Una manifestación nunca se golpea a sí misma con sus áreas (volvería al portador).
+    if (e.efecto === 'dano' && a.id === t.id && a.manifestacion)
+        return false;
     if (area.origen_area === 'recorrido' && a.id === t.id)
         return false;
     if (e.efecto === 'dano' && area.forma !== 'individual' && a.id === t.id)
@@ -6990,8 +8054,10 @@ function secundariosTablero(c, a, t, e, centro, supera) {
             p = siguiente;
         }
         t.posicion = p;
-        if (distanciaCasillas(origen, p) > 0)
+        if (distanciaCasillas(origen, p) > 0) {
+            anotarTrayecto(c, t.id, [origen, p]);
             aplicarTerreno(c, t);
+        }
         log(c, `${t.nombre}: ${d.tipo === 'atraer' ? 'atraído' : 'empujado'} ${distanciaCasillas(origen, p)} casillas hasta (${p.x + 1}, ${p.y + 1}).`);
     }
     if (config.derribo && (config.derribo === 'siempre' || !supera)) {

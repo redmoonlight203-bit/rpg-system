@@ -12,8 +12,8 @@ import type {EditorNodoProps} from './EditorAccion';
 import {etiquetaClave} from '../../../lib/etiquetas';
 
 const TIPOS:Opcion<EfectoRegla['tipo']>[]=(Object.keys(EFECTOS_REGLA) as EfectoRegla['tipo'][]).map(t=>({valor:t,nombre:{atributo:'Atributo',transformar:'Transformar',estado:'Estado',quitar_estado:'Quitar estado',dano:'Daño',curar:'Curar',ph:'PH',fatiga:'Fatiga',perder_accion:'Perder acción',salvacion:'Salvación',condicional:'Si / si no',habilidad:'Acción temporal',mensaje:'Mensaje'}[t],icono:ICONO_EFECTO_REGLA[t],ayuda:EFECTOS_REGLA[t]}));
-const CORTOS:Record<DestinoRegla,string>={yo:'Portador',actor:'Autor',objetivo:'Objetivo',aliados:'Aliados',enemigos:'Enemigos',todos:'Todos'};
-const ICONO_DESTINO:Record<DestinoRegla,string>={yo:'humano',actor:'espada',objetivo:'ojo',aliados:'escudo',enemigos:'bestia',todos:'yugen'};
+const CORTOS:Record<DestinoRegla,string>={yo:'Portador',actor:'Autor',objetivo:'Objetivo',aliados:'Aliados',enemigos:'Enemigos',todos:'Todos',cercanos:'Alrededor'};
+const ICONO_DESTINO:Record<DestinoRegla,string>={yo:'humano',actor:'espada',objetivo:'ojo',aliados:'escudo',enemigos:'bestia',todos:'yugen',cercanos:'fuego'};
 const DESTINOS_OP:Opcion<DestinoRegla>[]=(Object.keys(DESTINOS) as DestinoRegla[]).map(d=>({valor:d,nombre:CORTOS[d],icono:ICONO_DESTINO[d],ayuda:DESTINOS[d]}));
 const OPERACIONES:Opcion<CambioRegla['operacion']>[]=[{valor:'sumar',nombre:'Sumar / restar'},{valor:'multiplicar',nombre:'Multiplicar'},{valor:'fijar',nombre:'Reemplazar'}];
 const CARAS=[2,3,4,6,8,10,12,20,100];
@@ -79,7 +79,8 @@ export default function EditorEntonces({b,nodo,operar,avisar}:EditorNodoProps&{a
  const cambios=e.cambios??[];
  return <div className="yq-editor">
   <Fichas etiqueta="Qué ocurre" opciones={TIPOS} valor={e.tipo} onChange={cambiarTipo} columnas={3} tono="carmesi"/>
-  {e.tipo!=='mensaje'&&<Fichas etiqueta="A quién" opciones={DESTINOS_OP} valor={e.destino} onChange={destino=>patch({destino})} columnas={3}/>}
+  {e.tipo!=='mensaje'&&<Fichas etiqueta="A quién" opciones={DESTINOS_OP} valor={e.destino} onChange={destino=>patch({destino,radio:destino==='cercanos'?e.radio||1:undefined})} columnas={3}/>}
+  {e.destino==='cercanos'&&<label className="yq-campo"><span>Casillas alrededor del portador (aliados y enemigos)</span><Rueda nombre="radio" etiqueta="Radio en casillas" valor={e.radio||1} min={1} max={20} onChange={radio=>patch({radio:Math.round(radio)})} compacta/></label>}
   {e.tipo==='atributo'&&<>
    <SelectorRegla tipo="atributo" etiqueta="Atributo que cambia" valor={e.atributo||'armadura'} onChange={atributo=>patch({atributo})}/>
    <Fichas etiqueta="Operación" opciones={OPERACIONES} valor={e.operacion} onChange={operacion=>patch({operacion,...(operacion!=='sumar'?{permanente:undefined,limite:undefined}:{})})}/>

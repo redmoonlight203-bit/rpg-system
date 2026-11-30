@@ -43,6 +43,10 @@ export type Primitiva=
    consume?:boolean;reacciones:ReaccionElemental[]}
  |{tipo:'bonos';bonos:Record<string,number>}
  |{tipo:'inmunidad';inmunidades:Inmunidad[]}
+ /** Anula por completo los siguientes ataques (cargas). Al gastarse la última, el estado termina. */
+ |{tipo:'anular_ataques';cargas:number;
+   /** Se gasta con cualquier intento de ataque o solo con uno que impactaría. */
+   consume:'intento'|'impacto'}
  /** Mueve a otra capa del tablero (vuela, se entierra, se sumerge, cambia de plano). */
  |{tipo:'capa';capa:CapaEstado};
 export type CapaEstado='aire'|'subsuelo'|'agua'|'plano';
@@ -58,8 +62,8 @@ export type DefinicionEstado={id:string;nombre:string;icono?:string;categoria:Ca
  /** Fin anticipado: al recibir daño y/o con una salvación al inicio de su turno. */
  despertar?:{recibir_dano?:boolean;salvacion?:TiradaSalvacion};
  descripcion?:string};
-export const NOMBRE_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'Perder turno',movimiento_forzado:'Movimiento forzado',cesion_control:'Cesión de control',percepcion_alterada:'Percepción alterada',dano_periodico:'Daño periódico',curacion_periodica:'Curación periódica',modificador_movimiento:'Modificador de movimiento',vulnerabilidad_elemental:'Vulnerabilidad elemental',bonos:'Bonos y penalizaciones',inmunidad:'Inmunidad temporal',capa:'Capa del tablero'};
-export const ICONO_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'alma',movimiento_forzado:'ojo',cesion_control:'alma',percepcion_alterada:'ojo',dano_periodico:'fuego',curacion_periodica:'vida',modificador_movimiento:'escudo',vulnerabilidad_elemental:'agua',bonos:'escudo',inmunidad:'escudo',capa:'ala'};
+export const NOMBRE_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'Perder turno',movimiento_forzado:'Movimiento forzado',cesion_control:'Cesión de control',percepcion_alterada:'Percepción alterada',dano_periodico:'Daño periódico',curacion_periodica:'Curación periódica',modificador_movimiento:'Modificador de movimiento',vulnerabilidad_elemental:'Vulnerabilidad elemental',bonos:'Bonos y penalizaciones',inmunidad:'Inmunidad temporal',capa:'Capa del tablero',anular_ataques:'Anular ataques'};
+export const ICONO_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'alma',movimiento_forzado:'ojo',cesion_control:'alma',percepcion_alterada:'ojo',dano_periodico:'fuego',curacion_periodica:'vida',modificador_movimiento:'escudo',vulnerabilidad_elemental:'agua',bonos:'escudo',inmunidad:'escudo',capa:'ala',anular_ataques:'escudo'};
 export const CATEGORIAS_ESTADO:CategoriaEstado[]=['mental','fisico','elemental','narrativo'];
 const SALV:TiradaSalvacion={cd:12,atributo:'salvacion'};
 /** Catálogo base. Los estados del motor antiguo son ahora definiciones; sus resultados no cambian. */
@@ -118,6 +122,7 @@ export function validarDefinicionEstado(d:DefinicionEstado|undefined):string|nul
   if(p.tipo==='vulnerabilidad_elemental'&&(!Array.isArray(p.reacciones)||!p.reacciones.length||p.reacciones.some(r=>!r||!r.elemento||!r.nombre||(r.dados&&(!entero(r.dados.cantidad,1,20)||!entero(r.dados.caras,2,100)))||(r.multiplicador!==undefined&&!(r.multiplicador>0&&r.multiplicador<=5)))))return 'Cada reacción elemental necesita elemento, nombre y valores válidos.';
   if(p.tipo==='bonos'&&(!p.bonos||Object.entries(p.bonos).some(([k,v])=>!/^[a-z_][a-z0-9_]*$/.test(k)||!Number.isFinite(v)||Math.abs(v)>1000)))return 'Bonos inválidos.';
   if(p.tipo==='capa'&&!CAPAS_ESTADO.includes(p.capa))return 'Elige la capa del tablero.';
+  if(p.tipo==='anular_ataques'&&(!entero(p.cargas,1,10)||!['intento','impacto'].includes(p.consume)))return 'Anular ataques: de 1 a 10 cargas que se gastan al intento o al impacto.';
   if(p.tipo==='inmunidad'){const e=validarInmunidades(p.inmunidades);if(e)return e;if(!p.inmunidades?.length)return 'Añade al menos una inmunidad.';}
  }
  return null;
@@ -153,6 +158,7 @@ export function describirEstado(d:DefinicionEstado):string{
   if(p.tipo==='vulnerabilidad_elemental')partes.push(`reacciona con ${p.reacciones.map(r=>`${SUJETO_TIPO[r.elemento]||r.elemento} (${r.nombre})`).join(', ')}${p.consume?' y se consume':''}`);
   if(p.tipo==='bonos')partes.push(Object.entries(p.bonos).map(([k,v])=>`${v>0?'+':''}${v} ${etiquetaClave(k)}`).join(', '));
   if(p.tipo==='capa')partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /,'pasa a estar en ').replace(/^bajo /,'pasa a estar bajo '));
+  if(p.tipo==='anular_ataques')partes.push(`anula ${p.cargas===1?'el siguiente ataque':`los siguientes ${p.cargas} ataques`} que ${p.consume==='intento'?'reciba':'le impacten'}`);
   if(p.tipo==='inmunidad')partes.push(`inmune a ${p.inmunidades.map(i=>i.valor.replace(/_/g,' ')).join(', ')}`);
  }
  if(d.despertar?.recibir_dano)partes.push('despierta al recibir daño');
