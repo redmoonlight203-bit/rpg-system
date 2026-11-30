@@ -1,4 +1,4 @@
-import {nuevoEfecto,type Efecto,type TipoCreacion} from "./creacion";
+import {nuevaImitacionOcular,nuevoEfecto,type Efecto,type TipoCreacion} from "./creacion";
 import {nuevaRegla,type Regla} from "./reglas";
 import {PLANTILLAS_REACCION} from "./reacciones";
 export {PLANTILLAS_REACCION};
@@ -30,6 +30,11 @@ const KION:Plantilla[]=Object.keys(PLANTILLAS_REACCION).map(k=>({
 
 // ---- Habilidades oculares (primitiva «Visión»). Ejemplos originales: cualquier ojo se construye igual. ----
 const OJOS:Plantilla[]=[
+ {id:'ojo-lectura',version:1,nombre:'Ojo de lectura e imitación',descripcion:'Anticipa golpes, observa técnicas y permite aprenderlas con una acción.',icono:'ojo',para:'habilidad',
+  fragmentos:[accion('ojo-lectura',{nombre:'Ojo de lectura',efecto:'estado',cantidad:0,coste_ph:2,naturaleza:'magica',
+   vision:{nombre:'Ojo de lectura',modo:'abrir',sin_accion:true,duracion:3,alcance:6,campo:'frontal',observar:'tecnicas',
+    apariencia:{color:'#b3517a',secundario:'#f3c89b',patron:'rejilla',marcas:4,velo:1},anticipar:{armadura:2},amenazas:true}}),
+   accion('imitacion-ocular',nuevaImitacionOcular())]},
  {id:'ojo-eclipse',version:1,nombre:'Ojo del Eclipse',descripcion:'Ojo que se abre: ve puntos débiles, anticipa y revela',icono:'ojo',para:'habilidad',
   fragmentos:[accion('ojo-eclipse',{nombre:'Despertar el Ojo del Eclipse',efecto:'estado',estado:'Ojo del Eclipse',estado_tipo:'narrativo',cantidad:0,caras:4,coste_ph:3,naturaleza:'magica',
    descripcion:'Una luna negra se dibuja en el iris. Mientras esté abierto ves dónde se quiebra la guardia de cada enemigo.',

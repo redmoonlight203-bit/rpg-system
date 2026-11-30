@@ -727,7 +727,7 @@ export default function CampoCombate() {
     accionElegida = lista.find((a) => a.id === elegida),
     efecto = accionElegida?.efecto,
     // La barra y el tablero se habilitan según el presupuesto de la acción elegida (la guardia gasta la principal).
-    puedeAccion = !!actor && accionUsableAhora(accionElegida?.presupuesto, actor, restante),
+    puedeAccion = !!actor && accionUsableAhora(accionElegida?.presupuesto, actor, restante, accionElegida?.ocular),
     destino = c.miembros.some((m) => m.id === objetivo)
       ? objetivo
       : "";
@@ -763,7 +763,8 @@ export default function CampoCombate() {
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input,select,textarea,button,summary"))) return;
       const index = "qwer".indexOf(event.key.toLowerCase());
       const a = index >= 0 ? opciones[index] : undefined;
-      if (!a || actor.cooldowns[a.id] || !accionUsableAhora(lista.find((x) => x.id === a.id)?.presupuesto, actor, restante)) return;
+      const accion=lista.find(x=>x.id===a?.id);
+      if(!a||(accion?.ocular!=='cerrar'&&actor.cooldowns[a.id])||!accionUsableAhora(accion?.presupuesto,actor,restante,accion?.ocular))return;
       const e = a.efecto;
       if (e && (phDisponibles(actor) < e.coste_ph || (!forzar && (e.coste_fatiga || 0) > 0 && (actor.agotado || actor.fatiga + (e.coste_fatiga || 0) > (estadisticas(actor).fatiga || 0))))) return;
       event.preventDefault();
@@ -1382,7 +1383,7 @@ export default function CampoCombate() {
             ))}
           </div>
           </details>
-          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados?.length?c.evento_visual.dados:roll?.dados} tiradaId={c.evento_visual?.dados?.length?c.evento_visual.id:roll?.id} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
+          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.ocular==='cerrar'?0:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados?.length?c.evento_visual.dados:roll?.dados} tiradaId={c.evento_visual?.dados?.length?c.evento_visual.id:roll?.id} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
           {c.fase === "preparacion" && <details className="battle-action battle-options"><summary>Opciones del encuentro</summary>            <label className="battle-rule">
               Regla de armadura
               <select

@@ -58,7 +58,10 @@ export default function EditorEstadoAccion({e,patch}:{e:Efecto;patch:(p:Partial<
   <details className="yq-mente"><summary>Usos especiales{e.aterrizar?' · aterrizar':e.aprendizaje?' · aprender':''}</summary>
    <Interruptor etiqueta="Aterrizar desde la capa de vuelo" valor={!!e.aterrizar} onChange={v=>patch({aterrizar:v||undefined,vuelo:undefined,aprendizaje:undefined})}/>
    <Interruptor etiqueta="Aprender el último hechizo observado del objetivo" valor={!!e.aprendizaje} onChange={v=>patch({aterrizar:undefined,vuelo:undefined,aprendizaje:v?{bono:0,cd:15}:undefined})}/>
-   {e.aprendizaje&&<div className="yq-costes">{(['bono','cd'] as const).map(k=><label key={k}>{k==='cd'?'CD del GM':'Bono al d20'}<Rueda nombre={k} etiqueta={k==='cd'?'CD de aprendizaje':'Bono de aprendizaje'} valor={e.aprendizaje![k]} min={k==='cd'?1:-100} max={100} onChange={v=>patch({aprendizaje:{...e.aprendizaje!,[k]:v}})}/></label>)}</div>}
+   {e.aprendizaje&&<>
+    <Interruptor etiqueta="Requiere un ojo lector abierto y una técnica registrada" valor={!!e.aprendizaje.requiere_ojo} onChange={v=>patch({aprendizaje:{...e.aprendizaje!,requiere_ojo:v||undefined}})}/>
+    <div className="yq-costes">{(['bono','cd'] as const).map(k=><label key={k}>{k==='cd'?'CD del GM':'Bono al d20'}<Rueda nombre={k} etiqueta={k==='cd'?'CD de aprendizaje':'Bono de aprendizaje'} valor={e.aprendizaje![k]} min={k==='cd'?1:-100} max={100} onChange={v=>patch({aprendizaje:{...e.aprendizaje!,[k]:v}})}/></label>)}</div>
+   </>}
   </details>
  </div>;
 }

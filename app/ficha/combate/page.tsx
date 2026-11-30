@@ -81,7 +81,9 @@ export default function CombateJugador(){
  // Fuera de su turno solo valen sus acciones legendarias (el servidor confirma lo que le queda en la ronda).
  const legendariaFuera=!puede&&!!estado?.puede_legendaria;
  // Cada acción se habilita según su propio presupuesto (la adicional vale antes o después de la principal).
- const puedeAccion=!!estado&&(puede||legendariaFuera&&estado.acciones.find(a=>a.id===accion)?.presupuesto==='legendaria')&&accionUsableAhora(estado.acciones.find(a=>a.id===accion)?.presupuesto,estado.actor,estado.actor.presupuesto||(estado.actor.stats?presupuestoEstimado(estado.actor.stats,estado.actor.accion_usada):null));
+ const accionSeleccionada=estado?.acciones.find(a=>a.id===accion);
+ const puedeAccion=!!estado&&(puede||legendariaFuera&&accionSeleccionada?.presupuesto==='legendaria'&&accionSeleccionada.ocular!=='cerrar'&&accionSeleccionada.ocular!=='libre')
+  &&accionUsableAhora(accionSeleccionada?.presupuesto,estado.actor,estado.actor.presupuesto||(estado.actor.stats?presupuestoEstimado(estado.actor.stats,estado.actor.accion_usada):null),accionSeleccionada?.ocular);
  const enCurso=estado?.fase==='en_curso';
  useEffect(()=>{setFijados(leerFijados(seleccion?.actor_id||''));setInventario(null);},[seleccion?.actor_id]);
  // Consumibles de la barra: se leen al empezar cada turno propio (lectura privada, sin eventos para el resto).

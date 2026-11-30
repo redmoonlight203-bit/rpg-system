@@ -52,7 +52,7 @@ export function desproyectar(p:Pos,o:OpcionesEspejo,d:Dims,ancho=1):Pos{return o
 export const AVISO_ESPEJO='Tu mente se confunde';
 const ESPEJO_DIRECCION:Record<string,string>={e:'o',o:'e',ne:'no',no:'ne',se:'so',so:'se',n:'n',s:'s'};
 export const reflejarRumbo=(rumbo:string)=>ESPEJO_DIRECCION[rumbo]||rumbo;
-type Ocular={objetivos?:Record<string,{puntos?:string[]}>;amenaza?:string[]}|null|undefined;
+type Ocular={objetivos?:Record<string,{puntos?:string[];premios?:Record<string,string>}>;amenaza?:string[]}|null|undefined;
 /**
  * Respuesta completa para el jugador afectado: proyecta la vista, la vista ocular y todo lo que lleve nombres o
  * bandos reales (registro, turno, quién decide una reacción). Sin espejo devuelve la respuesta tal cual.
@@ -65,9 +65,12 @@ export function proyectarRespuesta<V extends Parameters<typeof proyectarVista>[0
     const o=v.ocular;
     if(e.espejar){
       if(o.amenaza)o.amenaza=o.amenaza.map(k=>clave(k,d));
-      for(const x of Object.values(o.objetivos||{}))if(x.puntos)x.puntos=x.puntos.map(p=>ESPEJO_DIRECCION[p]||p);
+      for(const x of Object.values(o.objetivos||{})){
+        if(x.puntos)x.puntos=x.puntos.map(reflejarRumbo);
+        if(x.premios)x.premios=Object.fromEntries(Object.entries(x.premios).map(([rumbo,premio])=>[reflejarRumbo(rumbo),premio]));
+      }
     }
-    if(e.intercambiar)o.objetivos={};
+    if(e.intercambiar||e.ocultar){o.objetivos={};delete o.amenaza;}
   }
   const confunde=e.ocultar||e.intercambiar;
   return {...v,...(confunde?{registro:['Tu mente se confunde: no distingues lo que ocurre.'],actual:real.actual_id===propio?real.actual:'???',...(real.reaccion_esperando!==undefined?{reaccion_esperando:'???'}:{})}:{}),

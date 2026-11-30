@@ -27,6 +27,10 @@ export function casillasHuella(m:FuenteHuella,p:PuntoHuella|undefined):PuntoHuel
  return r;
 }
 export const claveHuella=({x,y}:PuntoHuella)=>x+','+y;
+export function centroHuella(m:FuenteHuella,p:PuntoHuella):PuntoHuella{
+ const {ancho,alto}=huellaDe(m);
+ return {x:p.x+(ancho-1)/2,y:p.y+(alto-1)/2};
+}
 export function cabeHuella(m:FuenteHuella,p:PuntoHuella|undefined,c:{columnas:number;filas:number},bloqueada:(p:PuntoHuella)=>boolean){
  return !!p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&casillasHuella(m,p).every(q=>q.x>=0&&q.y>=0&&q.x<c.columnas&&q.y<c.filas&&!bloqueada(q));
 }

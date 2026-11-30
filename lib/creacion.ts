@@ -206,7 +206,7 @@ export type Efecto = {
   /** Clave de plantilla de las creaciones antiguas; al cargar se convierte en `reaccion` (normalizarReaccion). */
   defensa?:string;
   recurso?: {nombre:string; inicial:number; cambio:number; descargar?:boolean};
-  aprendizaje?:{bono:number;cd:number};
+  aprendizaje?:{bono:number;cd:number;requiere_ojo?:boolean};
   companero_magico?:string;
   vfx?: ConfiguracionVFX;
   animacion?: "proyectil"|"destello"|"aura"|"impacto"|"trayectoria"|"desplazamiento"|"ninguna";
@@ -340,6 +340,10 @@ export function nuevoEfecto(): Efecto {
     duracion: 0,
     coste_ph: 0,
   };
+}
+export function nuevaImitacionOcular(): Efecto {
+  return {...nuevoEfecto(),nombre:'Imitar técnica observada',efecto:'estado',cantidad:0,coste_ph:2,
+    aprendizaje:{cd:15,bono:0,requiere_ojo:true},tablero:{alcance:6,forma:'individual',tamano:0,afecta:'enemigos'}};
 }
 export function formula(
   e: Pick<Efecto, "cantidad" | "caras" | "modificador">,
@@ -503,7 +507,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     if (e.grupo_barra !== undefined && (typeof e.grupo_barra !== 'string' || !e.grupo_barra.trim() || e.grupo_barra.length > 40)) return 'Grupo de la barra inválido (1 a 40 caracteres).';
     if (e.requisito_forma && !e.requisito_forma.atributo) return 'Elige el atributo o la etapa que exige el requisito.';
     if (e.requisito_forma && (!/^[a-z_][a-z0-9_]*$/.test(e.requisito_forma.atributo) || !Number.isFinite(e.requisito_forma.minimo))) return 'Requisito de forma inválido.';
-    if(e.aprendizaje&&(e.efecto!=='estado'||!Number.isInteger(e.aprendizaje.bono)||Math.abs(e.aprendizaje.bono)>100||!Number.isInteger(e.aprendizaje.cd)||e.aprendizaje.cd<1||e.aprendizaje.cd>100))return 'Revisa el bono y la CD de aprendizaje.';
+    if(e.aprendizaje&&(e.efecto!=='estado'||!Number.isInteger(e.aprendizaje.bono)||Math.abs(e.aprendizaje.bono)>100||!Number.isInteger(e.aprendizaje.cd)||e.aprendizaje.cd<1||e.aprendizaje.cd>100||(e.aprendizaje.requiere_ojo!==undefined&&typeof e.aprendizaje.requiere_ojo!=='boolean')))return 'Revisa la configuración de aprendizaje.';
     if(e.recurso?.descargar&&e.efecto!=='dano')return 'Descargar la reserva requiere una acción de daño.';
     if (e.zona !== undefined) { const fallo = validarZona(e.zona); if (fallo) return `${e.nombre||'Zona'}: ${fallo}`; if (!e.tablero) return `${e.nombre||'Zona'}: una zona necesita alcance en el tablero.`; if (e.rafaga) return 'Un ataque múltiple no puede dejar una zona.'; }
     if (e.manifestacion !== undefined) { const fallo = validarManifestacion(e.manifestacion); if (fallo) return `${e.nombre||'Manifestación'}: ${fallo}`; if (e.rafaga||e.zona||e.cadena) return `${e.nombre||'Manifestación'}: separar el objeto es una acción propia.`; }
@@ -610,7 +614,8 @@ export function validarEfectos(efectos: Efecto[]): string | null {
       )
     )
       return "Bonos inválidos.";
-    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.solo_pasivo && !e.reaccion && !e.manifestacion && !e.remoto?.intercambiar && !(e.conexion?.cable) && !e.estado.trim())
+    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.solo_pasivo && !e.reaccion && !e.manifestacion && !e.remoto?.intercambiar && !e.conexion?.cable
+      && !e.aprendizaje && e.vision?.modo!=='abrir' && !e.estado.trim())
       return "Describe el estado que aplica la acción.";
   }
   return null;

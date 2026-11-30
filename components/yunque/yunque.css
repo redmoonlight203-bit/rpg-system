@@ -673,6 +673,18 @@
 .yq-taller .yq-vision-imagen-acciones{display:flex;flex-wrap:wrap;gap:8px}
 .yq-taller .yq-vision-imagen p{margin:0}
 .yq-taller .yq-vision-resumen{margin:0;padding:10px 12px 10px 28px;border-left:2px solid var(--color-arcane);font:13px/1.6 var(--font-sans);color:var(--color-text)}
+.yq-taller .yq-vision-arquetipos{border:1px solid var(--color-line);padding:9px 12px;background:var(--color-well)}
+.yq-taller .yq-vision-arquetipos summary{cursor:pointer;color:var(--color-parchment);font:600 13px var(--font-sans)}
+.yq-taller .yq-vision-arquetipos>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:8px;margin-top:10px}
+.yq-taller .yq-vision-arquetipos button{display:grid;align-content:start;gap:3px;text-align:start;padding:9px 10px;border:1px solid var(--color-line-strong);background:color-mix(in srgb,var(--color-arcane) 12%,var(--color-well));color:var(--color-text-muted);font:12px/1.4 var(--font-sans);cursor:pointer}
+.yq-taller .yq-vision-arquetipos button:hover,.yq-taller .yq-vision-arquetipos button:focus-visible{border-color:var(--color-arcane)}
+.yq-taller .yq-vision-arquetipos strong{color:var(--color-parchment)}
+.yq-taller .yq-mirada-disposicion{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.yq-taller .yq-mirada-disposicion fieldset{flex:1 1 200px}
+.yq-taller .yq-vista-campo{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:6px;width:116px;aspect-ratio:1;background:var(--color-well);border:1px solid var(--color-line)}
+.yq-taller .yq-vista-campo span{border:1px solid var(--color-line)}
+.yq-taller .yq-vista-campo .is-visible{background:color-mix(in srgb,var(--color-arcane) 40%,var(--color-well));border-color:color-mix(in srgb,var(--color-arcane) 65%,var(--color-line))}
+.yq-taller .yq-vista-campo .is-origen{display:grid;place-items:center;color:var(--color-well);background:var(--color-parchment);font:700 10px/1 var(--font-sans)}
 .yq-taller .yq-error{margin:0;padding:8px 12px;border:1px solid var(--color-crimson);color:var(--color-danger-text);font-size:13px}
 @media(max-width:520px){.yq-taller .yq-vision-cabecera{grid-template-columns:1fr;justify-items:center}}
 
