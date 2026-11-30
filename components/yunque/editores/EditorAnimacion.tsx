@@ -12,6 +12,7 @@ import {ESQUELETOS_BASE,esqueletoBase} from '../../../lib/esqueletos';
 import {areaDesdeFicha,esqueletoVisual,type EventoVisual,type Posicion} from '../../../lib/combate';
 import {EFECTOS_NOMBRE,type Efecto} from '../../../lib/creacion';
 import {DIRECCIONES_PATRON,MAX_RADIO_PATRON,patronDelLanzador} from '../../../lib/patron-area';
+import {franjaRecorrido} from '../../../lib/tablero-alcance';
 import {buscarVFX,CATALOGO_VFX,clipsDeConfiguracion,separarVFX,orientarVFX,transformacionVFX,type AnimacionEtapa,type AnimacionRegla} from '../../../lib/vfx';
 import {casillaDeClip,casillaRelativaVFX,DISPARADORES_VFX,MAX_CLIPS_VFX,MAX_DURACION_VFX,MAX_INICIO_VFX,rutasVFX,type DisparadorVFX,type GeometriaVFX,type PasoVFX} from '../../../lib/secuencia-vfx';
 import './editor-animacion.css';
@@ -93,10 +94,15 @@ function Compositor({efecto,onChange}:{efecto:Efecto;onChange:Props['onChange']}
  const blanco={x:origen.x+x*distancia,y:origen.y+y*distancia};
  const propio=efecto.efecto==='transformacion'||alcance?.afecta==='yo'||efecto.vision?.modo==='abrir';
  const patron=patronDelLanzador(alcance);
- const areaResuelta=alcance?areaDesdeFicha({},origen,alcance.origen_area==='lanzador'&&!['personalizada','linea','cono'].includes(alcance.forma)?origen:blanco,alcance,dimensiones):[];
+ // Un ataque de recorrido golpea el trayecto (y el dibujo final, si lo hay); el resto usa la geometría del motor.
+ const recorrido=alcance?.origen_area==='recorrido'&&!!alcance.movimiento_lanzador;
+ const trayecto=recorrido?franjaRecorrido({x:blanco.x-origen.x,y:blanco.y-origen.y},alcance!.movimiento_lanzador!.ancho||0).map(c=>({x:c.x+origen.x,y:c.y+origen.y})):[];
+ const areaResuelta=!alcance?[]:recorrido
+  ?[...trayecto,...(alcance.forma==='personalizada'?areaDesdeFicha({},origen,blanco,alcance,dimensiones):[])].filter(p=>p.x>=0&&p.y>=0&&p.x<dimensiones.columnas&&p.y<dimensiones.filas)
+  :areaDesdeFicha({},origen,alcance.origen_area==='lanzador'&&!['personalizada','linea','cono'].includes(alcance.forma)?origen:blanco,alcance,dimensiones);
  const area=new Set(areaResuelta.map(clave));
  const geometria:GeometriaVFX={
-  origen,objetivo:propio?origen:blanco,area:areaResuelta,patron:patron||alcance?.forma==='linea',
+  origen,objetivo:propio?origen:blanco,area:areaResuelta,patron:patron||alcance?.forma==='linea'||recorrido,
   girar:patron&&alcance?.patron?.orientacion==='apuntar',impactos:pruebas.filter(p=>!alcance||area.has(clave(p))).map(p=>[p]),tablero:dimensiones,
  };
  const ramas=rutasVFX(geometria);

@@ -1763,7 +1763,7 @@ function actuarBase(
   const punto=patron?origen:tactica?.origen_area==='aterrizaje'&&plan?plan.destino:apuntado;
   let objetivos=t?[t]:[];
   const geometria:GeometriaVFX|undefined=e.vfx?.secuencia&&origen?{
-    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||patronLejano||tactica?.forma==='linea',
+    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||tactica?.forma==='linea'||tactica?.origen_area==='recorrido',
     girar:apuntaPatron,tablero:dimensiones,impactos:[],
   }:undefined;
   if(geometria)geometriaPendiente.set(n,geometria);

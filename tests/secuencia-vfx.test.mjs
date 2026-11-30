@@ -55,3 +55,38 @@ test('el combate emite impactos confirmados y preserva los destinos al reflejar 
  assert.deepEqual(n.evento_visual.geometria_vfx.impactos,[]);
  assert.equal(planificarVFX(n.evento_visual).filter(clip=>clip.id.startsWith('chispa')).length,0);
 });
+
+// Alcances del tablero dibujable: la animación sigue al dash, va al área lanzada y golpea donde se aterriza.
+const vfxAlcance={secuencia:{version:1,clips:[paso('rayo','trayecto',{recurso:'foundry-hit-spark'}),paso('golpe','impacto')]}};
+function combateAlcance(tablero,enemigos){
+ const ataque={id:'g',nombre:'Golpe',efecto:'dano',cantidad:0,caras:8,modificador:1,tipo_dano:'',estado:'',duracion:0,coste_ph:0,vfx:vfxAlcance,tablero};
+ const fuente=(id,px,py,efectos=[])=>({id,forja_id:null,nombre:id,posicion:{x:px,y:py},stats:{vida:50,ph:50,fatiga:10,movimiento:6},configuracion:{tipo_creacion:'personaje',habilidades:[{id:'h',nombre:'H',stats:{},efectos}]}});
+ let c=motor.agregar(motor.nuevoCombate(),fuente('sky',1,4,[ataque]),'jugador',()=>20);
+ for(const [id,x,y] of enemigos)c=motor.agregar(c,fuente(id,x,y),'enemigo',()=>1);
+ c=motor.iniciar(c,()=>10);c.regla='directo';return c;
+}
+test('dash que golpea a su paso: la rama sigue el trayecto y hay un golpe por víctima',()=>{
+ const c=combateAlcance({alcance:5,forma:'linea',tamano:5,afecta:'enemigos',origen_area:'recorrido',afecta_lanzador:false,movimiento_lanzador:{tipo:'dash',casillas:5,alcance_golpe:0,ancho:0}},[['e1',3,4],['e2',5,4]]);
+ const e=motor.actuar(c,'sky','hab:h:g','e2',()=>20,false,{x:6,y:4}).evento_visual;
+ assert.equal(e.geometria_vfx.patron,true);
+ assert.deepEqual(clonar(e.geometria_vfx.impactos).flat().map(p=>p.x).sort(),[3,5]);
+ const clips=clonar(planificarVFX(e));
+ assert.ok(clips.some(k=>k.id.startsWith('rayo')&&k.hasta.x===6),'el proyectil recorre el trayecto hasta el final');
+ assert.equal(clips.filter(k=>k.id.startsWith('golpe')).length,2);
+ assert.equal(e.movimientos.find(m=>m.id==='sky').tipo,'dash');
+});
+test('área dibujada lanzada a distancia: el proyectil viaja hasta la casilla apuntada',()=>{
+ const c=combateAlcance({alcance:6,forma:'personalizada',tamano:0,afecta:'enemigos',origen_area:'objetivo',patron:{orientacion:'fija',casillas:[{x:0,y:0},{x:0,y:1}]}},[['e1',6,4],['e2',6,5]]);
+ const e=motor.actuar(c,'sky','hab:h:g','e1',()=>20,false,{x:6,y:4}).evento_visual;
+ assert.equal(e.geometria_vfx.patron,false);
+ const clips=clonar(planificarVFX(e));
+ assert.ok(clips.some(k=>k.id.startsWith('rayo')&&k.hasta.x===6&&k.hasta.y===4));
+ assert.equal(clips.filter(k=>k.id.startsWith('golpe')).length,2);
+});
+test('salto con dibujo al aterrizar: los golpes caen alrededor del aterrizaje',()=>{
+ const c=combateAlcance({alcance:7,forma:'personalizada',tamano:0,afecta:'enemigos',origen_area:'aterrizaje',afecta_lanzador:false,movimiento_lanzador:{tipo:'salto',casillas:6,alcance_golpe:1},patron:{orientacion:'apuntar',casillas:[{x:1,y:0},{x:0,y:1}]}},[['e1',6,4],['e2',5,5]]);
+ const e=motor.actuar(c,'sky','hab:h:g','e1',()=>20,false,{x:5,y:4}).evento_visual;
+ assert.deepEqual(clonar(e.geometria_vfx.impactos).flat().map(p=>p.x+','+p.y).sort(),['5,5','6,4']);
+ assert.equal(e.movimientos.find(m=>m.id==='sky').tipo,'salto');
+ assert.equal(clonar(planificarVFX(e)).filter(k=>k.id.startsWith('golpe')).length,2);
+});
