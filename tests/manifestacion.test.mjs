@@ -172,3 +172,34 @@ test('el combate termina sin manifestaciones ni cables',()=>{
  assert.equal(x.miembros.some(m=>m.manifestacion),false);
  assert.equal(de(x,'kuro').separado,undefined);
 });
+
+test('lanzamiento al separarse: daña en línea recta con salvación a la mitad, aparece al final y no cuenta como atravesado',()=>{
+ const lanzar={cantidad:2,caras:8,tipo_dano:'cortante',afecta:'enemigos',salvacion:{cd:12,atributo:'salvacion'}};
+ assert.equal(mf.validarManifestacion({...tsukikage.efectos[0].manifestacion,lanzamiento:lanzar}),null);
+ assert.match(mf.describirManifestacion({...tsukikage.efectos[0].manifestacion,lanzamiento:lanzar}),/sale disparado/);
+ assert.match(mf.validarManifestacion({...tsukikage.efectos[0].manifestacion,lanzamiento:{...lanzar,afecta:'nadie'}}),/Lanzamiento/);
+ const conLanzamiento=x=>{const k=x.miembros.find(m=>m.id==='kuro');const t=k.configuracion.equipamiento.mano_der;
+  t.efectos=t.efectos.map(e=>e.id==='separar'?{...e,manifestacion:{...e.manifestacion,lanzamiento:lanzar}}:e);return x;};
+ // Dos enemigos en la línea y un aliado: falla la salvación (dados en 5) → daño completo; el aliado no recibe nada.
+ let x=conLanzamiento(campo([['e',{x:4,y:2}],['f',{x:6,y:2}],['a',{x:5,y:2},'jugador'],['lejos',{x:4,y:6}]]));
+ x=c.actuar(x,'kuro','equipo:mano_der:separar','',d(5),false,{x:7,y:2});
+ assert.deepEqual({...manif(x).posicion},{x:7,y:2},'aparece al final');
+ assert.equal(de(x,'e').vida,30,'2d8 completo');
+ assert.equal(de(x,'f').vida,30);
+ assert.equal(de(x,'a').vida,40,'solo enemigos');
+ assert.equal(de(x,'lejos').vida,40,'fuera de la línea');
+ // Salvación superada (dados en 15): la mitad.
+ let y=conLanzamiento(campo([['e',{x:4,y:2}]]));
+ y=c.actuar(y,'kuro','equipo:mano_der:separar','',d(15),false,{x:6,y:2});
+ assert.equal(de(y,'e').vida,40-15,'mitad de 2d8 (30 → 15)');
+ // Destino ocupado: sigue hasta la siguiente libre.
+ let z=conLanzamiento(campo([['e',{x:5,y:2}]]));
+ z=c.actuar(z,'kuro','equipo:mano_der:separar','',d(5),false,{x:5,y:2});
+ assert.deepEqual({...manif(z).posicion},{x:6,y:2});
+ assert.equal(de(z,'e').vida,30);
+ // No cuenta como atravesado: en su primer turno la Danza vuelve a dañarlo.
+ const id=manif(z).id;
+ z=hasta(z,id);
+ z=c.desplazar(z,id,{x:4,y:2},d(5));
+ assert.equal(de(z,'e').vida,25,'1d20 de la Danza además del lanzamiento');
+});

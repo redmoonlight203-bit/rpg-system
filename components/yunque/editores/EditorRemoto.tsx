@@ -51,6 +51,14 @@ export function EditorManifestacion({valor:m,onChange}:{valor:DefinicionManifest
    {valor:'nunca',nombre:'Solo por contacto',icono:'anillo',ayuda:'Recibe el daño en su propia vida'}]} valor={m.retorno} onChange={retorno=>set({retorno})}/>
   <Fichas etiqueta="Sus técnicas las paga" opciones={[{valor:'portador',nombre:'El portador',icono:'humano'},{valor:'manifestacion',nombre:'Sus PH propios',icono:'pocion'}]} valor={m.paga} onChange={paga=>set({paga})} tono="arcano"/>
   <Interruptor etiqueta="Sus manos siguen reservadas mientras está separado (no se puede equipar otra arma en ellas)" valor={!!m.reservar_manos} onChange={v=>set({reservar_manos:v||undefined})}/>
+  <Interruptor etiqueta="Al separarse sale disparado: daña en línea recta y aparece al final" valor={!!m.lanzamiento} onChange={v=>set({lanzamiento:v?{cantidad:2,caras:8,tipo_dano:'cortante',afecta:'enemigos',salvacion:{cd:12,atributo:'salvacion'}}:undefined})}/>
+  {m.lanzamiento&&<fieldset className="yq-zona-bonos"><legend>Lanzamiento (una vez por criatura de la trayectoria)</legend>
+   <Dados nombre="Daño del lanzamiento" valor={m.lanzamiento} onChange={lanzamiento=>set({lanzamiento})}/>
+   <Fichas etiqueta="A quién hiere" opciones={AFECTA} valor={m.lanzamiento.afecta} onChange={afecta=>set({lanzamiento:{...m.lanzamiento!,afecta}})}/>
+   <Interruptor etiqueta="Salvación para recibir la mitad" valor={!!m.lanzamiento.salvacion} onChange={v=>set({lanzamiento:limpio({...m.lanzamiento!,salvacion:v?{cd:12,atributo:'salvacion'}:undefined})})}/>
+   {m.lanzamiento.salvacion&&<label className="yq-campo"><span>Dificultad</span><Rueda nombre="cd-lanzamiento" etiqueta="Dificultad de la salvación" valor={m.lanzamiento.salvacion.cd} min={1} max={40} onChange={cd=>set({lanzamiento:{...m.lanzamiento!,salvacion:{...m.lanzamiento!.salvacion!,cd:Math.round(cd)}}})} compacta/></label>}
+   <p className="yq-nota">Si la casilla elegida está ocupada sigue hasta la siguiente libre. No cuenta como «atravesar»: en su primer turno puede volver a dañar a los mismos.</p>
+  </fieldset>}
   <Interruptor etiqueta="Atraviesa criaturas y las hiere a su paso" valor={!!m.atravesar} onChange={v=>set({atravesar:v?{cantidad:1,caras:20,tipo_dano:'cortante',afecta:'enemigos',al_terminar_ocupada:'avanzar'}:undefined})}/>
   {m.atravesar&&<fieldset className="yq-zona-bonos"><legend>Al atravesar (una vez por criatura y turno)</legend>
    <Dados nombre="Daño" valor={m.atravesar} onChange={atravesar=>set({atravesar})}/>

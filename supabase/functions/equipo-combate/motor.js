@@ -2778,6 +2778,16 @@ function validarManifestacion(m) {
         return 'Elige cuándo vuelve al portador.';
     if (!['portador', 'manifestacion'].includes(m.paga))
         return 'Elige quién paga sus técnicas.';
+    if (m.lanzamiento) {
+        const f = validarDano(m.lanzamiento, 'Lanzamiento');
+        if (f)
+            return f;
+        if (!AFECTA.includes(m.lanzamiento.afecta))
+            return 'Lanzamiento: elige a quién daña.';
+        const s = m.lanzamiento.salvacion;
+        if (s && (!entero(s.cd, 1, 40) || typeof s.atributo !== 'string' || !s.atributo))
+            return 'Lanzamiento: salvación inválida.';
+    }
     if (m.atravesar) {
         const f = validarDano(m.atravesar, 'Daño al atravesar');
         if (f)
@@ -2878,6 +2888,8 @@ function describirManifestacion(m) {
         m.paga === 'portador' ? 'sus técnicas las paga el portador' : 'paga sus técnicas con sus propios PH',
         m.retorno === 'al_ser_atacado' ? 'vuelve al portador si la atacan' : m.retorno === 'al_ser_impactado' ? 'vuelve al portador si la impactan' : 'solo vuelve por contacto o habilidad',
         'se une al entrar en la casilla del portador (o al revés)'];
+    if (m.lanzamiento)
+        p.push(`al separarse sale disparado en línea recta: ${formula(m.lanzamiento)} a ${quien(m.lanzamiento.afecta)} a su paso${m.lanzamiento.salvacion ? ` (salvación CD ${m.lanzamiento.salvacion.cd} para la mitad)` : ''} y aparece al final`);
     if (m.atravesar)
         p.push(`atraviesa criaturas: ${formula(m.atravesar)} a ${quien(m.atravesar.afecta)} (una vez por objetivo y turno)`);
     if (m.reservar_manos)
@@ -6981,10 +6993,32 @@ function separarManifestacion(n, a, act, centro, rng) {
     const pos = posicionesTablero(n), desde = pos[a.id];
     if (!desde || distanciaEntreFichas(a, desde, {}, centro) > def.alcance_separar)
         throw Error(`Debe aparecer a ${def.alcance_separar} casillas o menos.`);
-    if (!cabeHuella({}, centro, dimensionesTablero(n), q => n.mapa?.celdas[claveHuella(q)] === 'muro' || casillasOtras(n.miembros, pos, '').some(o => o.x === q.x && o.y === q.y)))
-        throw Error('La casilla está ocupada o fuera del tablero.');
+    const dims = dimensionesTablero(n), ocupadas = new Set(casillasOtras(n.miembros, pos, '').map(claveHuella));
+    const muro = (q) => q.x < 0 || q.y < 0 || q.x >= dims.columnas || q.y >= dims.filas || n.mapa?.celdas[claveHuella(q)] === 'muro';
     if (!lineaEntreFichas(a, desde, {}, centro, n.mapa))
         throw Error('Un muro bloquea la trayectoria.');
+    // Lanzamiento: recorre la línea hasta la casilla elegida y, si está ocupada, sigue hasta la siguiente libre.
+    let destino = { ...centro };
+    const recorrido = def.lanzamiento ? [...casillasSegmento(desde, centro), { ...centro }] : [];
+    if (def.lanzamiento && !muro(centro) && ocupadas.has(claveHuella(centro))) {
+        const paso = { x: Math.sign(centro.x - desde.x), y: Math.sign(centro.y - desde.y) };
+        let q = { ...centro }, libre = false;
+        for (let i = 0; i < 60 && (paso.x || paso.y); i++) {
+            q = { x: q.x + paso.x, y: q.y + paso.y };
+            if (muro(q))
+                break;
+            recorrido.push({ ...q });
+            if (!ocupadas.has(claveHuella(q))) {
+                libre = true;
+                break;
+            }
+        }
+        if (!libre)
+            throw Error('No hay una casilla libre al final de la trayectoria.');
+        destino = q;
+    }
+    if (muro(destino) || ocupadas.has(claveHuella(destino)))
+        throw Error('La casilla está ocupada o fuera del tablero.');
     const coste = act.efecto.coste_ph || 0, fatiga = act.efecto.coste_fatiga || 0;
     if (phDisponibles(a) < coste)
         throw Error('PH insuficientes.');
@@ -7001,7 +7035,7 @@ function separarManifestacion(n, a, act, centro, rng) {
         configuracion: { tipo_creacion: 'personaje', imagen_url: pieza.imagen_url, habilidades: [{ id: pieza.id || slot, nombre: pieza.nombre, stats: {}, efectos: copia(efectosDeManifestacion(pieza)), imagen_url: pieza.imagen_url }] } }, a.bando, rng);
     r.fase = n.fase;
     const m = r.miembros.find(x => x.id === id);
-    m.posicion = { ...centro };
+    m.posicion = { ...destino };
     m.invocacion = { invocador: a.id, habilidad: `manifestacion:${slot}`, restantes: 0 };
     m.manifestacion = { portador: a.id, slot, objeto_id: pieza.id, def: copia(def) };
     const portador = r.miembros.find(x => x.id === a.id);
@@ -7013,8 +7047,12 @@ function separarManifestacion(n, a, act, centro, rng) {
     if (geo)
         geometriaPendiente.set(r, geo);
     n = r;
-    anotarTrayecto(n, id, [desde, centro]);
-    log(n, `${portador.nombre} separa ${pieza.nombre}: aparece en (${centro.x + 1}, ${centro.y + 1}) con iniciativa ${m.iniciativa}.`);
+    anotarTrayecto(n, id, [desde, ...recorrido.length ? recorrido : [destino]]);
+    if (def.lanzamiento)
+        n.evento_visual = { ...(n.evento_visual || { id: crypto.randomUUID(), nombre: pieza.nombre, dados: [] }), movimientos: [...(n.evento_visual?.movimientos || []), { id, desde, hasta: destino, tipo: 'dash' }] };
+    log(n, `${portador.nombre} ${def.lanzamiento ? 'lanza' : 'separa'} ${pieza.nombre}: aparece en (${destino.x + 1}, ${destino.y + 1}) con iniciativa ${m.iniciativa}.`);
+    if (def.lanzamiento)
+        danarAlLanzar(n, m, portador, recorrido, def.lanzamiento, rng);
     emitirMotor(n, 'separarse', portador, portador, m, rng);
     return n;
 }
@@ -7190,6 +7228,24 @@ function danarAlAtravesar(n, m, camino, rng) {
             log(n, `${m.nombre} atraviesa a ${t.nombre}: ${v}.`);
             recibir(n, m, t, dano, v, [], rng);
         }
+    }
+}
+/** Daño del lanzamiento al separarse: cada criatura de la trayectoria una sola vez, salvación a la mitad.
+ *  No se anota como «atravesada»: en su primer turno la manifestación puede volver a dañarla. */
+function danarAlLanzar(n, m, portador, camino, l, rng) {
+    const pos = posicionesTablero(n), celdas = new Set(camino.map(claveHuella));
+    const dano = { ...basico(), id: 'lanzamiento', nombre: `${m.nombre} · lanzamiento`, efecto: 'dano', tipo_dano: l.tipo_dano || 'cortante', ...(l.elemento ? { elemento: l.elemento } : {}) };
+    const golpeados = n.miembros.filter(t => t.id !== m.id && t.id !== portador.id && combatienteActivo(t) && !!pos[t.id]
+        && !(l.afecta === 'enemigos' && t.bando === portador.bando || l.afecta === 'aliados' && t.bando !== portador.bando)
+        && casillasHuella(t, pos[t.id]).some(q => celdas.has(claveHuella(q))));
+    for (const t of golpeados) {
+        let v = Math.max(0, dados(n, l.cantidad, l.caras, rng, dano.nombre) + (l.modificador || 0));
+        if (l.salvacion && salvacion(n, t, l.salvacion.cd, l.salvacion.atributo, rng)) {
+            v = Math.floor(v / 2);
+            log(n, `${t.nombre} esquiva en parte el lanzamiento.`);
+        }
+        log(n, `${m.nombre} golpea a ${t.nombre} al pasar: ${v}.`);
+        recibir(n, m, t, dano, v, [], rng);
     }
 }
 /** Mueve una manifestación con su política de recorrido. */

@@ -34,6 +34,9 @@ export type DefinicionManifestacion={
  /** Las manos del objeto siguen ocupadas mientras está separado (no se puede equipar otra arma en ellas). */
  reservar_manos?:boolean;
  /** Daño al atravesar criaturas con su movimiento (como máximo una vez por objetivo en cada turno suyo). */
+ /** Al separarse sale disparado en línea recta hasta la casilla elegida: daña a quienes atraviesa (salvación a la
+  * mitad) y aparece al final. Este daño no cuenta como «atravesar» para su primer turno. */
+ lanzamiento?:DanoSimple&{afecta:AfectaRemoto;salvacion?:{cd:number;atributo:string}};
  atravesar?:DanoSimple&{afecta:AfectaRemoto;
   /** Si el recorrido termina en una casilla ocupada: avanzar a la siguiente libre en la dirección del avance o impedirlo. */
   al_terminar_ocupada:'avanzar'|'impedir'};
@@ -110,6 +113,11 @@ export function validarManifestacion(m:DefinicionManifestacion|undefined):string
  if(!entero(m.alcance_separar,1,30))return 'Distancia al separarse: de 1 a 30 casillas.';
  if(!['al_ser_atacado','al_ser_impactado','nunca'].includes(m.retorno))return 'Elige cuándo vuelve al portador.';
  if(!['portador','manifestacion'].includes(m.paga))return 'Elige quién paga sus técnicas.';
+ if(m.lanzamiento){
+  const f=validarDano(m.lanzamiento,'Lanzamiento');if(f)return f;
+  if(!AFECTA.includes(m.lanzamiento.afecta))return 'Lanzamiento: elige a quién daña.';
+  const s=m.lanzamiento.salvacion;if(s&&(!entero(s.cd,1,40)||typeof s.atributo!=='string'||!s.atributo))return 'Lanzamiento: salvación inválida.';
+ }
  if(m.atravesar){
   const f=validarDano(m.atravesar,'Daño al atravesar');if(f)return f;
   if(!AFECTA.includes(m.atravesar.afecta))return 'Daño al atravesar: elige a quién afecta.';
@@ -176,6 +184,7 @@ export function describirManifestacion(m:DefinicionManifestacion):string{
   m.paga==='portador'?'sus técnicas las paga el portador':'paga sus técnicas con sus propios PH',
   m.retorno==='al_ser_atacado'?'vuelve al portador si la atacan':m.retorno==='al_ser_impactado'?'vuelve al portador si la impactan':'solo vuelve por contacto o habilidad',
   'se une al entrar en la casilla del portador (o al revés)'];
+ if(m.lanzamiento)p.push(`al separarse sale disparado en línea recta: ${formula(m.lanzamiento)} a ${quien(m.lanzamiento.afecta)} a su paso${m.lanzamiento.salvacion?` (salvación CD ${m.lanzamiento.salvacion.cd} para la mitad)`:''} y aparece al final`);
  if(m.atravesar)p.push(`atraviesa criaturas: ${formula(m.atravesar)} a ${quien(m.atravesar.afecta)} (una vez por objetivo y turno)`);
  if(m.reservar_manos)p.push('sus manos siguen reservadas');
  return p.join('; ')+'.';
