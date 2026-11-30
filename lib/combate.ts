@@ -9,7 +9,7 @@ import {migrarTransformacion} from "./transformaciones-migracion";
 import type {EtapaEvolutiva,Recuperacion} from "./evolucion";
 import type { Regla, EventoRegla, CondicionRegla, EfectoRegla, ValorRegla, Sujeto } from "./reglas";
 import { type Efecto, type Elemento, type AlcanceHabilidad, type Reaccion, type ResultadoReaccion, type ContraataqueReaccion } from "./creacion";
-import {proyectarVista,desproyectar,proyectarRespuesta,type OpcionesEspejo} from "./espejo-mental";
+import {proyectarVista,desproyectar,proyectarRespuesta,reflejarRumbo,type OpcionesEspejo} from "./espejo-mental";
 import {activarVoz,avanzarVoz,vozNiega,type ConfigVoces,type EstadoVoz} from "./artefactos-voces";
 import {normalizarReaccion,disparadorDe,lineaCosteReaccion,CON_ALCANCE,type DisparadorReaccion} from "./reacciones";
 import { type ReglaPasiva } from "./pasivas";
@@ -24,7 +24,7 @@ import {casillasSegmento,casillasCorredor,filtrarParidad,opuesta,claveCasilla,si
 export {describirConcepto};
 import {tipoAnimacionArma} from "./animaciones-armas";
 import {esqueletoBase,type Esqueleto} from "./esqueletos";
-import {direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
+import {direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,VECTOR_DIRECCION,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
 export type RequisitosUso={razas?:string[];minimos?:Record<string,number>;nivel_minimo?:number;habilidades?:string[];desbloqueo_automatico?:boolean;
  /** Clanes (cualquiera de la lista). Se comprueban al heredar: el servidor entrega y retira la copia. */
  clanes?:string[];
@@ -56,7 +56,7 @@ export function faltantesRequisitos(r:RequisitosUso|undefined,razas:string[],sta
 function baseRequisitos(m:Combatiente){return Object.fromEntries(Object.entries(m.stats).map(([k,v])=>[k,v-(m.configuracion.bonos_equipamiento?.[k]||0)]));}
 function requisitosFuente(m:Combatiente,f:{requisitos_uso?:RequisitosUso}){return faltantesRequisitos(f.requisitos_uso,[m.configuracion.raza||'',...(m.configuracion.linaje_raza||[])],baseRequisitos(m),[...(m.configuracion.habilidades_conocidas||[]),...(m.configuracion.habilidades||[]).map(h=>h.forja_id||h.id||'')]);}
 export type Situacion = "activo" | "inconsciente" | "muerto" | "retirado" | "rendido" | "capturado";
-export type PoliticaEncuentro = {campana?:string;modo:"oficial"|"entrenamiento"; automatico:boolean; limite_rondas:number; exp_base:number; exp_objetivo:number; dificultad:number; reparto:"replicar"|"repartir"|"participacion"; premiar_retirados:boolean};
+export type PoliticaEncuentro = {campana?:string;niebla?:'individual'|'bando';modo:"oficial"|"entrenamiento"; automatico:boolean; limite_rondas:number; exp_base:number; exp_objetivo:number; dificultad:number; reparto:"replicar"|"repartir"|"participacion"; premiar_retirados:boolean};
 export type CierreEncuentro = {id:string; motivo:string; ganador:Bando|null; ronda:number; participantes:{id:string;nombre:string;bando:Bando;personaje_id?:string;situacion:Situacion;invocado:boolean}[]};
 export type EventoDominio = {id:string;tipo:"enemigo_derrotado"|"encuentro_finalizado";actor?:string;objetivo?:string;ronda:number};
 export type Bando = "jugador" | "enemigo";
@@ -110,6 +110,7 @@ export type Terreno = "muro"|"dificil"|"cobertura"|"peligro";
 export type MapaCombate = {id:string;version:1;nombre:string;columnas:number;filas:number;celdas:Record<string,Terreno>;procedural?:import('./mapas-procedurales').ProcedenciaMapa};
 export type Posicion = { x: number; y: number };
 export type Combatiente = {
+  rumbo?: DireccionOcular;
   /** Formato antiguo de solicitud (por combatiente); hoy vive en `Combate.solicitud_invocacion`. Se borra al invocar. */
   solicitud_invocacion?: {accion:string;turno:number};
   ultima_defensa?:{id:string;animacion:string};
@@ -3848,6 +3849,7 @@ export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: R
     const n=copia(c), posiciones=posicionesTablero(c);
     for(const m of n.miembros)m.posicion=posiciones[m.id];
     const m=n.miembros.find(m=>m.id===actorId)!;m.posicion={...destino};
+    m.rumbo=direccionAtaque(posiciones[actorId],destino)||rumboDe(m);
     m.movimiento={turno:m.turnos,gastado:(m.movimiento?.turno===m.turnos?m.movimiento.gastado:0)+coste};
     anotarTrayecto(n,m.id,caminoMovimiento(c,actorId,posiciones[actorId],destino));
     const propia=manifestacionDe(n,m);
@@ -3858,7 +3860,7 @@ export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: R
 }
 
 
-export {huellaDe};
+export {huellaDe,casillasHuella};
 export const distanciaEntreFichas=distanciaHuellas;
 export const distanciaCasillas=(a:Posicion,b:Posicion)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 export function validarTactica(e:Efecto):string|null {
@@ -4010,10 +4012,19 @@ export function configurarMapa(c:Combate,mapa:MapaCombate):Combate{
  if(n.miembros.some(m=>!ps[m.id]))throw Error('No hay casillas libres para todos los participantes.');
  for(const m of n.miembros)m.posicion=ps[m.id];return n;
 }
-export function lineaVisible(a:Posicion,b:Posicion,mapa?:MapaCombate):boolean{
+export function lineaVisible(a:Posicion,b:Posicion,mapa?:MapaCombate,verMuro=false):boolean{
  if(!mapa)return true;
- const pasos=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y))*4;
- for(let i=1;i<=pasos;i++){const x=Math.round(a.x+(b.x-a.x)*i/pasos),y=Math.round(a.y+(b.y-a.y)*i/pasos);if(mapa.celdas[`${x},${y}`]==='muro')return false;}return true;
+ const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),sx=Math.sign(b.x-a.x),sy=Math.sign(b.y-a.y);
+ const muro=(x:number,y:number)=>mapa.celdas[`${x},${y}`]==='muro';
+ let {x,y}=a, ix=0, iy=0;
+ while(ix<dx||iy<dy){
+  const cruce=(1+2*ix)*dy-(1+2*iy)*dx;
+  if(cruce===0&&muro(x+sx,y)&&muro(x,y+sy))return false;
+  if(cruce<=0){x+=sx;ix++;}
+  if(cruce>=0){y+=sy;iy++;}
+  if(muro(x,y)&&!(verMuro&&x===b.x&&y===b.y))return false;
+ }
+ return true;
 }
 function coberturaEntre(c:Combate,a:Combatiente,t:Combatiente):number{
  if(!c.mapa)return 0;
@@ -4049,6 +4060,78 @@ export type VistaOcular = {
   amenaza?: string[];
 };
 const bajoTierra = (m: Combatiente) => capaCombatiente(m) === 'subsuelo';
+export type CampoVisual = {casillas:string[];fichas:string[];subsuelo:string[]};
+export function rumboDe(m:Pick<Combatiente,'rumbo'|'bando'>):DireccionOcular{
+ return m.rumbo&&Object.hasOwn(VECTOR_DIRECCION,m.rumbo)?m.rumbo:m.bando==='jugador'?'e':'o';
+}
+export function girarMirada(c:Combate,id:string,rumbo:DireccionOcular):Combate{
+ const m=c.miembros.find(x=>x.id===id);
+ if(!Object.hasOwn(VECTOR_DIRECCION,rumbo))throw Error('Elige una orientación válida.');
+ if(!m||!combatienteActivo(m)||c.fase==='finalizado'||c.reaccion_pendiente||c.fase==='en_curso'&&c.actual!==id)
+  throw Error('Solo puedes orientar esta ficha durante su turno o en preparación.');
+ return registrar(c,()=>{
+  const n=copia(c);
+  n.miembros.find(x=>x.id===id)!.rumbo=rumbo;
+  return n;
+ });
+}
+function enCono(origen:Posicion,blanco:Posicion,rumbo:DireccionOcular){
+ const {x,y}=VECTOR_DIRECCION[rumbo],dx=blanco.x-origen.x,dy=blanco.y-origen.y;
+ return dx*x+dy*y>=Math.abs(dx*y-dy*x);
+}
+/** Las esquinas de una ficha grande también son puntos desde los que puede mirar. */
+export function campoVisualDe(c:Combate,id:string):CampoVisual{
+ const propio=c.miembros.find(m=>m.id===id);
+ if(!propio)return {casillas:[],fichas:[],subsuelo:[]};
+ const posiciones=posicionesTablero(c),dimensiones=dimensionesTablero(c);
+ const controladas=c.miembros.filter(m=>m.id===id||m.invocacion?.invocador===id);
+ const observadores=c.politica?.niebla==='bando'
+  ?c.miembros.filter(m=>m.bando===propio.bando&&(!m.neutral||m.id===id))
+  :controladas;
+ const casillas=new Set<string>();
+ for(const m of controladas)for(const p of casillasHuella(m,posiciones[m.id]))casillas.add(claveHuella(p));
+ for(const m of observadores){
+  if(!combatienteActivo(m))continue;
+  const huella=huellaDe(m),rumbo=rumboDe(m),origenes=casillasHuella(m,posiciones[m.id]);
+  const visiones=visionesActivas(m).map(({vision})=>vision);
+  const alcanceNormal=5+Math.max(huella.ancho,huella.alto);
+  const alcance=Math.max(alcanceNormal,...visiones.map(v=>v.alcance||Infinity));
+  const atraviesa=Math.max(-1,...visiones.filter(v=>v.atraviesa_muros).map(v=>v.alcance||Infinity));
+  for(let y=0;y<dimensiones.filas;y++)for(let x=0;x<dimensiones.columnas;x++){
+   const p={x,y},clave=claveHuella(p);
+   if(casillas.has(clave))continue;
+   if(origenes.some(origen=>{
+    const distancia=distanciaCasillas(origen,p);
+    return distancia<=alcance&&enCono(origen,p,rumbo)&&(distancia<=atraviesa||lineaVisible(origen,p,c.mapa,true));
+   }))casillas.add(clave);
+  }
+ }
+ const subsuelo=c.miembros.filter(t=>bajoTierra(t)&&observadores.some(m=>combatienteActivo(m)&&visionesActivas(m)
+  .some(({vision})=>vision.revelar?.ocultos&&observa(c,m,t,vision,posiciones,true)))).map(m=>m.id);
+ const reveladas=new Set(subsuelo),propias=new Set(controladas.map(m=>m.id));
+ const fichas=c.miembros.filter(m=>propias.has(m.id)||(!bajoTierra(m)||m.bando===propio.bando||reveladas.has(m.id))
+  &&casillasHuella(m,posiciones[m.id]).some(p=>casillas.has(claveHuella(p)))).map(m=>m.id);
+ return {casillas:[...casillas],fichas,subsuelo};
+}
+export function mapaVisible(mapa:MapaCombate|undefined,casillas:Set<string>):MapaCombate|undefined{
+ if(!mapa)return undefined;
+ return {id:mapa.id,nombre:mapa.nombre,version:mapa.version,columnas:mapa.columnas,filas:mapa.filas,
+  celdas:Object.fromEntries(Object.entries(mapa.celdas).filter(([clave])=>casillas.has(clave)))};
+}
+/** El evento se muestra íntegro si ocurre a la vista. El jugador siempre conserva los resultados de sus dados. */
+export function eventoConNiebla(evento:EventoVisual|undefined,casillas:Set<string>,fichas:Set<string>,propias:Set<string>):EventoVisual|undefined{
+ if(!evento)return undefined;
+ const g=evento.geometria_vfx,desde=evento.desde||g?.origen;
+ const puntos=[desde,evento.hasta,g?.objetivo,...evento.area||[],...g?.area||[],...g?.impactos?.flat()||[],
+  ...evento.movimientos?.flatMap(m=>[m.desde,m.hasta])||[],...evento.activaciones?.map(m=>m.posicion)||[],...evento.transformaciones?.map(m=>m.posicion)||[]];
+ const ids=[evento.emisor,...evento.cambios_vida?.map(m=>m.id)||[],...evento.movimientos?.map(m=>m.id)||[],
+  ...evento.activaciones?.map(m=>m.id)||[],...evento.transformaciones?.map(m=>m.id)||[]];
+ if((evento.emisor&&fichas.has(evento.emisor)||desde&&casillas.has(claveHuella(desde)))
+   &&puntos.every(p=>!p||casillas.has(claveHuella(p)))&&ids.every(id=>!id||fichas.has(id))){
+  return g?{...evento,geometria_vfx:{...g,tablero:{columnas:g.tablero.columnas,filas:g.tablero.filas}}}:evento;
+ }
+ if(evento.emisor&&propias.has(evento.emisor))return {id:evento.id,nombre:'Tu tirada',dados:evento.dados,resultado:evento.resultado};
+}
 /** Ojos abiertos de un combatiente: los activados (estados) y los permanentes de sus habilidades y equipo. */
 export function visionesActivas(m: Combatiente): VisionActiva[] {
   if (m.vida <= 0) return [];
@@ -4116,11 +4199,12 @@ function mantenerVisiones(c: Combate, m: Combatiente) {
   }
   normalizar(m);
 }
-function observa(c: Combate, o: Combatiente, t: Combatiente, v: Vision, pos: Record<string, Posicion>) {
+function observa(c: Combate, o: Combatiente, t: Combatiente, v: Vision, pos: Record<string, Posicion>,cono=!!c.politica?.niebla) {
   if (t.id === o.id || t.bando === o.bando || t.vida <= 0) return false;
   const po = pos[o.id], pt = pos[t.id];
   if (!po || !pt) return false;
-  if (v.atraviesa_muros ? (v.alcance && distanciaEntreFichas(o,po,t,pt) > v.alcance) : !alcanceVisibleEntreFichas(o,po,t,pt,v.alcance||Infinity,c.mapa)) return false;
+  if(!casillasHuella(o,po).some(origen=>casillasHuella(t,pt).some(destino=>distanciaCasillas(origen,destino)<=(v.alcance||Infinity)
+   &&(!cono||enCono(origen,destino,rumboDe(o)))&&(v.atraviesa_muros||lineaVisible(origen,destino,c.mapa)))))return false;
   return !bajoTierra(t) || !!v.revelar?.ocultos;
 }
 function puntosDe(c: Combate, o: Combatiente, t: Combatiente, clave: string, v: Vision): DireccionOcular[] {
@@ -4187,4 +4271,4 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
 }
 
 /** Proyección del espejo mental para la vista de un jugador (la Edge Function la aplica a su respuesta). */
-export {proyectarVista,desproyectar,proyectarRespuesta};
+export {proyectarVista,desproyectar,proyectarRespuesta,reflejarRumbo};

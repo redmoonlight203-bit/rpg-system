@@ -43,7 +43,7 @@ import {esMonstruo,escalarMalla,type RangoNivel} from "../../../lib/progresion";
 import {
   nuevoCombate,
   posicionesTablero, dimensionesTablero, casillasAlcanzables, movimientoRestante, desplazar, levantarse, phDisponibles, registrarCambiosVida,
-  agregar, agregarParty, vistaOcular,
+  agregar, agregarParty, vistaOcular, campoVisualDe, mapaVisible, rumboDe, girarMirada,
   mover,
   retirar,
   iniciar,
@@ -132,6 +132,15 @@ export default function CampoCombate() {
   const {confirmar}=useDialogo();
   const [centro,setCentro]=useState<import("../../../lib/combate").Posicion|null>(null);
   const [modoMovimiento,setModoMovimiento]=useState(false);
+  const [vistaMirada,setVistaMirada]=useState('');
+  const [servidorNiebla,setServidorNiebla]=useState<boolean|null>(null);
+  useEffect(()=>{
+    let vivo=true;
+    void Promise.all(['combate-jugador','equipo-combate'].map(funcion=>supabase.functions.invoke(funcion,{body:{operacion:'capacidades'},timeout:8000})))
+      .then(respuestas=>{if(vivo)setServidorNiebla(respuestas.every(r=>r.data?.niebla===true&&!r.error));})
+      .catch(()=>{if(vivo)setServidorNiebla(false);});
+    return()=>{vivo=false;};
+  },[]);
   // Ventana de invocación del GM: la suya (turno de un PNJ) o la de un jugador en modo «GM crea durante combate».
   const [invocar,setInvocar]=useState<{habilidad:Fuente;actorId:string;solicitud?:SolicitudInvocacion}|null>(null);
   const solicitudesVistas=useRef(new Set<string>());
@@ -720,8 +729,12 @@ export default function CampoCombate() {
   }
   const fichasTablero=useMemo(()=>{
     const posiciones=posicionesTablero(c);
-    return c.miembros.map(m=>({vfx:m.transformacion?.vfx,id:m.id,nombre:m.nombre,bando:m.bando,vida:m.vida,max_vida:maxVida(m),imagen_url:fotoDe(m),estados:m.estados.map(e=>e.nombre),capa:capaCombatiente(m),estados_detalle:estadosVisibles(m),posicion:posiciones[m.id],huella:huellaDe(m),huella_reserva:huellaDe(huellaReserva(m))}));
+    return c.miembros.map(m=>({vfx:m.transformacion?.vfx,id:m.id,nombre:m.nombre,bando:m.bando,vida:m.vida,max_vida:maxVida(m),imagen_url:fotoDe(m),estados:m.estados.map(e=>e.nombre),capa:capaCombatiente(m),estados_detalle:estadosVisibles(m),posicion:posiciones[m.id],huella:huellaDe(m),huella_reserva:huellaDe(huellaReserva(m)),rumbo:rumboDe(m)}));
   },[c,fotoDe]);
+  const observador=c.miembros.find(m=>m.id===vistaMirada);
+  const campoMirada=useMemo(()=>observador?campoVisualDe(c,observador.id):undefined,[c,observador]);
+  const mapaMirada=useMemo(()=>campoMirada?mapaVisible(c.mapa,new Set(campoMirada.casillas)):c.mapa,[c.mapa,campoMirada]);
+  const orientable=c.fase==='preparacion'?observador:c.fase==='en_curso'&&(!observador||observador.id===actor?.id)?actor:undefined;
   const alcanzablesTablero=useMemo(()=>actor&&c.fase==='en_curso'?casillasAlcanzables(c,actor.id):{},[c,actor]);
   useEffect(()=>{setModoMovimiento(false);setCentro(null);setLegendaria(null);setLegendariaObjetivo('');},[c.actual]);
   const opciones = [...lista, { id: "guardia", nombre: "Guardia", efecto: null, enfriamiento: 0, regla: undefined }];
@@ -1304,7 +1317,17 @@ export default function CampoCombate() {
                 {' '}<button type="button" onClick={()=>setLegendaria(null)}>Cancelar</button></p>}
             </>:<p>Nadie tiene una legendaria a mano. Kuroi calla hasta la próxima ronda.</p>}
           </section>}
-          {c.miembros.length>0&&<TableroCombate ocular={actor&&c.fase==='en_curso'?vistaOcular(c,actor.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={c.mapa} key={id} habilidad={c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={c.evento_visual} fichas={fichasTablero} {...dimensionesTablero(c)} actual={c.actual} objetivo={destino} moviendo={modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/>}
+          {c.miembros.length>0&&<><div className="orientacion-tablero">
+            <label>Visión del encuentro <select className="bg-well p-1" disabled={bloqueado||c.fase!=='preparacion'||servidorNiebla!==true} value={c.politica?.niebla||''}
+              onChange={e=>{const niebla=e.target.value as 'individual'|'bando'|'';void ejecutar(()=>guardar({...c,politica:{...nuevoCombate().politica!,...c.politica,niebla:niebla||undefined}}));}}>
+              <option value="">Tablero completo</option><option value="individual">Niebla individual</option><option value="bando">Niebla por bando</option>
+            </select></label>
+            <label>Ver como <select className="bg-well p-1" value={observador?.id||''} onChange={e=>setVistaMirada(e.target.value)}>
+              <option value="">GM · Todo el tablero</option>{c.miembros.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}
+            </select></label>
+            {c.fase==='preparacion'&&servidorNiebla===false&&<small>Actualiza el servidor de combate para activar la niebla multijugador.</small>}
+          </div><TableroCombate niebla={campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
+            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={campoMirada?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero} {...dimensionesTablero(c)} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/></>}
           <details className="battle-team-details" open={c.fase==='preparacion'}><summary>Participantes, equipo y ajustes</summary>
           <div className="battle-teams">
             {(["jugador", "enemigo"] as Bando[]).map((b) => (
@@ -1341,7 +1364,7 @@ export default function CampoCombate() {
             ))}
           </div>
           </details>
-          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados||roll?.dados} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
+          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados?.length?c.evento_visual.dados:roll?.dados} tiradaId={c.evento_visual?.dados?.length?c.evento_visual.id:roll?.id} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
           {c.fase === "preparacion" && <details className="battle-action battle-options"><summary>Opciones del encuentro</summary>            <label className="battle-rule">
               Regla de armadura
               <select

@@ -1,0 +1,16 @@
+.orientacion-tablero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:8px 14px;color:#e2cda4;background:#211d29;border-block:1px solid #6f5b424f}
+.orientacion-tablero div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.orientacion-tablero div>span{font-size:.78rem;margin-right:4px}
+.orientacion-tablero button{width:29px;height:30px;font-size:1.02rem;border:1px solid #765d43;border-radius:5px;background:#302733;color:#ecdaad}
+.orientacion-tablero button:not([disabled]):hover,.orientacion-tablero button[aria-pressed=true]{background:#62452b;border-color:#d6a961;color:#fff0c7}
+.orientacion-tablero button:disabled:not([aria-pressed=true]){opacity:.42}
+.orientacion-tablero small{display:flex;align-items:center;gap:5px;font-size:.71rem}
+.orientacion-tablero i{display:inline-block;width:.72rem;height:.72rem;border:1px solid #a78959;border-radius:2px;background:#827b64}
+.orientacion-tablero i:not(:first-child){margin-left:6px;background:#39313b}
+.orientacion-tablero i:last-of-type{background:#110f18}
+.orientacion-ficha{position:absolute;z-index:5;top:1px;right:1px;display:grid;place-items:center;min-width:1.2rem;height:1.2rem;border:1px solid #b89155;background:#1d1524;border-radius:4px;color:#f6d089;font-size:.85rem;pointer-events:none}
+.tactical-board .tactical-cell.niebla-desconocida{background:radial-gradient(ellipse at center,#171420,#100e16);border-color:#25202c;box-shadow:none;cursor:default}
+.tactical-board .tactical-cell.niebla-explorada{box-shadow:inset 0 0 0 60px #130e199c;border-color:#292332;cursor:default}
+.tactical-board .niebla-desconocida .tactical-coordinate,.tactical-board .niebla-desconocida .ocular-celda,.tactical-board .niebla-explorada .ocular-celda{visibility:hidden}
+@media(pointer:coarse){.orientacion-tablero button{width:35px;height:40px}}
+.orientacion-tablero button>span,.orientacion-ficha>span{display:inline-block;line-height:1;font-family:system-ui,sans-serif}

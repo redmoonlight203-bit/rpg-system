@@ -1,0 +1,15 @@
+.dado-3d{--dado-ancho:100px;width:var(--dado-ancho);display:grid;justify-items:center;isolation:isolate}
+.dado-bandeja{--dado-ancho:69px}
+.dado-muestra{--dado-ancho:86px}
+.dado-mini{--dado-ancho:43px}
+.dado-cuerpo{display:block;width:var(--dado-ancho);height:var(--dado-ancho)}
+.dado-tipo{
+ min-width:1.8em;font:600 11px/1.1 ui-monospace,monospace;letter-spacing:.025em;text-align:center;
+ color:#e0d0bf;background:#15101b;border:1px solid #57495c;padding:.18em .3em;border-radius:4px;
+}
+.dado-maximo .dado-tipo{color:#d2f4b6;border-color:#71894c}
+.dado-minimo .dado-tipo{color:#ffb1b4;border-color:#97514f}
+@media(max-width:700px){
+ .dado-bandeja{--dado-ancho:58px}
+ .dado-3d.dado-normal{--dado-ancho:84px}
+}
