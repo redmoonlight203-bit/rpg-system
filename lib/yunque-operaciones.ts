@@ -74,6 +74,7 @@ function aplicarModulo(e:Efecto,tipo:TipoNodo,datos:unknown):void{
   case 'salvacion':e.salvacion=d;return;
   case 'estado':
    e.efecto='estado';e.estado=d.estado;e.duracion=d.duracion;
+   if(d.aprendizaje!==undefined)e.aprendizaje=d.aprendizaje;
    if(d.estado_tipo!==undefined)e.estado_tipo=d.estado_tipo;
    if(d.bonos_estado!==undefined)e.bonos_estado=d.bonos_estado;
    return;
@@ -214,7 +215,7 @@ export function copiar(b:Borrador,nodo:string):Fragmento{
  switch(n.tipo){
   case 'nucleo':return falla('El núcleo no se puede copiar.');
   case 'vinculo':return falla('Usa la colección para enlazar creaciones.');
-  case 'estado':return {tipo:'estado',datos:clon({estado:(v as Efecto).estado,duracion:(v as Efecto).duracion,estado_tipo:(v as Efecto).estado_tipo,bonos_estado:(v as Efecto).bonos_estado})};
+  case 'estado':return {tipo:'estado',datos:clon({estado:(v as Efecto).estado,duracion:(v as Efecto).duracion,estado_tipo:(v as Efecto).estado_tipo,bonos_estado:(v as Efecto).bonos_estado,aprendizaje:(v as Efecto).aprendizaje})};
   case 'reaccion':return {tipo:'reaccion',datos:clon(reaccionDe(normalizarReaccion(leer(b,n.ruta.slice(0,2)) as Efecto)))};
   case 'transformacion':{const e=leer(b,n.ruta.slice(0,2)) as Efecto;return {tipo:'transformacion',datos:clon(e.transformacion??falla('La acción no tiene transformación configurada.'))};}
   default:return {tipo:n.tipo,datos:clon(v)};
@@ -307,7 +308,7 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
     case 'artefacto':r.artefacto=null;return r;
     case 'alcance':delete e!.tablero;return r;
     case 'salvacion':delete e!.salvacion;return r;
-    case 'estado':e!.efecto='dano';e!.estado='';e!.duracion=0;delete e!.estado_tipo;delete e!.bonos_estado;return r;
+    case 'estado':e!.efecto='dano';e!.estado='';e!.duracion=0;delete e!.estado_tipo;delete e!.bonos_estado;delete e!.aprendizaje;return r;
     case 'reaccion':delete e!.reaccion;delete e!.defensa;return r;
     // Solo vuelve a «daño» la acción que era de ese tipo: una acción antigua de otro tipo lo conserva.
     case 'transformacion':delete e!.transformacion;if(e!.efecto==='transformacion')e!.efecto='dano';return r;

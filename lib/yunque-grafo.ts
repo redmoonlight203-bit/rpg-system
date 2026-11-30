@@ -94,7 +94,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   const id='accion:'+e.id,ruta:Ruta=['efectos',i];
   const error=fallo(()=>validarEfectos([e])||validarTactica(e));
   // La acción dice qué hace; el detalle de cada módulo (p. ej. qué hace el estado) solo aparece en su propio nodo.
-  const resumen=e.efecto==='estado'&&!e.solo_pasivo?`Aplica ${e.estado_def?.nombre||e.estado||'un estado'}.`:texto(()=>describirEfecto(e).resumen,'Acción sin describir.');
+  const estado=e.efecto==='estado'&&!e.solo_pasivo&&e.vision?.modo!=='abrir';
+  const resumen=estado&&!e.aprendizaje?`Aplica ${e.estado_def?.nombre||e.estado||'un estado'}.`:texto(()=>describirEfecto(e).resumen,'Acción sin describir.');
   nodo(id,'accion',ruta,String(e.nombre??'').trim()||(e.solo_pasivo?'Rasgo siempre activo':EFECTOS_NOMBRE[e.efecto])||'Acción',resumen,error,[entrada(e.efecto==='transformacion'?['nucleo']:['nucleo','transformacion']),salida('modulos',MODULOS,'Módulos')]);
   sellar(id,e);
   if(e.solo_pasivo){nodos[nodos.length-1].pasivo=true;cable('nucleo','pasivas',id);}else cable('nucleo','acciones',id);
@@ -105,7 +106,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   };
   if(e.tablero)modulo('alcance','tablero','Alcance',fraseAlcance(e.tablero,e));
   if(e.salvacion)modulo('salvacion','salvacion','Salvación',`CD ${e.salvacion.cd} de ${e.salvacion.atributo}; si la supera: ${e.salvacion.exito}.`);
-  if(e.efecto==='estado'&&!e.solo_pasivo){const d=e.estado_def||definicionBase(e.estado_tipo);const legado=!e.estado_def&&TIPOS_ESTADO_LEGADO.includes(e.estado_tipo||'narrativo');modulo('estado',null,'Estado',d?texto(()=>describirEstado(definicionAplicada(e.estado_def?d:{...d,nombre:e.estado||d.nombre.split(':')[0]},e.duracion,legado)),`Aplica ${e.estado}.`):e.estado?`${e.estado}: estado narrativo (solo bonos).`:'Estado sin nombre.');}
+  if(estado&&e.aprendizaje)modulo('estado',null,'Aprendizaje',`d20 contra CD ${e.aprendizaje.cd}${e.aprendizaje.requiere_ojo?' · Requiere ojo lector':''}.`);
+  else if(estado){const d=e.estado_def||definicionBase(e.estado_tipo);const legado=!e.estado_def&&TIPOS_ESTADO_LEGADO.includes(e.estado_tipo||'narrativo');modulo('estado',null,'Estado',d?texto(()=>describirEstado(definicionAplicada(e.estado_def?d:{...d,nombre:e.estado||d.nombre.split(':')[0]},e.duracion,legado)),`Aplica ${e.estado}.`):e.estado?`${e.estado}: estado narrativo (solo bonos).`:'Estado sin nombre.');}
   const reaccion=(()=>{try{return reaccionDe(normalizarReaccion(e));}catch{return null;}})();
   if(reaccion)modulo('reaccion',e.reaccion?'reaccion':'defensa','Reacción',texto(()=>describirReaccion(reaccion,e.coste_ph||0),'Reacción.'),fallo(()=>validarReaccion(reaccion)));
   if(reaccion){const n=nodos.find(x=>x.id===`reaccion:${e.id}`);if(n)n.insignia=texto(()=>lineaCosteReaccion(reaccion,e.coste_ph||0),'Sin coste');}
