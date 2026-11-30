@@ -22,6 +22,7 @@ const TIPOS:Opcion<Hoja>[]=[
  {valor:'elemento',nombre:'Elemento',icono:'fuego',ayuda:'El ataque es de un elemento'},
  {valor:'probabilidad',nombre:'Probabilidad',icono:'ojo',ayuda:'Un porcentaje de azar'},
  {valor:'estado_terminado',nombre:'Estado terminado',icono:'libro',ayuda:'Acaba de terminar un estado o forma'},
+ {valor:'distancia',nombre:'Distancia',icono:'ojo',ayuda:'Casillas hasta el autor u objetivo del evento'},
 ];
 const OPERADORES:Opcion<'<'|'<='|'='|'>='|'>'>[]=[{valor:'<',nombre:'<',ayuda:'menor que'},{valor:'<=',nombre:'≤',ayuda:'menor o igual'},{valor:'=',nombre:'=',ayuda:'igual'},{valor:'>=',nombre:'≥',ayuda:'mayor o igual'},{valor:'>',nombre:'>',ayuda:'mayor que'}];
 const sujetoDe=(c:CondicionRegla):Sujeto=>c.tipo==='comparar'||c.tipo==='estado'?c.sujeto:'yo';
@@ -34,6 +35,7 @@ function nuevaHoja(t:Hoja,antes:CondicionRegla):CondicionRegla{
   case 'elemento':return {tipo:'elemento',elemento:'fuego'};
   case 'probabilidad':return {tipo:'probabilidad',porcentaje:50};
   case 'estado_terminado':return {tipo:'estado_terminado',clave:''};
+  case 'distancia':return {tipo:'distancia',sujeto:'actor',operador:'<=',valor:1};
  }
 }
 /** Formulario de una condición hoja (también lo usa el efecto «Condicional»). */
@@ -59,6 +61,13 @@ export function FormCondicion({c,onChange}:{c:CondicionRegla;onChange:(c:Condici
    <div className="yq-umbral is-azar" aria-hidden="true"><i style={{width:`${c.porcentaje}%`}}/></div>
   </div>;
   case 'estado_terminado':return <SelectorRegla tipo="estado" etiqueta="Estado o forma que termina" valor={c.clave} onChange={clave=>onChange({...c,clave})}/>;
+  case 'distancia':return <>
+   <Fichas etiqueta="Hasta quién" opciones={SUJETOS.filter(s=>s.valor!=='yo') as Opcion<'actor'|'objetivo'>[]} valor={c.sujeto} onChange={sujeto=>onChange({...c,sujeto})}/>
+   <div className="yq-comparar">
+    <Fichas etiqueta="Comparación" opciones={[{valor:'<=',nombre:'≤',ayuda:'a esa distancia o menos'},{valor:'>=',nombre:'≥',ayuda:'a esa distancia o más'}] as Opcion<'<='|'>='>[]} valor={c.operador} onChange={operador=>onChange({...c,operador})} tono="carmesi"/>
+    <label className="yq-comparar-valor"><span>Casillas</span><Rueda nombre="distancia" etiqueta="Casillas" valor={c.valor} min={0} max={60} onChange={valor=>onChange({...c,valor:Math.round(valor)})} prefijo={null}/></label>
+   </div>
+  </>;
   default:return null;
  }
 }

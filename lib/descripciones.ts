@@ -69,13 +69,14 @@ export function condicionClara(c:CondicionRegla):string {
  case 'comparar':return `Requiere ${atributo(c.atributo)} ${{'<':'menor que','<=':'menor o igual a','=':'igual a','>=':'mayor o igual a','>':'mayor que'}[c.operador]} ${c.valor}${c.porcentaje?'%':''}.`;
  case 'elemento':return `Requiere un ataque de ${elementos[c.elemento]||c.elemento}.`;
  case 'probabilidad':return `Tiene un ${c.porcentaje}% de probabilidad de activarse.`;
+ case 'distancia':return `Requiere que ${c.sujeto==='actor'?'quien provocó el evento':'el objetivo'} esté a ${c.valor} ${c.valor===1?'casilla':'casillas'} ${c.operador==='<='?'o menos':'o más'}.`;
  case 'todas':return 'Deben cumplirse todas las condiciones configuradas.';
  case 'alguna':return 'Debe cumplirse al menos una de las condiciones configuradas.';
  case 'no':return 'La condición configurada no debe cumplirse.';
  }
 }
 function efectoReglaClaro(e:EfectoRegla):string{
- const destino={yo:'al portador',actor:'a quien provocó el evento',objetivo:'al objetivo',aliados:'a los aliados vivos',enemigos:'a los enemigos vivos',todos:'a todos los personajes vivos'}[e.destino];
+ const destino={yo:'al portador',actor:'a quien provocó el evento',objetivo:'al objetivo',aliados:'a los aliados vivos',enemigos:'a los enemigos vivos',todos:'a todos los personajes vivos',cercanos:`a todos a ${e.radio||1} ${(e.radio||1)===1?'casilla':'casillas'} del portador`}[e.destino];
  const valor=typeof e.valor==='number'?String(e.valor):e.valor?.dados?`${e.valor.dados}d${e.valor.caras}${e.valor.bono?`${e.valor.bono>0?'+':''}${e.valor.bono}`:''}`:e.valor?.atributo?`según ${atributo(e.valor.atributo)}`:'según su fórmula';
  switch(e.tipo){
  case 'atributo':return `Modifica ${atributo(e.atributo||'atributo')} ${destino}: ${e.operacion==='fijar'?'fija en':e.operacion==='multiplicar'?'multiplica por':'suma'} ${valor}${e.permanente?' de forma permanente':''}.`;

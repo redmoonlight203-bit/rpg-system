@@ -24,6 +24,7 @@ export function resumenCondicion(c:CondicionRegla):string{
     case "comparar":return `${DESTINOS[c.sujeto]}: ${c.atributo} ${c.operador} ${c.valor}${c.porcentaje?"%":""}`;
     case "elemento":return `Elemento ${c.elemento}`;
     case "probabilidad":return `Probabilidad ${c.porcentaje}%`;
+    case "distancia":return `${c.sujeto==="actor"?"Autor":"Objetivo"} a ${c.operador} ${c.valor} casillas`;
   }
 }
 

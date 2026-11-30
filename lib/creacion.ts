@@ -18,6 +18,7 @@ import {validarRasgo,ETIQUETAS,MAX_COMPONENTES,type Rasgo} from "./rasgos";
 import {validarConcepto,type ConceptoBasico} from "./conceptos-basicos";
 import {validarEsqueleto,esqueletoBase,type Esqueleto} from "./esqueletos";
 import {validarZona,type DefinicionZona} from "./zonas";
+import {validarManifestacion,validarAccionRemota,validarCadena,validarConexion,validarDescarga,validarVidaObjeto,validarCosteVidaObjeto,type DefinicionManifestacion,type AccionRemota,type DefinicionCadena,type DefinicionConexion,type DescargaConexion,type VidaObjeto,type CosteVidaObjeto,type Paridad} from "./manifestacion";
 export type TipoCreacion =
   "personaje" | "habilidad" | "objeto" | "titulo" | "pasiva" | "otro";
 export const TIPOS: { valor: TipoCreacion; nombre: string }[] = [
@@ -76,7 +77,11 @@ export type AlcanceHabilidad = {
   /** Mueve al lanzador al ejecutar el ataque, sin gastar el movimiento normal. */
   movimiento_lanzador?: {tipo:'dash'|'salto'|'teletransporte'|'carrera';casillas:number;alcance_golpe:number;ancho?:number};
   /** Objetivo: centro elegido; lanzador: rugido/aura; aterrizaje: impacto tras salto; recorrido: carrera que golpea a su paso. */
-  origen_area?: 'objetivo'|'lanzador'|'aterrizaje'|'recorrido';
+  origen_area?: 'objetivo'|'lanzador'|'aterrizaje'|'recorrido'|'manifestacion'|'corredor'|'dos_emisores';
+  /** Corredor entre el portador y su manifestación: casillas a cada lado del segmento. */
+  ancho_corredor?: number;
+  /** Dos emisores: el portador afecta las casillas de una paridad y la manifestación las contrarias. */
+  paridad?: {portador:Paridad;referencia:'tablero'|'emisor';incluye_emisor?:boolean};
   /** false excluye al lanzador del daño de área (p.ej. su propio rugido). */
   afecta_lanzador?: boolean;
   derribo?: 'siempre'|'fallo_salvacion';
@@ -97,6 +102,8 @@ export type ResultadoReaccion = {
   contraatacar?: ContraataqueReaccion;
   /** El portador recibe el ataque dirigido al aliado. */
   interponerse?: Record<string, never>;
+  /** Intercambia la posición del portador con su manifestación y le redirige el ataque. */
+  intercambiar?: Record<string, never>;
 };
 export type UsosReaccion = { tipo: 'encuentro'|'turno'|'ilimitado'; maximo?: number };
 export type Reaccion = {
@@ -112,7 +119,17 @@ export type Reaccion = {
   /** Las principales se prueban de mayor a menor prioridad; la primera que se paga resuelve el golpe. */
   prioridad?: number;
   una_por_ronda?:boolean;
-  esquiva_opuesta?:{caras:number;contra_caras:number};
+  esquiva_opuesta?:{caras:number;contra_caras:number;
+    /** Dados del contraataque (por defecto 1). */
+    contra_cantidad?:number;
+    /** Qué pasa si la esquiva empata con el ataque (por defecto la esquiva gana) y si pierde (por defecto, mitad de daño). */
+    empate?:'anula'|'mitad'|'completo';al_fallar?:'mitad'|'completo';
+    /** El contraataque solo responde a un atacante adyacente. */
+    contra_solo_adyacente?:boolean;
+    /** El contraataque empuja al atacante estas casillas. */
+    empujar?:number;
+    /** También protege a otra criatura cercana (al portador o a su manifestación): la descarga sale desde ahí. */
+    protege?:{alcance:number;desde:'portador'|'manifestacion'}};
   /** Solo ante impactos mágicos (efecto mágico o con coste de PH) o solo físicos. */
   naturaleza?: 'magica'|'fisica';
   /** Requiere que el portador esté (o no esté) en esta forma de transformación. */
@@ -150,6 +167,26 @@ export type Efecto = {
   reaccion?: Reaccion;
   /** Primitiva «Visión»: habilidad ocular (puntos débiles, revelar, anticipar…). */
   vision?: Vision;
+  /** Primitiva «Manifestación remota»: esta acción separa el objeto de su portador como una entidad propia. */
+  manifestacion?: DefinicionManifestacion;
+  /** Relación de la acción con la manifestación (quién la usa, unido/separado, reunir o intercambiar). */
+  remoto?: AccionRemota;
+  /** Primitiva «Cadena»: el ataque rebota entre objetivos con memoria de impactos. */
+  cadena?: DefinicionCadena;
+  /** Primitiva «Conexión»: enlaza al objetivo (o tiende un cable con la manifestación). */
+  conexion?: DefinicionConexion;
+  /** Solo contra objetivos conectados por la conexión con esta clave. */
+  descarga?: DescargaConexion;
+  /** Vida propia del objeto (equipamiento viviente). Va en una pasiva del objeto. */
+  vida_objeto?: VidaObjeto;
+  /** Coste en vida del objeto que concede la acción. */
+  coste_vida_objeto?: CosteVidaObjeto;
+  /** «Curar» repara la vida de los objetos vivos del objetivo en lugar de la suya. */
+  cura_objeto?: boolean;
+  /** Usos por encuentro (0 o vacío: sin límite). */
+  usos_encuentro?: number;
+  /** El estado al impactar solo se aplica si el objetivo falla la salvación. */
+  estado_solo_fallo?: boolean;
   /** Primitiva «Zona»: el área de la acción queda en el tablero (nube, niebla…) con bonos para quien esté dentro. */
   zona?: DefinicionZona;
   /** Solo se puede usar mientras quien la usa mantiene una zona con esta clave (p. ej. «cumulonimbus»). */
@@ -326,6 +363,12 @@ export function validarReaccion(r: unknown): string | null {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return 'Reacción inválida.';
   const x = r as Reaccion;
   if(x.esquiva_opuesta&&(!x.principal||![x.esquiva_opuesta.caras,x.esquiva_opuesta.contra_caras].every(v=>Number.isInteger(v)&&v>=2&&v<=100)))return 'Configura los dados de esquiva y contraataque (2 a 100 caras).';
+  if(x.esquiva_opuesta){const o=x.esquiva_opuesta,ent=(v:unknown,a:number,b:number)=>Number.isInteger(v)&&(v as number)>=a&&(v as number)<=b;
+    if(o.contra_cantidad!==undefined&&!ent(o.contra_cantidad,1,20))return 'Contraataque de la esquiva: de 1 a 20 dados.';
+    if(o.empate!==undefined&&!['anula','mitad','completo'].includes(o.empate))return 'Qué pasa en un empate de la esquiva: inválido.';
+    if(o.al_fallar!==undefined&&!['mitad','completo'].includes(o.al_fallar))return 'Qué pasa si la esquiva pierde: inválido.';
+    if(o.empujar!==undefined&&!ent(o.empujar,1,12))return 'Empuje del contraataque: de 1 a 12 casillas.';
+    if(o.protege!==undefined&&(!o.protege||!ent(o.protege.alcance,1,10)||!['portador','manifestacion'].includes(o.protege.desde)))return 'Protección de la esquiva: alcance de 1 a 10 desde el portador o la manifestación.';}
   const entero = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
   const claveForma = (v: unknown) => typeof v === 'string' && /^[a-z0-9_-]{1,64}$/i.test(v);
   if (x.prioridad !== undefined && !entero(x.prioridad, -100, 100)) return 'Prioridad de reacción de -100 a 100.';
@@ -347,6 +390,7 @@ export function validarReaccion(r: unknown): string | null {
     if (disparador === 'despues_ser_atacado' && !x.principal.reducir) return 'Elige cómo reduce el daño: a la mitad o una cantidad fija.';
     if (x.principal.repetir_tirada !== undefined && (typeof x.principal.repetir_tirada !== 'object' || x.principal.repetir_tirada === null)) return 'Repetir tirada inválido.';
     if (x.principal.interponerse !== undefined && (typeof x.principal.interponerse !== 'object' || x.principal.interponerse === null)) return 'Interponerse inválido.';
+    if (x.principal.intercambiar !== undefined && (typeof x.principal.intercambiar !== 'object' || x.principal.intercambiar === null)) return 'Intercambiar inválido.';
   }
   if (!x.principal && !x.seguimiento) return 'Configura la reacción principal o un seguimiento.';
   const resultado = (res: ResultadoReaccion | undefined): string | null => {
@@ -425,7 +469,11 @@ export function validarEfectos(efectos: Efecto[]): string | null {
         const fallo=validarOrigenPatron(t,e);if(fallo)return fallo;
       }
       const avance=t.movimiento_lanzador;
-      if(t.origen_area&&!['objetivo','lanzador','aterrizaje','recorrido'].includes(t.origen_area))return 'Origen del efecto inválido.';
+      if(t.origen_area&&!['objetivo','lanzador','aterrizaje','recorrido','manifestacion','corredor','dos_emisores'].includes(t.origen_area))return 'Origen del efecto inválido.';
+      if(t.ancho_corredor!==undefined&&(!Number.isInteger(t.ancho_corredor)||t.ancho_corredor<0||t.ancho_corredor>6))return 'Ancho del corredor: de 0 a 6 casillas a cada lado.';
+      if(t.paridad!==undefined&&(!t.paridad||!['blancas','negras'].includes(t.paridad.portador)||!['tablero','emisor'].includes(t.paridad.referencia)))return 'Configura la paridad de los dos emisores.';
+      if(t.origen_area==='dos_emisores'&&(!t.paridad||!['cuadrado','circulo','cruz'].includes(t.forma)))return 'Dos emisores: elige un área cuadrada, circular o en cruz y la paridad de cada uno.';
+      if(['manifestacion','corredor','dos_emisores'].includes(t.origen_area||'')&&t.movimiento_lanzador)return 'Un área centrada en la manifestación no mueve al lanzador.';
       if(t.afecta_lanzador!==undefined&&typeof t.afecta_lanzador!=='boolean')return 'Configura correctamente si el área alcanza al lanzador.';
       if(t.origen_area==='lanzador'&&t.alcance!==0)return 'Los rugidos y auras necesitan alcance de lanzamiento 0.';
       if(avance&&(!['dash','salto','teletransporte','carrera'].includes(avance.tipo)||!Number.isInteger(avance.casillas)||avance.casillas<1||avance.casillas>30||!Number.isInteger(avance.alcance_golpe)||avance.alcance_golpe<0||avance.alcance_golpe>20||(avance.ancho!==undefined&&(!Number.isInteger(avance.ancho)||avance.ancho<0||avance.ancho>2))||e.efecto!=='dano'||(t.forma!=='individual'&&!['aterrizaje','recorrido'].includes(t.origen_area||''))))return 'Configura el movimiento, sus casillas y el área de impacto.';
@@ -460,6 +508,15 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     if(e.aprendizaje&&(e.efecto!=='estado'||!Number.isInteger(e.aprendizaje.bono)||Math.abs(e.aprendizaje.bono)>100||!Number.isInteger(e.aprendizaje.cd)||e.aprendizaje.cd<1||e.aprendizaje.cd>100))return 'Revisa el bono y la CD de aprendizaje.';
     if(e.recurso?.descargar&&e.efecto!=='dano')return 'Descargar la reserva requiere una acción de daño.';
     if (e.zona !== undefined) { const fallo = validarZona(e.zona); if (fallo) return `${e.nombre||'Zona'}: ${fallo}`; if (!e.tablero) return `${e.nombre||'Zona'}: una zona necesita alcance en el tablero.`; if (e.rafaga) return 'Un ataque múltiple no puede dejar una zona.'; }
+    if (e.manifestacion !== undefined) { const fallo = validarManifestacion(e.manifestacion); if (fallo) return `${e.nombre||'Manifestación'}: ${fallo}`; if (e.rafaga||e.zona||e.cadena) return `${e.nombre||'Manifestación'}: separar el objeto es una acción propia.`; }
+    if (e.remoto !== undefined) { const fallo = validarAccionRemota(e.remoto); if (fallo) return `${e.nombre||'Acción'}: ${fallo}`; }
+    if (e.cadena !== undefined) { const fallo = validarCadena(e.cadena); if (fallo) return `${e.nombre||'Cadena'}: ${fallo}`; if (e.efecto !== 'dano' || e.rafaga) return `${e.nombre||'Cadena'}: la cadena es para ataques de daño de un solo disparo.`; if (e.tablero && e.tablero.forma !== 'individual') return `${e.nombre||'Cadena'}: la cadena empieza en un objetivo individual.`; }
+    if (e.conexion !== undefined) { const fallo = validarConexion(e.conexion); if (fallo) return `${e.nombre||'Conexión'}: ${fallo}`; if (e.tablero && e.tablero.forma !== 'individual') return `${e.nombre||'Conexión'}: conecta a un objetivo individual.`; }
+    if (e.descarga !== undefined) { const fallo = validarDescarga(e.descarga); if (fallo) return `${e.nombre||'Descarga'}: ${fallo}`; }
+    if (e.vida_objeto !== undefined) { const fallo = validarVidaObjeto(e.vida_objeto); if (fallo) return fallo; }
+    if (e.coste_vida_objeto !== undefined) { const fallo = validarCosteVidaObjeto(e.coste_vida_objeto); if (fallo) return `${e.nombre||'Acción'}: ${fallo}`; }
+    if (e.usos_encuentro !== undefined && (!Number.isInteger(e.usos_encuentro) || e.usos_encuentro < 0 || e.usos_encuentro > 20)) return 'Usos por encuentro: de 0 a 20.';
+    if (e.estado_solo_fallo !== undefined && typeof e.estado_solo_fallo !== 'boolean') return 'Estado solo al fallar inválido.';
     if (e.requiere_zona !== undefined && (typeof e.requiere_zona !== 'string' || !/^[a-z_][a-z0-9_]{0,40}$/.test(e.requiere_zona))) return 'La zona requerida necesita una clave válida.';
     if (e.reaccion !== undefined) { const fallo = validarReaccion(e.reaccion); if (fallo) return `${e.nombre||'Reacción'}: ${fallo}`; }
     if (e.elemento && !ELEMENTOS.includes(e.elemento))
@@ -555,7 +612,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
       )
     )
       return "Bonos inválidos.";
-    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.estado.trim())
+    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.solo_pasivo && !e.reaccion && !e.manifestacion && !e.remoto?.intercambiar && !(e.conexion?.cable) && !e.estado.trim())
       return "Describe el estado que aplica la acción.";
   }
   return null;

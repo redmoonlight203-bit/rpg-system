@@ -6,6 +6,7 @@ import type {ReglaPasiva} from "./pasivas";
 import {reaccionDe} from "./combate";
 import {nuevaVision} from "./vision";
 import {nuevaZona} from "./zonas";
+import {nuevaManifestacion,nuevaCadena,nuevaConexion} from "./manifestacion";
 import {aGrafo,type Nodo,type Puerto,type Ruta,type TipoNodo} from "./yunque-grafo";
 import {normalizarReaccion} from "./reacciones";
 import {anotarEditados} from "./yunque-origen";
@@ -24,7 +25,7 @@ export type Operacion=
  |{op:'pegar';fragmento:Fragmento;padre?:string;etapa?:string;rama?:'exito'|'fallo'}
  |{op:'desplegar';plantilla:string}
  |{op:'desvincular';nodo:string};
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona','manifestacion','remoto','cadena','conexion'];
 const PELIGROSAS=['__proto__','constructor','prototype'];
 const uuid=()=>crypto.randomUUID();
 const falla=(m:string):never=>{throw new Error(m);};
@@ -84,6 +85,18 @@ function aplicarModulo(e:Efecto,tipo:TipoNodo,datos:unknown):void{
   case 'zona':
    if(e.efecto==='crear_arma')falla('Crear un arma no deja una zona en el tablero.');
    e.zona=d;if(!e.tablero)e.tablero={alcance:5,forma:'circulo',tamano:1,afecta:'todos'};return;
+  case 'manifestacion':
+   if(e.efecto==='crear_arma'||e.efecto==='transformacion')falla('Separar un objeto es una acción propia: crea una acción nueva para ello.');
+   // Separar se apunta como un dash: el jugador elige la casilla libre donde aparece el objeto.
+   e.manifestacion=d;e.efecto='desplazamiento';e.tablero={alcance:d.alcance_separar||3,forma:'individual',tamano:0,afecta:'todos'};return;
+  case 'remoto':e.remoto=d;return;
+  case 'cadena':
+   if(e.efecto!=='dano')falla('La cadena es para acciones de daño.');
+   if(e.tablero&&e.tablero.forma!=='individual')falla('La cadena empieza en un objetivo individual: cambia el área a individual.');
+   e.cadena=d;delete e.rafaga;return;
+  case 'conexion':
+   if(e.tablero&&e.tablero.forma!=='individual')falla('La conexión enlaza a un objetivo individual.');
+   e.conexion=d;return;
   case 'tabla_armas':
    if(e.tablero)falla('Una tabla de armas no se combina con un alcance en el tablero: quita el alcance primero.');
    e.efecto='crear_arma';e.tabla_armas=d;if(e.duracion<1)e.duracion=1;if(e.cantidad<1)e.cantidad=1;return;
@@ -100,6 +113,10 @@ function defectoModulo(tipo:TipoNodo):unknown{
   case 'vfx':return {};
   case 'vision':return nuevaVision();
   case 'zona':return nuevaZona();
+  case 'manifestacion':return nuevaManifestacion();
+  case 'remoto':return {emisor:'manifestacion'};
+  case 'cadena':return nuevaCadena();
+  case 'conexion':return nuevaConexion();
   case 'tabla_armas':return {caras:2,resultados:[1,2].map(cara=>({cara,nombre:`Arma ${cara}`,cantidad:1,caras:6,modificador:0,tipo_dano:'',arma_slot:'mano_der'}))};
  }
  return falla('Módulo desconocido.');
@@ -109,6 +126,7 @@ const tieneModulo=(e:Efecto,tipo:TipoNodo):boolean=>{
   case 'alcance':return !!e.tablero;case 'salvacion':return !!e.salvacion;case 'estado':return e.efecto==='estado';
   case 'reaccion':return !!reaccionDe(normalizarReaccion(e));case 'transformacion':return !!e.transformacion||e.efecto==='transformacion';
   case 'recurso':return !!e.recurso;case 'vfx':return !!e.vfx;case 'tabla_armas':return !!e.tabla_armas;case 'vision':return !!e.vision;case 'zona':return !!e.zona;
+  case 'manifestacion':return !!e.manifestacion;case 'remoto':return !!e.remoto;case 'cadena':return !!e.cadena;case 'conexion':return !!e.conexion;
  }
  return false;
 };
@@ -297,6 +315,10 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
     case 'vfx':delete e!.vfx;return r;
     case 'vision':delete e!.vision;return r;
     case 'zona':delete e!.zona;return r;
+    case 'manifestacion':delete e!.manifestacion;return r;
+    case 'remoto':delete e!.remoto;return r;
+    case 'cadena':delete e!.cadena;return r;
+    case 'conexion':delete e!.conexion;return r;
     case 'tabla_armas':delete e!.tabla_armas;if(e!.efecto==='crear_arma')e!.efecto='dano';return r;
     case 'invocacion':r.invocacion=null;return r;
     case 'requisitos':r.requisitos_uso={};return r;

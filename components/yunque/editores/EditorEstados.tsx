@@ -24,7 +24,7 @@ const NUEVA:Record<TipoPrimitiva,Primitiva>={
  dano_periodico:{tipo:'dano_periodico',cantidad:1,caras:4,tipo_dano:'veneno',momento:'inicio'},curacion_periodica:{tipo:'curacion_periodica',cantidad:1,caras:4,momento:'inicio'},
  modificador_movimiento:{tipo:'modificador_movimiento',modo:'cero'},vulnerabilidad_elemental:{tipo:'vulnerabilidad_elemental',consume:true,reacciones:[{elemento:'electricidad',nombre:'Descarga',multiplicador:2}]},
  bonos:{tipo:'bonos',bonos:{armadura:2}},inmunidad:{tipo:'inmunidad',inmunidades:[{tipo:'dano',valor:'fuego',modo:'bloquear_dano'}]},
- capa:{tipo:'capa',capa:'aire'},
+ capa:{tipo:'capa',capa:'aire'},anular_ataques:{tipo:'anular_ataques',cargas:1,consume:'intento'},
 };
 const CD=({etiqueta,valor,onChange}:{etiqueta:string;valor:{cd:number;atributo:string};onChange:(v:{cd:number;atributo:string})=>void})=>
  <label className="yq-campo"><span>{etiqueta}</span><Rueda nombre="cd" etiqueta={etiqueta} valor={valor.cd} min={1} max={100} onChange={cd=>onChange({...valor,cd})} compacta/></label>;
@@ -96,6 +96,9 @@ function ParametrosPrimitiva({p,onChange}:{p:Primitiva;onChange:(p:Partial<Primi
    <Interruptor etiqueta="Se consume al reaccionar" valor={!!p.consume} onChange={v=>onChange({consume:v||undefined})}/></>;
   case 'bonos':return <div className="yq-fila">{(['armadura','bono_impacto','salvacion','dano'] as const).map(k=><label key={k}>{cortoAtributo(k)}<Rueda nombre={k} etiqueta={k} valor={p.bonos[k]||0} min={-20} max={20} onChange={v=>{const bonos={...p.bonos};if(v)bonos[k]=v;else delete bonos[k];onChange({bonos});}} compacta/></label>)}</div>;
   case 'capa':return <Fichas etiqueta="Pasa a" opciones={CAPAS_ESTADO.map(c=>({valor:c,nombre:NOMBRE_CAPA[c],icono:ICONO_CAPA[c]}))} valor={p.capa} onChange={capa=>onChange({capa})} columnas={2}/>;
+  case 'anular_ataques':return <>
+   <label className="yq-campo"><span>Ataques que anula (cargas)</span><Rueda nombre="cargas" etiqueta="Cargas" valor={p.cargas} min={1} max={10} onChange={cargas=>onChange({cargas})} compacta/></label>
+   <Fichas etiqueta="Se gasta" opciones={[{valor:'intento',nombre:'Con cualquier ataque',ayuda:'Aunque fuera a fallar'},{valor:'impacto',nombre:'Solo si impactaría',ayuda:'Un fallo no la gasta'}]} valor={p.consume} onChange={consume=>onChange({consume})}/></>;
   case 'inmunidad':return <EditorDefensas valor={p.inmunidades} onChange={inmunidades=>onChange({inmunidades})} sinDuracion/>;
  }
 }

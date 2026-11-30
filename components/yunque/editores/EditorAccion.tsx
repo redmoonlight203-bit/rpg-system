@@ -77,6 +77,14 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
    <Interruptor etiqueta="Sustituye un concepto básico (desarmado o guardia)" valor={!!e.concepto} onChange={v=>patch({concepto:v?e.concepto||structuredClone({...DESARMADO_BASE,nombre:'Mordisco',dano:{...DESARMADO_BASE.dano,cantidad:2,caras:6,tipo_dano:'perforante'},requiere_mano:false}):undefined})}/>
    {e.concepto&&<EditorConcepto valor={e.concepto} onChange={concepto=>patch({concepto})}/>}
    {e.concepto?.id==='desarmado'&&<button type="button" className="yq-boton" onClick={onAnimacion}>Editar animación</button>}
+   {b.tipo==='objeto'&&<>
+    <Interruptor etiqueta="El objeto está vivo: tiene su propia vida" valor={!!e.vida_objeto} onChange={v=>patch({vida_objeto:v?e.vida_objeto||{maxima:20}:undefined})}/>
+    {e.vida_objeto&&<div className="yq-fila">
+     <Texto etiqueta="Nombre de esa vida" valor={e.vida_objeto.nombre||''} max={60} placeholder="El Ate, el espíritu…" onChange={nombre=>patch({vida_objeto:{...e.vida_objeto!,nombre:nombre||undefined}})}/>
+     <label>Vida máxima<Rueda nombre="vida_objeto" etiqueta="Vida máxima del objeto" valor={e.vida_objeto.maxima} min={1} max={9999} onChange={maxima=>patch({vida_objeto:{...e.vida_objeto!,maxima:Math.round(maxima)}})} compacta/></label>
+    </div>}
+    {e.vida_objeto&&<p className="yq-nota">Su vida es independiente de la del portador: curar al portador no la cura, se guarda entre combates y se gasta con «Cuesta vida del objeto» (Avanzado de una acción).</p>}
+   </>}
   </>}
   {!pasivo&&<>
   {['curacion','recuperar_ph','reducir_fatiga'].includes(e.efecto)&&<Fichas etiqueta="Recuperaciones" opciones={EFECTOS.filter(o=>['curacion','recuperar_ph','reducir_fatiga'].includes(o.valor))} valor={e.efecto} onChange={cambiarEfecto}/>}
@@ -133,6 +141,20 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
    <SelectorRegla tipo="forma" opcional textoOpcional="Siempre cuesta lo indicado" etiqueta="Gratis (0 PH) mientras esté en la forma" valor={formaGratis(e)||''} onChange={f=>patch({gratis_en_forma:f||undefined,ley_limitless:undefined})}/>
    <SelectorRegla tipo="grupo" crear opcional textoOpcional="En la barra normal" etiqueta="Grupo en la barra de combate" ayuda="Las acciones del mismo grupo se abren juntas desde un botón (p. ej. «Axioma»)." valor={grupoBarra(e)||''} onChange={g=>patch({grupo_barra:g||undefined,axioma:undefined})}/>
    <Texto etiqueta="Requiere la zona (clave)" valor={e.requiere_zona??''} max={40} placeholder="Sin requisito" ayuda="Solo se usa mientras quien la lanza mantiene una zona con esta clave (p. ej. cumulonimbus)." onChange={v=>{const k=v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);patch({requiere_zona:k||undefined});}}/>
+   <label className="yq-campo"><span>Usos por encuentro (0: sin límite)</span><Rueda nombre="usos_encuentro" etiqueta="Usos por encuentro" valor={e.usos_encuentro||0} min={0} max={20} onChange={v=>patch({usos_encuentro:Math.round(v)||undefined})} compacta/></label>
+   {e.salvacion&&e.estado_impacto&&<Interruptor etiqueta="El estado al impactar solo se aplica si falla la salvación" valor={!!e.estado_solo_fallo} onChange={v=>patch({estado_solo_fallo:v||undefined})}/>}
+   {e.efecto==='curacion'&&<Interruptor etiqueta="Cura la vida de los objetos vivos del objetivo (no la suya)" valor={!!e.cura_objeto} onChange={v=>patch({cura_objeto:v||undefined})}/>}
+   <Interruptor etiqueta="Cuesta vida del objeto vivo equipado" valor={!!e.coste_vida_objeto} onChange={v=>patch({coste_vida_objeto:v?{cantidad:2,caras:12,insuficiente:'impedir'}:undefined})}/>
+   {e.coste_vida_objeto&&<>
+    <div className="yq-fila">
+     <label>Dados<Rueda nombre="cvo-cantidad" etiqueta="Dados de vida sacrificada" valor={e.coste_vida_objeto.cantidad} min={0} max={50} onChange={cantidad=>patch({coste_vida_objeto:{...e.coste_vida_objeto!,cantidad:Math.round(cantidad)}})} compacta/></label>
+     <label>Caras<Rueda nombre="cvo-caras" etiqueta="Caras" valor={e.coste_vida_objeto.caras} valores={CARAS} onChange={caras=>patch({coste_vida_objeto:{...e.coste_vida_objeto!,caras}})} compacta/></label>
+     <label>Fijo<Rueda nombre="cvo-mod" etiqueta="Cantidad fija" valor={e.coste_vida_objeto.modificador||0} min={-999} max={999} onChange={m=>patch({coste_vida_objeto:{...e.coste_vida_objeto!,modificador:Math.round(m)||undefined}})} compacta/></label>
+    </div>
+    <Fichas etiqueta="Si no le queda vida suficiente" opciones={[{valor:'impedir',nombre:'No se completa',ayuda:'No se paga nada a medias'},{valor:'hasta_cero',nombre:'Lo vacía hasta 0'}]} valor={e.coste_vida_objeto.insuficiente} onChange={insuficiente=>patch({coste_vida_objeto:{...e.coste_vida_objeto!,insuficiente}})}/>
+   </>}
+   <Texto etiqueta="Solo contra conectados (clave de la conexión)" valor={e.descarga?.clave??''} max={40} placeholder="Cualquier objetivo" ayuda="Descarga sobre quien conectó otra acción con esta clave (módulo «Conexión»)." onChange={v=>{const k=v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);patch({descarga:k?{...e.descarga,clave:k}:undefined});}}/>
+   {e.descarga&&<Interruptor etiqueta="Tras cada descarga el objetivo puede romper la conexión (salvación CD 12)" valor={!!e.descarga.salvacion_romper} onChange={v=>patch({descarga:{...e.descarga!,salvacion_romper:v?{cd:12,atributo:'salvacion'}:undefined}})}/>}
    <Interruptor etiqueta="Solo se puede usar al alcanzar un atributo o etapa" valor={!!e.requisito_forma} onChange={v=>patch({requisito_forma:v?{atributo:'',minimo:1}:undefined})}/>
    {e.requisito_forma&&<div className="yq-fila">
     <SelectorRegla tipo="atributo" etiqueta="Atributo o etapa" valor={e.requisito_forma.atributo} onChange={atributo=>patch({requisito_forma:{...e.requisito_forma!,atributo}})}/>
