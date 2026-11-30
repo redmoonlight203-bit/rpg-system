@@ -11,11 +11,11 @@ const base={cantidad:0,caras:4,modificador:0,tipo_dano:'contundente',estado:'',d
 
 // ── Zonas (primitiva genérica). Cifras rebajadas respecto al documento: −2/−3/−4 al impacto (no −4/−6) y +2 salvación (no +5).
 const ZONA={
- baja:{id:'nubes_bajas',nombre:'Nubes bajas',color:'blanco',duracion:3,max_activas:2,aliados:{salvacion:2},enemigos:{bono_impacto:-2},al_disiparse:CIEGO(12),
+ baja:{id:'nubes_bajas',nombre:'Nubes bajas',color:'blanco',aspecto:'nube',duracion:3,max_activas:2,aliados:{salvacion:2},enemigos:{bono_impacto:-2},al_disiparse:CIEGO(12),
   descripcion:'Percepción de masa y movimiento libre del lanzador dentro de la nube.'},
- media:{id:'nubes_medias',nombre:'Nubes medias',color:'gris',duracion:2,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-3},al_disiparse:CIEGO(13)},
- alta:{id:'nubes_altas',nombre:'Nubes altas',color:'azul',duracion:2,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-4},al_disiparse:CIEGO(14)},
- cb:{id:'cumulonimbus',nombre:'Cumulonimbus',color:'violeta',duracion:4,mantenimiento_ph:1,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-3},
+ media:{id:'nubes_medias',nombre:'Nubes medias',color:'gris',aspecto:'nube',duracion:2,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-3},al_disiparse:CIEGO(13)},
+ alta:{id:'nubes_altas',nombre:'Nubes altas',color:'azul',aspecto:'nube',duracion:2,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-4},al_disiparse:CIEGO(14)},
+ cb:{id:'cumulonimbus',nombre:'Cumulonimbus',color:'violeta',aspecto:'tormenta',duracion:4,mantenimiento_ph:1,max_activas:1,aliados:{salvacion:2},enemigos:{bono_impacto:-3},
   descripcion:'Tormenta con tres secciones (alta, media y baja). Cuesta 1 PH del núcleo por turno.'},
 };
 const CARGA='carga_tormenta';

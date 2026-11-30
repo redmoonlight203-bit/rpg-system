@@ -11,6 +11,9 @@
  */
 export type ColorZona='azul'|'gris'|'blanco'|'violeta'|'dorado'|'rojo'|'verde';
 export const COLORES_ZONA:ColorZona[]=['azul','gris','blanco','violeta','dorado','rojo','verde'];
+/** Cómo se dibuja en el tablero: nube con volumen, tormenta con relámpagos, niebla baja o cúpula de energía. */
+export type AspectoZona='nube'|'tormenta'|'niebla'|'campo';
+export const ASPECTOS_ZONA:AspectoZona[]=['nube','tormenta','niebla','campo'];
 export type DisipacionZona={
  /** A quién afecta al disiparse: bando contrario al creador, el suyo o todos (nunca al propio creador). */
  afecta:'enemigos'|'aliados'|'todos';
@@ -25,6 +28,7 @@ export type DefinicionZona={
  id:string;
  nombre:string;
  color?:ColorZona;
+ aspecto?:AspectoZona;
  /** Turnos del creador que dura (1 a 20). */
  duracion:number;
  /** PH que paga el creador al terminar cada uno de sus turnos. Si no puede pagar, la zona se disipa. */
@@ -64,6 +68,7 @@ export function validarZona(z:DefinicionZona|undefined):string|null{
  if(!ID.test(z.id||''))return 'La zona necesita una clave (minúsculas y guiones bajos).';
  if(typeof z.nombre!=='string'||!z.nombre.trim()||z.nombre.length>60)return 'La zona necesita un nombre.';
  if(z.color!==undefined&&!COLORES_ZONA.includes(z.color))return 'Color de zona inválido.';
+ if(z.aspecto!==undefined&&!ASPECTOS_ZONA.includes(z.aspecto))return 'Aspecto de zona inválido.';
  if(!entero(z.duracion,1,20))return 'La zona dura de 1 a 20 turnos.';
  if(z.mantenimiento_ph!==undefined&&!entero(z.mantenimiento_ph,0,20))return 'Mantenimiento de 0 a 20 PH por turno.';
  if(z.max_activas!==undefined&&!entero(z.max_activas,1,6))return 'De 1 a 6 zonas activas a la vez.';
@@ -109,11 +114,11 @@ export const nuevaZona=():DefinicionZona=>({id:'zona',nombre:'Zona',color:'gris'
 /** Plantillas del grimorio: punto de partida editable, nunca casos especiales del motor. */
 export const PLANTILLAS_ZONA:{id:string;nombre:string;ayuda:string;zona:DefinicionZona}[]=[
  {id:'nube',nombre:'Nube protectora',ayuda:'+2 salvación a los tuyos, −2 impacto al rival',zona:{id:'nube',nombre:'Nube',color:'blanco',duracion:3,max_activas:2,aliados:{salvacion:2},enemigos:{bono_impacto:-2}}},
- {id:'niebla',nombre:'Niebla cegadora',ayuda:'Al disiparse, ciega a quien falle',zona:{id:'niebla',nombre:'Niebla',color:'gris',duracion:2,enemigos:{bono_impacto:-2},al_disiparse:{afecta:'enemigos',estado:'ciego',salvacion:{cd:12,atributo:'salvacion'}}}},
- {id:'campo',nombre:'Campo sostenido',ayuda:'Cuesta PH cada turno; protege mientras pagues',zona:{id:'campo',nombre:'Campo',color:'violeta',duracion:5,mantenimiento_ph:1,aliados:{armadura:2}}},
+ {id:'niebla',nombre:'Niebla cegadora',ayuda:'Al disiparse, ciega a quien falle',zona:{id:'niebla',nombre:'Niebla',color:'gris',aspecto:'niebla',duracion:2,enemigos:{bono_impacto:-2},al_disiparse:{afecta:'enemigos',estado:'ciego',salvacion:{cd:12,atributo:'salvacion'}}}},
+ {id:'campo',nombre:'Campo sostenido',ayuda:'Cuesta PH cada turno; protege mientras pagues',zona:{id:'campo',nombre:'Campo',color:'violeta',aspecto:'campo',duracion:5,mantenimiento_ph:1,aliados:{armadura:2}}},
 ];
 /** Para el tablero: casillas, color y a quién pertenece. */
-export type ZonaTablero={uid:string;nombre:string;color:ColorZona;bando:string;celdas:string[];restantes:number;frase:string};
+export type ZonaTablero={uid:string;nombre:string;color:ColorZona;aspecto:AspectoZona;bando:string;celdas:string[];restantes:number;frase:string};
 export function zonasParaTablero(zonas:ZonaActiva[]|undefined):ZonaTablero[]{
- return (zonas||[]).map(z=>({uid:z.uid,nombre:z.def.nombre,color:z.def.color||'gris',bando:z.bando,celdas:z.celdas,restantes:z.restantes,frase:describirZona(z.def)}));
+ return (zonas||[]).map(z=>({uid:z.uid,nombre:z.def.nombre,color:z.def.color||'gris',aspecto:z.def.aspecto||'nube',bando:z.bando,celdas:z.celdas,restantes:z.restantes,frase:describirZona(z.def)}));
 }

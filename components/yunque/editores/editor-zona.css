@@ -1,0 +1,10 @@
+/* Editor «Zona»: vive dentro del nodo del lienzo (~250 px); nada debe desbordarlo. */
+.yq-zona{min-width:0;max-width:100%;display:grid;gap:.75rem}
+.yq-zona>*{min-width:0}
+.yq-zona-pila{display:grid;gap:.6rem}
+.yq-zona-rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.yq-zona-bonos{min-width:0;border:0;padding:0;margin:0}
+.yq-zona-bonos legend{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin-bottom:.35rem}
+.yq-zona .yq-campo{display:grid;min-width:0}
+.yq-zona select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.yq-zona .yq-frase{font-style:italic;line-height:1.35}

@@ -42,9 +42,23 @@ main.arena-ampliada{position:fixed!important;inset:0!important;z-index:9999;over
 .tactical-cell .tactical-token-name{padding:1px 2px;background:linear-gradient(transparent,#0c0a13dd);font-size:clamp(9px,1vw,13px);line-height:1.2}
 @media(max-width:560px){.arena-modos{grid-template-columns:1fr}.arena-preparar .battle-primary{margin-left:0}.arena-full{font-size:.85rem}}
 .tactical-board.arena-vista-completa{min-width:0;width:100%;padding:5px}.arena-vista-completa .tactical-cell{min-height:0;min-width:0;padding:1px}.arena-vista-completa .tactical-token{inset:1px}
-/* Primitiva «Zona» (lib/zonas.ts): nubes, niebla y campos que quedan en el tablero. Solo fondo: no tapa fichas ni marcas. */
-.tactical-cell.zona-celda{--zona:#c9d3de;background-image:radial-gradient(circle at 30% 35%,color-mix(in srgb,var(--zona) 55%,transparent) 0 22%,transparent 46%),radial-gradient(circle at 70% 65%,color-mix(in srgb,var(--zona) 45%,transparent) 0 26%,transparent 52%),linear-gradient(color-mix(in srgb,var(--zona) 22%,transparent),color-mix(in srgb,var(--zona) 22%,transparent));background-size:140% 140%,150% 150%,100% 100%;animation:zona-deriva 9s ease-in-out infinite alternate}
-.tactical-cell.zona-azul{--zona:#7fb4e6}.tactical-cell.zona-gris{--zona:#b8c0c8}.tactical-cell.zona-blanco{--zona:#eef2f6}.tactical-cell.zona-violeta{--zona:#a88bd8}.tactical-cell.zona-dorado{--zona:#e2c46d}.tactical-cell.zona-rojo{--zona:#d9787a}.tactical-cell.zona-verde{--zona:#86c99a}
-@keyframes zona-deriva{from{background-position:0% 0%,100% 100%,0 0}to{background-position:100% 40%,0% 60%,0 0}}
-@media(prefers-reduced-motion:reduce){.tactical-cell.zona-celda{animation:none}}
+/* Primitiva «Zona» (lib/zonas.ts): la capa de nubes (components/CapaNubes.tsx) va bajo las fichas; la casilla solo lleva un velo leve. */
+.tactical-cell.zona-celda{box-shadow:inset 0 0 0 1px rgb(255 255 255/.06)}
+.capa-nubes{position:absolute;inset:0;pointer-events:none;z-index:1}
+.tactical-board>.capa-nubes~.tactical-cell{z-index:2}
+.capa-nubes-zona{position:absolute;inset:0;animation:nube-aparece 1.1s cubic-bezier(.2,.8,.2,1) both}
+.capa-nube{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform}
+.capa-nubes-zona .nube-sombra{animation:nube-deriva 17s ease-in-out infinite alternate-reverse}
+.capa-nubes-zona .nube-cuerpo{animation:nube-deriva 13s ease-in-out infinite alternate;filter:drop-shadow(0 6px 10px rgb(0 0 0/.35))}
+.capa-nubes-zona .nube-luz{animation:nube-deriva 9s ease-in-out -3s infinite alternate-reverse;mix-blend-mode:screen}
+.aspecto-niebla .nube-cuerpo{animation-duration:20s}
+.aspecto-campo .nube-cuerpo{animation:campo-pulso 3.2s ease-in-out infinite;filter:none}
+.nube-rayo{opacity:0;animation:nube-rayo 5s steps(1) infinite;filter:drop-shadow(0 0 6px #c8b6ff)}
+.nube-destello{position:absolute;background:radial-gradient(closest-side,rgb(222 208 255/.75),rgb(160 130 255/.25) 60%,transparent);mix-blend-mode:screen;opacity:0;animation:nube-destello 5s ease-out infinite}
+@keyframes nube-aparece{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+@keyframes nube-deriva{from{transform:translate(calc(var(--deriva,12px) * -1),0)}to{transform:translate(var(--deriva,12px),calc(var(--deriva,12px) * -.35))}}
+@keyframes campo-pulso{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes nube-rayo{0%,86%,100%{opacity:0}87%,89%{opacity:1}88%{opacity:.3}}
+@keyframes nube-destello{0%,85%,100%{opacity:0}87%{opacity:.9}92%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){.capa-nubes-zona,.capa-nube,.nube-rayo,.nube-destello{animation:none!important}.nube-rayo{opacity:.55}}
 .campo-info-zona strong{color:#dfe8f2}

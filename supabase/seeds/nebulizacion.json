@@ -31,6 +31,7 @@
      "id": "nubes_bajas",
      "nombre": "Nubes bajas",
      "color": "blanco",
+     "aspecto": "nube",
      "duracion": 3,
      "max_activas": 2,
      "aliados": {
@@ -156,6 +157,7 @@
      "id": "nubes_medias",
      "nombre": "Nubes medias",
      "color": "gris",
+     "aspecto": "nube",
      "duracion": 2,
      "max_activas": 1,
      "aliados": {
@@ -272,6 +274,7 @@
      "id": "nubes_altas",
      "nombre": "Nubes altas",
      "color": "azul",
+     "aspecto": "nube",
      "duracion": 2,
      "max_activas": 1,
      "aliados": {
@@ -363,6 +366,7 @@
      "id": "cumulonimbus",
      "nombre": "Cumulonimbus",
      "color": "violeta",
+     "aspecto": "tormenta",
      "duracion": 4,
      "mantenimiento_ph": 1,
      "max_activas": 1,

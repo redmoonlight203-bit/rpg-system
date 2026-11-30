@@ -2530,6 +2530,7 @@ return { DESARMADO_BASE, GUARDIA_BASE, describirConcepto };
 })();
 const { bonosEnZona, claveEstadoZona, zonaContiene, zonasSobrantes, zonasParaTablero } = (() => {
 const COLORES_ZONA = ['azul', 'gris', 'blanco', 'violeta', 'dorado', 'rojo', 'verde'];
+const ASPECTOS_ZONA = ['nube', 'tormenta', 'niebla', 'campo'];
 /** Atributos que una zona puede modificar (los mismos que usan los estados y el combate). */
 const ATRIBUTOS_ZONA = ['salvacion', 'bono_impacto', 'armadura', 'dano', 'movimiento', 'iniciativa'];
 const NOMBRE_ATRIBUTO_ZONA = { salvacion: 'Salvación', bono_impacto: 'Impacto', armadura: 'ARM', dano: 'Daño', movimiento: 'Movimiento', iniciativa: 'Iniciativa' };
@@ -2560,6 +2561,8 @@ function validarZona(z) {
         return 'La zona necesita un nombre.';
     if (z.color !== undefined && !COLORES_ZONA.includes(z.color))
         return 'Color de zona inválido.';
+    if (z.aspecto !== undefined && !ASPECTOS_ZONA.includes(z.aspecto))
+        return 'Aspecto de zona inválido.';
     if (!entero(z.duracion, 1, 20))
         return 'La zona dura de 1 a 20 turnos.';
     if (z.mantenimiento_ph !== undefined && !entero(z.mantenimiento_ph, 0, 20))
@@ -2624,11 +2627,11 @@ const nuevaZona = () => ({ id: 'zona', nombre: 'Zona', color: 'gris', duracion: 
 /** Plantillas del grimorio: punto de partida editable, nunca casos especiales del motor. */
 const PLANTILLAS_ZONA = [
     { id: 'nube', nombre: 'Nube protectora', ayuda: '+2 salvación a los tuyos, −2 impacto al rival', zona: { id: 'nube', nombre: 'Nube', color: 'blanco', duracion: 3, max_activas: 2, aliados: { salvacion: 2 }, enemigos: { bono_impacto: -2 } } },
-    { id: 'niebla', nombre: 'Niebla cegadora', ayuda: 'Al disiparse, ciega a quien falle', zona: { id: 'niebla', nombre: 'Niebla', color: 'gris', duracion: 2, enemigos: { bono_impacto: -2 }, al_disiparse: { afecta: 'enemigos', estado: 'ciego', salvacion: { cd: 12, atributo: 'salvacion' } } } },
-    { id: 'campo', nombre: 'Campo sostenido', ayuda: 'Cuesta PH cada turno; protege mientras pagues', zona: { id: 'campo', nombre: 'Campo', color: 'violeta', duracion: 5, mantenimiento_ph: 1, aliados: { armadura: 2 } } },
+    { id: 'niebla', nombre: 'Niebla cegadora', ayuda: 'Al disiparse, ciega a quien falle', zona: { id: 'niebla', nombre: 'Niebla', color: 'gris', aspecto: 'niebla', duracion: 2, enemigos: { bono_impacto: -2 }, al_disiparse: { afecta: 'enemigos', estado: 'ciego', salvacion: { cd: 12, atributo: 'salvacion' } } } },
+    { id: 'campo', nombre: 'Campo sostenido', ayuda: 'Cuesta PH cada turno; protege mientras pagues', zona: { id: 'campo', nombre: 'Campo', color: 'violeta', aspecto: 'campo', duracion: 5, mantenimiento_ph: 1, aliados: { armadura: 2 } } },
 ];
 function zonasParaTablero(zonas) {
-    return (zonas || []).map(z => ({ uid: z.uid, nombre: z.def.nombre, color: z.def.color || 'gris', bando: z.bando, celdas: z.celdas, restantes: z.restantes, frase: describirZona(z.def) }));
+    return (zonas || []).map(z => ({ uid: z.uid, nombre: z.def.nombre, color: z.def.color || 'gris', aspecto: z.def.aspecto || 'nube', bando: z.bando, celdas: z.celdas, restantes: z.restantes, frase: describirZona(z.def) }));
 }
 
 return { bonosEnZona, claveEstadoZona, zonaContiene, zonasSobrantes, zonasParaTablero };
