@@ -2,6 +2,7 @@
 import ListaArrastrable from './ListaArrastrable';
 import {ResumenYunque} from "./AyudaYunque";
 import {validarPasivas, type ReglaPasiva } from "../lib/pasivas";
+import {etiquetaClave} from '../lib/etiquetas';
 const campo =
   "mt-1 w-full rounded border border-neutral-700 bg-well p-2 text-sm";
 export function EditorPasivas({
@@ -271,7 +272,7 @@ export function EditorPasivas({
               )}
             </>
           )}
-          <ResumenYunque resumen={`${r.nombre||'Esta pasiva'}: ${{siempre:'sin condiciones adicionales',vida_mitad:'con la mitad de vida o menos',sin_arma:'sin un arma equipada',ataque_magico:'ante un ataque que gasta PH',ataque_natural:'ante un ataque natural',ataque_elemental:'ante un ataque elemental'}[r.condicion]}.`} detalles={[...Object.entries(r.bonos).filter(([,v])=>v!==0).map(([k,v])=>`${k.replaceAll('_',' ')}: ${v>0?'+':''}${v}.`),...(r.curacion?[`Recupera ${r.curacion} de vida.`]:[]),...(r.recuperar_ph?[`Recupera ${r.recuperar_ph} PH.`]:[]),...(r.reducir_fatiga?[`Reduce ${r.reducir_fatiga} de Fatiga.`]:[]),...(r.reduccion_pct?[`Reduce el daño un ${r.reduccion_pct}%. No se suman reducciones porcentuales: se aplica la mayor.`]:[])]}/>
+          <ResumenYunque resumen={`${r.nombre||'Esta pasiva'}: ${{siempre:'sin condiciones adicionales',vida_mitad:'con la mitad de vida o menos',sin_arma:'sin un arma equipada',ataque_magico:'ante un ataque que gasta PH',ataque_natural:'ante un ataque natural',ataque_elemental:'ante un ataque elemental'}[r.condicion]}.`} detalles={[...Object.entries(r.bonos).filter(([,v])=>v!==0).map(([k,v])=>`${etiquetaClave(k)}: ${v>0?'+':''}${v}.`),...(r.curacion?[`Recupera ${r.curacion} de vida.`]:[]),...(r.recuperar_ph?[`Recupera ${r.recuperar_ph} PH.`]:[]),...(r.reducir_fatiga?[`Reduce ${r.reducir_fatiga} de Fatiga.`]:[]),...(r.reduccion_pct?[`Reduce el daño un ${r.reduccion_pct}%. No se suman reducciones porcentuales: se aplica la mayor.`]:[])]}/>
           {validarPasivas([r])&&<p className="yunque-aviso">Para poder guardar: {validarPasivas([r])}</p>}
           <button
             type="button"

@@ -11,6 +11,8 @@ import type {Efecto} from '../lib/creacion';
 import SelectorIconoYugen from './SelectorIconoYugen';
 import ImagenIconoLogro from './ImagenIconoLogro';
 import {RetirarTitulos} from './ColeccionTitulos';
+import {mensajeError} from '../lib/errores';
+import {useTiempoReal} from '../lib/useTiempoReal';
 type Titulo={id:string;nombre:string;descripcion:string;imagen_url:string;icono:string;stats:Record<string,number>;reglas:Regla[];reglas_pasivas:{nombre:string}[];configuracion_dados:Efecto[]};
 type Entidad={id:string;nombre:string;tipo_creacion:string};
 type Cuenta={id:string;email:string};
@@ -37,7 +39,8 @@ export default function LogrosYTitulos(){
   setLogros(rs[0].data||[]);setTitulos(rs[1].data||[]);setEntidades(rs[2].data||[]);setCuentas(rs[3].data||[]);setPersonajes(rs[4].data||[]);
   const mapa=Object.fromEntries((rs[5].data||[]).map((a:{titulo_forja_id:string}&AjusteTitulo)=>[a.titulo_forja_id,{especial:a.especial,efecto_narrativo:a.efecto_narrativo,afecta_party:a.afecta_party}]));setAjustes(mapa);return mapa;
  }
- useEffect(()=>{const t=setTimeout(()=>void cargar().catch(e=>setError(e.message)),0);return()=>clearTimeout(t);},[]);
+ useEffect(()=>{const t=setTimeout(()=>void cargar().catch(e=>setError(mensajeError(e))),0);return()=>clearTimeout(t);},[]);
+ useTiempoReal(async()=>{try{await cargar();}catch(e){setError(mensajeError(e));}});
  const patch=(p:Partial<LogroYugen>)=>setForm(f=>({...f,...p}));
  function elegir(id:string){edicion.current++;const l=logros.find(l=>l.id===id);setForm({...nuevoLogro(),...l});elegirTitulo(l?.titulo_forja_id||null);setError('');setAviso('');}
  function elegirTitulo(id:string|null){patch({titulo_forja_id:id});setAjuste(id&&ajustes[id]?{...ajustes[id]}:{especial:false,efecto_narrativo:'',afecta_party:false});}
@@ -55,7 +58,7 @@ export default function LogrosYTitulos(){
    if(r.error)throw r.error;
    const a=await supabase.rpc('titulo_ajustar',{p_titulo:titulo.id,p_especial:ajuste.especial,p_efecto:ajuste.efecto_narrativo.trim(),p_party:ajuste.afecta_party});if(a.error)throw a.error;
    setForm({...nuevoLogro(),...r.data});await cargar();setAviso('Logro guardado y asociado a '+titulo.nombre+(ajuste.especial?(ajuste.afecta_party?' (especial: activo en toda la party).':' (especial: activo en el personaje principal).'):ajuste.afecta_party?' (afecta a toda la party de quien lo lleve).':'.'));
-  }catch(e){setError((e as Error).message);}finally{bloqueo.current=false;setOcupado(false);}
+  }catch(e){setError(mensajeError(e));}finally{bloqueo.current=false;setOcupado(false);}
  }
  async function conceder(e:FormEvent){
   e.preventDefault();if(bloqueo.current||!seleccionado)return;
@@ -63,7 +66,7 @@ export default function LogrosYTitulos(){
   const clave=JSON.stringify(args);if(solicitud.current?.clave!==clave)solicitud.current={clave,id:crypto.randomUUID()};
   bloqueo.current=true;setOcupado(true);setError('');setAviso('');
   try{const r=await supabase.rpc('logro_conceder',{...args,p_solicitud:solicitud.current.id});if(r.error)throw r.error;solicitud.current=null;setAviso(r.data.desbloqueado?'Logro concedido. El título ya pertenece a la cuenta del jugador y puede activarlo en cualquiera de sus personajes.':`Progreso registrado: ${r.data.cantidad}/${seleccionado.meta}.`);}
-  catch(e){setError((e as Error).message);}finally{bloqueo.current=false;setOcupado(false);}
+  catch(e){setError(mensajeError(e));}finally{bloqueo.current=false;setOcupado(false);}
  }
  return <section className="space-y-5">
   <div className="flex flex-wrap gap-3"><button className={boton} aria-pressed={modo==='editar'} onClick={()=>{setModo('editar');setAviso('');}}>Crear o editar logros</button><button className={boton} aria-pressed={modo==='entregar'} onClick={()=>{setModo('entregar');setAviso('');}}>Conceder logro como GM</button><button className={boton} aria-pressed={modo==='retirar'} onClick={()=>{setModo('retirar');setAviso('');}}>Retirar títulos</button></div>
@@ -86,7 +89,7 @@ export default function LogrosYTitulos(){
    {form.alcance==='campana'&&<label className="block">Campaña<input className={campo} required maxLength={100} value={form.campana} disabled={ocupado} onChange={e=>patch({campana:e.target.value})}/></label>}
    <fieldset className="space-y-3 rounded-xl border border-neutral-700 p-4" disabled={ocupado}>
     <legend className="px-2 font-semibold">Título que concede</legend><p>Elige un título ya creado en la Forja. Conserva su descripción, estadísticas, acciones y pasivas narrativas o de combate.</p>
-    <p className="text-sm text-neutral-400">Si creas un título en otra pestaña, pulsa Actualizar títulos al volver.</p><button type="button" className={boton} onClick={()=>void cargar().catch(e=>setError(e.message))}>Actualizar títulos</button>{!titulos.length&&<p className="text-amber-200">Todavía no hay títulos aprobados. Crea uno en la Forja eligiendo el tipo Título.</p>}<select className={campo} aria-label="Título existente de la Forja" required value={form.titulo_forja_id||''} onChange={e=>elegirTitulo(e.target.value||null)}><option value="">Elegir título aprobado…</option>{titulos.map(t=><option key={t.id} value={t.id}>{t.nombre}</option>)}</select>
+    <p className="text-sm text-neutral-400">La lista se actualiza sola cuando creas un título en otra pestaña.</p>{!titulos.length&&<p className="text-amber-200">Todavía no hay títulos aprobados. Crea uno en la Forja eligiendo el tipo Título.</p>}<select className={campo} aria-label="Título existente de la Forja" required value={form.titulo_forja_id||''} onChange={e=>elegirTitulo(e.target.value||null)}><option value="">Elegir título aprobado…</option>{titulos.map(t=><option key={t.id} value={t.id}>{t.nombre}</option>)}</select>
     {titulo&&<article className="rounded-lg bg-neutral-900 p-4"><div className="flex gap-3"><ImagenIconoLogro icono={titulo.icono||'corona'} imagen={titulo.imagen_url} nombre={titulo.nombre}/><div><h3 className="font-bold text-amber-200">{titulo.nombre}</h3><p className="whitespace-pre-wrap">{titulo.descripcion||'Sin descripción narrativa.'}</p></div></div><div className="mt-3 flex flex-wrap gap-3">{Object.entries(titulo.stats||{}).map(([k,v])=><span key={k}>{k}: {v>0?'+':''}{v}</span>)}</div>{titulo.reglas?.map(r=><p className="mt-2 text-sm" key={r.id}>{describirRegla(r).resumen}</p>)}{titulo.reglas_pasivas?.map((p,i)=><p className="mt-2 text-sm" key={i}>{p.nombre}</p>)}{titulo.configuracion_dados?.map(e=><p className="mt-2 text-sm" key={e.id}>{describirEfecto(e,e.nombre).resumen}</p>)}</article>}
     {titulo&&<div className="space-y-3 rounded-lg border border-amber-900/60 p-4">
      <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={ajuste.especial} onChange={e=>setAjuste(a=>({...a,especial:e.target.checked}))}/><span><strong>Título especial</strong><br/><span className="text-sm text-neutral-400">No se equipa: su efecto se aplica en cuanto se desbloquea (al personaje principal, o a toda la party si marcas la opción siguiente). Si está desactivado, cada personaje lleva un único título activo y solo puede cambiarlo fuera de combate.</span></span></label>
@@ -101,7 +104,7 @@ export default function LogrosYTitulos(){
     <legend className="px-2 font-semibold">Icono o fotografía del logro</legend>
     <div className="flex items-center gap-4"><ImagenIconoLogro icono={form.icono} imagen={form.imagen_url} nombre={form.nombre||'Vista previa del logro'} size={88}/><span>Así se verá en la colección del jugador.</span></div>
     <SelectorIconoYugen value={form.icono} automatico="corona" disabled={ocupado||imagenPendiente} onChange={icono=>patch({icono:icono||'corona',imagen_url:''})}/>
-    <label className="block">Subir una imagen pública desde tu dispositivo<input className={campo} type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const input=e.currentTarget,file=input.files?.[0];if(!file)return;const revision=edicion.current;setImagenPendiente(true);setError('');try{const imagen=await publicarArchivoImagen(file);if(revision===edicion.current)patch({imagen_url:imagen});}catch(e){setError((e as Error).message);}finally{input.value='';setImagenPendiente(false);}}}/></label>
+    <label className="block">Subir una imagen pública desde tu dispositivo<input className={campo} type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const input=e.currentTarget,file=input.files?.[0];if(!file)return;const revision=edicion.current;setImagenPendiente(true);setError('');try{const imagen=await publicarArchivoImagen(file);if(revision===edicion.current)patch({imagen_url:imagen});}catch(e){setError(mensajeError(e));}finally{input.value='';setImagenPendiente(false);}}}/></label>
     {imagenPendiente&&<p role="status">Preparando la imagen…</p>}
     <label className="block">O usar una URL de imagen<input className={campo} type="url" value={form.imagen_url.startsWith('data:')?'':form.imagen_url} placeholder="https://…" onChange={e=>patch({imagen_url:e.target.value})}/></label>
     {form.imagen_url&&<button type="button" className={boton} onClick={()=>patch({imagen_url:''})}>Quitar foto y usar el icono</button>}

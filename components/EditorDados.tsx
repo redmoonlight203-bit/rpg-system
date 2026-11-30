@@ -95,7 +95,7 @@ export function EditorDados({value,onChange,disabled=false,armas=[],onPlantilla,
      </PasoYunque>
      <details className="yunque-avanzado" open={extras}><summary>Opciones avanzadas{extras?' · Hay opciones configuradas':''}</summary><div className="space-y-4">
       <p>Configura una salvación o exige un atributo mínimo. Estos ajustes se conservan al cerrar este panel.</p>
-      <label className="yunque-check"><input type="checkbox" checked={!!e.requisito_forma} onChange={v=>patch({requisito_forma:v.target.checked?{atributo:'etapa_phoenix',minimo:2}:undefined})}/>Solo se puede usar al alcanzar un atributo o etapa</label>
+      <label className="yunque-check"><input type="checkbox" checked={!!e.requisito_forma} onChange={v=>patch({requisito_forma:v.target.checked?{atributo:'',minimo:1}:undefined})}/>Solo se puede usar al alcanzar un atributo o etapa</label>
       {e.requisito_forma&&<div className="grid gap-3 sm:grid-cols-2"><SelectorRegla tipo="atributo" etiqueta="Atributo o etapa" valor={e.requisito_forma.atributo} onChange={atributo=>patch({requisito_forma:{...e.requisito_forma!,atributo}})}/><Numero nombre="Valor mínimo requerido" value={e.requisito_forma.minimo} onChange={minimo=>patch({requisito_forma:{...e.requisito_forma!,minimo}})}/></div>}
       <label className="yunque-check"><input type="checkbox" checked={!!e.salvacion} onChange={v=>patch({salvacion:v.target.checked?{cd:12,atributo:'salvacion',exito:'mitad'}:undefined})}/>El objetivo tira una salvación para resistir</label>
       <p className="yunque-ayuda">Sustituye la tirada de impacto en los ataques. La creación de armas no utiliza esta salvación.</p>

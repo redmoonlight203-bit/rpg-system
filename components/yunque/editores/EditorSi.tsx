@@ -30,10 +30,10 @@ function nuevaHoja(t:Hoja,antes:CondicionRegla):CondicionRegla{
  switch(t){
   case 'siempre':return {tipo:'siempre'};
   case 'comparar':return {tipo:'comparar',sujeto,atributo:'vida_actual',operador:'<',valor:50,porcentaje:true};
-  case 'estado':return {tipo:'estado',sujeto,estado:'furia'};
+  case 'estado':return {tipo:'estado',sujeto,estado:''};
   case 'elemento':return {tipo:'elemento',elemento:'fuego'};
   case 'probabilidad':return {tipo:'probabilidad',porcentaje:50};
-  case 'estado_terminado':return {tipo:'estado_terminado',clave:'furia'};
+  case 'estado_terminado':return {tipo:'estado_terminado',clave:''};
  }
 }
 /** Formulario de una condición hoja (también lo usa el efecto «Condicional»). */

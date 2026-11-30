@@ -6,6 +6,7 @@
  */
 import type {Inmunidad} from './inmunidades';
 import {validarInmunidades} from './inmunidades';
+import {etiquetaClave} from './etiquetas';
 export type CategoriaEstado='mental'|'fisico'|'elemental'|'narrativo';
 export type TiradaSalvacion={cd:number;atributo:string};
 export type ReaccionElemental={elemento:string;nombre:string;
@@ -150,7 +151,7 @@ export function describirEstado(d:DefinicionEstado):string{
   if(p.tipo==='curacion_periodica')partes.push(`recupera ${p.cantidad}d${p.caras} de vida al ${p.momento} de su turno`);
   if(p.tipo==='modificador_movimiento')partes.push(p.modo==='cero'?'no puede moverse':p.modo==='mitad'?'se mueve a la mitad':`pierde ${p.valor} casillas de movimiento`);
   if(p.tipo==='vulnerabilidad_elemental')partes.push(`reacciona con ${p.reacciones.map(r=>`${SUJETO_TIPO[r.elemento]||r.elemento} (${r.nombre})`).join(', ')}${p.consume?' y se consume':''}`);
-  if(p.tipo==='bonos')partes.push(Object.entries(p.bonos).map(([k,v])=>`${v>0?'+':''}${v} ${k.replace(/_/g,' ')}`).join(', '));
+  if(p.tipo==='bonos')partes.push(Object.entries(p.bonos).map(([k,v])=>`${v>0?'+':''}${v} ${etiquetaClave(k)}`).join(', '));
   if(p.tipo==='capa')partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /,'pasa a estar en ').replace(/^bajo /,'pasa a estar bajo '));
   if(p.tipo==='inmunidad')partes.push(`inmune a ${p.inmunidades.map(i=>i.valor.replace(/_/g,' ')).join(', ')}`);
  }

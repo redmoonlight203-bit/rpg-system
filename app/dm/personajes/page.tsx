@@ -359,7 +359,7 @@ export default function GestionPersonajes() {
                       {c.email}
                     </h2>
                     <p>
-                      {c.estado} ·{" "}
+                      {({aprobado:"Aprobado",pendiente:"Pendiente de aprobación",rechazado:"Rechazado",bloqueado:"Bloqueado"} as Record<string,string>)[c.estado]||c.estado} ·{" "}
                       {
                         personajes.filter(
                           (p) => p.user_id === c.id && p.estado_vida === "vivo",

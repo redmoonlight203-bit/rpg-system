@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import ReglasCriaturas from "../../../components/ReglasCriaturas";
 import NaturalezasYugen from "../../../components/NaturalezasYugen";
+import LlavesMundo from "../../../components/LlavesMundo";
 import { atributosEfectivos, linaje, padreValido, imagenDeRaza } from "../../../lib/estadisticas";
 import { supabase } from "../../../lib/supabase";
 import { PasivaRacial } from "../../../components/PasivaRacial";
@@ -212,6 +213,7 @@ export default function Estadisticas() {
             </> : <div className="py-16 text-center"><Layers className="mx-auto mb-4 text-emerald-500"/><h2 className="text-xl">Todo empieza con una categoría</h2><p className="mt-3 text-sm text-neutral-400">Por ejemplo: personajes, habilidades, títulos, pasivas u objetos.</p><button className={`${boton} mt-6`} onClick={() => abrir({tipo:"categoria"})}>Crear categoría</button></div>}
           </section>
         </div>
+        <LlavesMundo stats={stats}/>
         {huerfanos.length > 0 && <section className="border-t border-amber-900 pt-5"><h2 className="font-semibold text-amber-400">Atributos sin categoría disponible ({huerfanos.length})</h2><p className="mt-2 text-sm text-neutral-400">Conservamos estos datos. Puedes recuperar su categoría creando una con la misma clave.</p><ul className="mt-3 space-y-2 text-sm">{huerfanos.map(s => <li key={s.id}>{s.etiqueta} <span className="tabular-nums text-neutral-500">· categoría: {s.categoria} · {s.clave}</span></li>)}</ul></section>}
       </>}
     </div>
