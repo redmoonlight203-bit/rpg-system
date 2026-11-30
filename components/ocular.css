@@ -48,3 +48,10 @@
 .ocular-premios>div{display:grid;gap:3px;border:1px solid #70556c;border-radius:5px;background:#251e2c;padding:5px 8px;font-size:.75rem}
 .ocular-premios strong{color:#f2d5a9;text-transform:capitalize}
 @media(max-width:580px){.ocular-hud{grid-template-columns:auto minmax(0,1fr)}.ocular-hud-controles{grid-column:2;justify-content:flex-start}.ocular-hud-resumen small{font-size:.72rem}}
+.ocular-par{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.ocular-par>span{display:flex;align-items:center;justify-content:center}
+.ocular-par .is-natural{opacity:.65}
+.ocular-hud .ocular-ventajas{color:var(--color-gold-bright)}
+.ocular-despertar{position:absolute;z-index:10;left:50%;top:0;padding:0 8px;border:1px solid color-mix(in srgb,var(--ojo,#b88856),transparent 20%);background:radial-gradient(ellipse,#362641 0%,#0c0914 78%);box-shadow:0 0 24px #a378bd6b;transform:translate(-50%,-55%);animation:ocular-despertar 1.4s ease-out both;pointer-events:none}
+@keyframes ocular-despertar{0%{opacity:0;scale:.86}15%,68%{opacity:1;scale:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.ocular-despertar{animation-timing-function:steps(1,end)}}

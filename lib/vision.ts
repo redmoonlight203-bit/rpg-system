@@ -14,6 +14,15 @@ export type PatronOjo = 'anillos' | 'aspas' | 'espiral' | 'estrella' | 'rejilla'
 export type DireccionOcular = 'n' | 'ne' | 'e' | 'se' | 's' | 'so' | 'o' | 'no';
 export type ModoVision = 'abrir' | 'con_accion' | 'permanente';
 export type CampoOcular = 'frontal' | 'panoramico' | 'circular';
+export type LadoOcular = 'izquierdo' | 'derecho' | 'ambos';
+export type LadosOculares = Record<string,LadoOcular>;
+export const LADOS_OCULARES: {valor:LadoOcular;nombre:string}[] = [
+  {valor:'izquierdo',nombre:'Ojo izquierdo'}, {valor:'derecho',nombre:'Ojo derecho'}, {valor:'ambos',nombre:'Ambos ojos'},
+];
+export function validarLadosOculares(lados?:LadosOculares):string|null{
+  if(lados===undefined)return null;
+  return !lados||typeof lados!=='object'||Array.isArray(lados)||Object.entries(lados).some(([id,lado])=>!id||!LADOS_OCULARES.some(o=>o.valor===lado))?'Ubicación de ojo inválida.':null;
+}
 export type RecompensaPunto = {
   /** Tira dos d20 de impacto y se queda con el mayor. */
   ventaja?: boolean;
@@ -44,6 +53,16 @@ export type AparienciaOjo = {
   /** Sin ajuste se conserva el recorte al iris de los ojos anteriores. */
   imagen_ajuste?: 'completa' | 'iris';
 };
+export type ParOcular = Partial<Record<Exclude<LadoOcular,'ambos'>,{nombre:string;apariencia:AparienciaOjo}>>;
+/** Una asignación unilateral tiene prioridad sobre los poderes que cubren ambos ojos. */
+export function parOcular(ojos:readonly {lado?:LadoOcular;nombre:string;apariencia:AparienciaOjo}[]):ParOcular{
+  const par:ParOcular={};
+  for(const lado of ['izquierdo','derecho'] as const){
+    const ojo=ojos.find(o=>o.lado===lado)||ojos.find(o=>!o.lado||o.lado==='ambos');
+    if(ojo)par[lado]={nombre:ojo.nombre,apariencia:ojo.apariencia};
+  }
+  return par;
+}
 export type RevelarOcular = {
   vida?: boolean;
   /** Los ojos antiguos revelaban PH junto con la vida. Un valor explícito permite separarlos. */
@@ -58,6 +77,8 @@ export type RevelarOcular = {
 export type Vision = {
   /** Nombre del ojo tal como se muestra en combate. */
   nombre: string;
+  /** Ubicación por defecto. La ficha que vincula este poder puede elegir otra. */
+  lado?: LadoOcular;
   /** abrir: la acción abre o cierra el ojo; con_accion: se abre al usar la acción; permanente: siempre abierto. */
   modo: ModoVision;
   /** Abrir el ojo no consume la acción del turno (solo en modo abrir). */
@@ -89,6 +110,8 @@ export type Vision = {
   };
   /** Armadura extra contra atacantes que el ojo está viendo. */
   anticipar?: { armadura: number };
+  /** Beneficios automáticos al ver a la criatura implicada en una tirada de impacto. */
+  enfoque?: { ventaja?: boolean; ignora_cobertura?: boolean; desventaja_rival?: boolean };
   /** Muestra las casillas que los enemigos vistos pueden alcanzar cuerpo a cuerpo en su turno. */
   amenazas?: boolean;
   /** Atributos que se suman mientras está abierto (p. ej. iniciativa, salvación). */
@@ -128,7 +151,7 @@ export function nuevaVision(): Vision {
   return {
     nombre: 'Ojo despierto', modo: 'abrir', duracion: 3, mantenimiento_ph: 0, alcance: 6,
     apariencia: { color: '#c0263a', secundario: '#14070a', patron: 'aspas', marcas: 3, velo: 2 },
-    revelar: { vida: true, estados: true },
+    revelar: { estados: true },
     puntos_debiles: { cantidad: 1, cambia: 'ronda', recompensa: { ventaja: true } },
   };
 }
@@ -206,6 +229,7 @@ export function validarVision(v: unknown): string | null {
   if (o.mantenimiento_ph && o.mantenimiento_fatiga !== undefined) return 'Elige PH o Fatiga para el mantenimiento, no ambos.';
   if (!entero(o.alcance, 0, 100)) return 'El alcance de la mirada va de 0 (todo el tablero) a 100 casillas.';
   if(o.campo!==undefined&&!CAMPOS_OCULARES.some(c=>c.valor===o.campo))return 'Elige un campo de visión válido.';
+  if(o.lado!==undefined&&!LADOS_OCULARES.some(c=>c.valor===o.lado))return 'Elige una ubicación válida para el ojo.';
   if (o.atraviesa_muros !== undefined && typeof o.atraviesa_muros !== 'boolean') return 'Configuración de muros inválida.';
   if (o.mirada_enlazada !== undefined && typeof o.mirada_enlazada !== 'boolean') return 'Configuración de mirada enlazada inválida.';
   if (o.observar !== undefined && o.observar !== 'magia' && o.observar !== 'tecnicas') return 'Elige qué técnicas puede observar el ojo.';
@@ -228,6 +252,7 @@ export function validarVision(v: unknown): string | null {
     if ((r.dados !== undefined || r.caras !== undefined) && !(entero(r.dados, 1, 20) && entero(r.caras, 2, 100))) return 'Dados extra: de 1 a 20 dados de 2 a 100 caras.';
   }
   if (o.anticipar !== undefined && (!o.anticipar || !entero(o.anticipar.armadura, 1, 50))) return 'Anticipación: de 1 a 50 de armadura.';
+  if(o.enfoque!==undefined&&(!o.enfoque||typeof o.enfoque!=='object'||Array.isArray(o.enfoque)||Object.entries(o.enfoque).some(([k,x])=>!['ventaja','ignora_cobertura','desventaja_rival'].includes(k)||typeof x!=='boolean')))return 'Ventajas de enfoque ocular inválidas.';
   if (o.amenazas !== undefined && typeof o.amenazas !== 'boolean') return 'Configuración de amenazas inválida.';
   if (o.bonos !== undefined) {
     if (!o.bonos || typeof o.bonos !== 'object' || Object.keys(o.bonos).length > 12) return 'Bonos del ojo inválidos.';
@@ -252,6 +277,9 @@ export function describirVision(v: Vision): { resumen: string; detalles: string[
     revela.length ? `Revela de los enemigos: ${revela.join(', ')}.` : '',
     v.puntos_debiles ? `Ve ${v.puntos_debiles.cantidad} punto${v.puntos_debiles.cantidad === 1 ? '' : 's'} débil${v.puntos_debiles.cantidad === 1 ? '' : 'es'} por enemigo (${v.puntos_debiles.cambia === 'ronda' ? 'cambian cada ronda' : 'fijos todo el combate'}); atacar desde esa dirección da ${describirRecompensa(v.puntos_debiles.recompensa)}.` : '',
     v.anticipar ? `Anticipa los golpes de quien ve: +${v.anticipar.armadura} de armadura.` : '',
+    v.enfoque?.ventaja ? 'Da ventaja en la tirada de impacto contra enemigos que ve.' : '',
+    v.enfoque?.ignora_cobertura ? 'Ignora el bono de armadura por cobertura contra enemigos que ve.' : '',
+    v.enfoque?.desventaja_rival ? 'Impone desventaja a la tirada de impacto del atacante que ve.' : '',
     v.amenazas ? 'Muestra hasta dónde pueden llegar los enemigos en su turno.' : '',
     v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${etiquetaClave(k)} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
   ].filter(Boolean);

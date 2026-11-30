@@ -8,7 +8,7 @@ import LienzoNodos,{type CableLienzo,type NodoLienzo} from './LienzoNodos';
 import OjoVisual from '../../OjoVisual';
 import ImagenOjo from './ImagenOjo';
 import {Fichas,Interruptor,Rueda,Texto,type Opcion} from '../Controles';
-import {ATRIBUTOS_BONO_OCULAR,CAMPOS_OCULARES,PATRONES_OJO,dentroCampoOcular,describirVision,revelaPH,validarVision,type ModoVision,type RecompensaPunto,type RevelarOcular,type Vision} from '../../../lib/vision';
+import {ATRIBUTOS_BONO_OCULAR,CAMPOS_OCULARES,LADOS_OCULARES,PATRONES_OJO,dentroCampoOcular,describirVision,revelaPH,validarVision,type ModoVision,type RecompensaPunto,type RevelarOcular,type Vision} from '../../../lib/vision';
 import type {Efecto} from '../../../lib/creacion';
 
 const MODOS:Opcion<ModoVision>[]=[
@@ -40,11 +40,15 @@ function VistaDelCampo({vision:v}:{vision:Vision}){
  </div>;
 }
 
-type Modulo='apariencia'|'activacion'|'mirada'|'revelar'|'puntos'|'recompensa'|'defensa'|'bonos';
+type Modulo='apariencia'|'activacion'|'mirada'|'revelar'|'puntos'|'recompensa'|'defensa'|'enfoque'|'bonos';
 const MODULOS:{id:Modulo;titulo:string;icono:string}[]=[
  {id:'apariencia',titulo:'Apariencia',icono:'ojo'},{id:'activacion',titulo:'Activación',icono:'rayo'},
  {id:'mirada',titulo:'Mirada',icono:'ojo'},{id:'revelar',titulo:'Revelación',icono:'libro'},
- {id:'puntos',titulo:'Puntos débiles',icono:'espada'},{id:'defensa',titulo:'Defensa y lectura',icono:'escudo'},{id:'bonos',titulo:'Bonos',icono:'pocion'},
+ {id:'puntos',titulo:'Puntos débiles',icono:'espada'},{id:'defensa',titulo:'Defensa y lectura',icono:'escudo'},
+ {id:'enfoque',titulo:'Ventajas tácticas',icono:'rayo'},{id:'bonos',titulo:'Bonos',icono:'pocion'},
+];
+const ENFOQUES:[keyof NonNullable<Vision['enfoque']>,string][]=[
+ ['ventaja','Ventaja al atacar a quien ve'],['ignora_cobertura','Ignora el bono de cobertura del objetivo visto'],['desventaja_rival','Desventaja para los atacantes que ve'],
 ];
 const NOMBRE_MODO:Record<ModoVision,string>={abrir:'Se abre con la acción',con_accion:'Al usar la acción',permanente:'Siempre abierto'};
 
@@ -67,10 +71,11 @@ export default function EditorVision({vision:v,onChange,efecto,fase=false,onCrea
  const ayuda=(()=>{try{return describirVision(v);}catch{return null;}})();
  const [modulo,setModulo]=useState<Modulo|'ojo'>('apariencia');
  const presente:Record<Modulo,boolean>={apariencia:true,activacion:true,mirada:true,revelar:!!v.revelar&&Object.values(v.revelar).some(Boolean),
-  puntos:!!pd,recompensa:!!pd,defensa:!!v.anticipar||!!v.amenazas||!!v.observar,bonos:!!v.bonos&&Object.keys(v.bonos).length>0};
+  puntos:!!pd,recompensa:!!pd,defensa:!!v.anticipar||!!v.amenazas||!!v.observar,enfoque:ENFOQUES.some(([k])=>v.enfoque?.[k]),bonos:!!v.bonos&&Object.keys(v.bonos).length>0};
  const resumen:Partial<Record<Modulo,string>>={apariencia:PATRONES_OJO.find(p=>p.valor===v.apariencia.patron)?.nombre,activacion:NOMBRE_MODO[v.modo],
   mirada:[CAMPOS_OCULARES.find(c=>c.valor===v.campo)?.nombre,v.alcance?`${v.alcance} casillas`:'Todo el tablero',v.mirada_enlazada&&'enlazada'].filter(Boolean).join(' · '),revelar:REVELAR.filter(([k])=>revelado(k)).map(([,n])=>n).join(', ')||undefined,
   defensa:[v.anticipar&&`+${v.anticipar.armadura} ARM`,v.amenazas&&'amenazas',v.observar&&'lectura'].filter(Boolean).join(' · ')||undefined,
+  enfoque:[v.enfoque?.ventaja&&'Impacto',v.enfoque?.ignora_cobertura&&'Cobertura',v.enfoque?.desventaja_rival&&'Reflejos'].filter(Boolean).join(' · '),
   bonos:v.bonos?`${Object.keys(v.bonos).length} bono${Object.keys(v.bonos).length===1?'':'s'}`:undefined,puntos:pd?`${pd.cantidad} dirección${pd.cantidad===1?'':'es'}`:undefined,
   recompensa:pd?[pd.recompensa.ventaja&&'ventaja',pd.recompensa.critico&&'crítico',pd.recompensa.dano&&`+${pd.recompensa.dano} daño`].filter(Boolean).join(' · ')||'Sin premio':undefined};
  const visibles=MODULOS.filter(m=>!(fase&&(m.id==='activacion'||m.id==='bonos')));
@@ -87,11 +92,12 @@ export default function EditorVision({vision:v,onChange,efecto,fase=false,onCrea
   if(m==='revelar'&&!presente.revelar)set({revelar:{vida:true,ph:false}});
   if((m==='puntos'||m==='recompensa')&&!pd)set({puntos_debiles:{cantidad:1,cambia:'ronda',recompensa:{ventaja:true}}});
   if(m==='defensa'&&!presente.defensa)set({amenazas:true});
+  if(m==='enfoque'&&!presente.enfoque)set({enfoque:{ventaja:true}});
   if(m==='recompensa'||MODULOS.some(x=>x.id===m))setModulo(m as Modulo);
  };
  const desconectar=(m:Modulo)=><button type="button" className="ln-boton is-peligro" onClick={()=>{
   if(m==='revelar')set({revelar:undefined});if(m==='puntos'||m==='recompensa')set({puntos_debiles:undefined});
-  if(m==='defensa')set({anticipar:undefined,amenazas:undefined,observar:undefined});if(m==='bonos')set({bonos:undefined});setModulo('ojo');}}>Desconectar del ojo</button>;
+  if(m==='defensa')set({anticipar:undefined,amenazas:undefined,observar:undefined});if(m==='enfoque')set({enfoque:undefined});if(m==='bonos')set({bonos:undefined});setModulo('ojo');}}>Desconectar del ojo</button>;
  const ver=(m:Modulo)=>modulo===m;
  return <div className="yq-editor yq-vision">
   <section className="yq-vision-cabecera">
@@ -116,6 +122,7 @@ export default function EditorVision({vision:v,onChange,efecto,fase=false,onCrea
    puedeConectar={id=>id==='ojo'||(id==='puntos'&&!!pd)}/>
   {modulo==='ojo'&&<p className="yq-nota">Elige un módulo para configurarlo. Los punteados están sin conectar: arrastra el ◆ del ojo hasta ellos para activarlos.</p>}
   {ver('apariencia')&&<>
+  <Fichas etiqueta="Ojos que despiertan por defecto" opciones={LADOS_OCULARES} valor={v.lado||'ambos'} onChange={lado=>set({lado})} tono="arcano"/>
   <Fichas etiqueta="Patrón del iris" opciones={PATRONES_OJO.map(p=>({valor:p.valor,nombre:p.nombre}))} valor={v.apariencia.patron} onChange={patron=>ap({patron})} columnas={4}/>
   <Fichas etiqueta="Velo sobre el tablero en tu turno" opciones={VELOS} valor={v.apariencia.velo} onChange={velo=>ap({velo})}/>
   <ImagenOjo valor={v.apariencia.imagen_url||''} ajuste={v.apariencia.imagen_ajuste}
@@ -184,6 +191,12 @@ export default function EditorVision({vision:v,onChange,efecto,fase=false,onCrea
    {v.observar&&<p className="yq-nota">Registra la última habilidad que ejecutó cada rival visto. Puedes aprenderla con una acción de aprendizaje ocular.</p>}
    {v.observar&&onCrearImitacion&&<div><button type="button" className="yq-boton" onClick={onCrearImitacion}>Añadir acción de imitación</button></div>}
    {presente.defensa&&desconectar('defensa')}
+  </fieldset>}
+
+  {ver('enfoque')&&<fieldset className="yq-vision-grupo"><legend>Ventajas tácticas</legend>
+   {ENFOQUES.map(([k,nombre])=><Interruptor key={k} etiqueta={nombre} valor={!!v.enfoque?.[k]} onChange={x=>set({enfoque:limpio({...v.enfoque,[k]:x})})}/>)}
+   <p className="yq-nota">Se aplican automáticamente mientras el ojo esté abierto. La ventaja y la desventaja se anulan entre sí.</p>
+   {presente.enfoque&&desconectar('enfoque')}
   </fieldset>}
 
   {!fase&&ver('bonos')&&<fieldset className="yq-bonos"><legend>Mientras está abierto</legend>

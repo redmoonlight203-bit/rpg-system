@@ -35,6 +35,7 @@ import {esMonstruo} from "../../../lib/progresion";
 import {vacio,vinculoVacio,serializarVinculoNaturaleza,type Borrador,type Creacion,type Peticion} from "../../../lib/yunque-borrador";
 import type {AtributoForja,ContextoTaller,NaturalezaCatalogo} from "../../../components/yunque/contexto";
 import {validarHuella} from "../../../lib/huellas-combate";
+import {validarLadosOculares} from '../../../lib/vision';
 import {useDialogo} from "../../../components/Dialogo";
 
 type Atributo=AtributoForja;
@@ -146,6 +147,7 @@ export default function Forja(){
   if(padre?.destino?.tipo==='nivel'&&(b.personal_de||b.alma))return falla('Un poder que se desbloquea por nivel debe ser general y sin vínculo al alma.');
   const configMonstruo=monstruo?prepararConfiguracionMonstruo(b.monstruo,b.equipamiento):null;
   const falloMonstruo=validarMonstruo(configMonstruo,activas as FuenteMonstruo[]);if(falloMonstruo)return falla(falloMonstruo);
+  const falloOcular=validarLadosOculares(b.naturalezaVinculo.lados_oculares);if(falloOcular)return falla(falloOcular);
   const falloArtefacto=b.tipo==="objeto"&&b.artefacto?validarArtefacto(b.artefacto):null;if(falloArtefacto)return falla(falloArtefacto);
   const stats={...b.stats},rangos={...b.rangos};for(const a of disponibles){if(!(a.clave in stats))stats[a.clave]=a.valor_defecto??0;if(!(a.clave in rangos))rangos[a.clave]={min:a.valor_defecto??0,max:a.valor_defecto??0};}
   if(["objeto","habilidad"].includes(b.tipo))for(const clave of tecnicos){delete stats[clave];delete rangos[clave];}

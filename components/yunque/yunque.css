@@ -685,6 +685,9 @@
 .yq-taller .yq-vista-campo span{border:1px solid var(--color-line)}
 .yq-taller .yq-vista-campo .is-visible{background:color-mix(in srgb,var(--color-arcane) 40%,var(--color-well));border-color:color-mix(in srgb,var(--color-arcane) 65%,var(--color-line))}
 .yq-taller .yq-vista-campo .is-origen{display:grid;place-items:center;color:var(--color-well);background:var(--color-parchment);font:700 10px/1 var(--font-sans)}
+.yq-ojos-ficha{margin-top:12px;padding:12px;border:1px solid var(--color-line);background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--color-arcane) 14%,transparent),var(--color-well) 74%)}
+.yq-ojos-ficha h3{display:flex;align-items:center;gap:8px;margin:0;color:var(--color-gold-soft);font:600 13px var(--font-display);letter-spacing:.09em}
+.yq-ojos-ficha select{width:100%;padding:6px 8px;border:1px solid var(--color-line-strong);background:var(--color-well);color:var(--color-text)}
 .yq-taller .yq-error{margin:0;padding:8px 12px;border:1px solid var(--color-crimson);color:var(--color-danger-text);font-size:13px}
 @media(max-width:520px){.yq-taller .yq-vision-cabecera{grid-template-columns:1fr;justify-items:center}}
 

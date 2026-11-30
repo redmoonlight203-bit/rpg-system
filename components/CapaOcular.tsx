@@ -3,12 +3,24 @@ import type {CSSProperties} from 'react';
 import {Eye, EyeOff, Radar} from 'lucide-react';
 import OjoVisual from './OjoVisual';
 import type {Posicion,VistaOcular,ObjetivoOcular} from '../lib/combate';
-import {NOMBRE_DIRECCION,VECTOR_DIRECCION,CAMPOS_OCULARES,direccionAtaque,type DireccionOcular} from '../lib/vision';
+import {NOMBRE_DIRECCION,VECTOR_DIRECCION,CAMPOS_OCULARES,LADOS_OCULARES,direccionAtaque,parOcular,type AparienciaOjo,type ParOcular,type DireccionOcular} from '../lib/vision';
 import {casillasHuella,centroHuella,type Huella} from '../lib/huellas-combate';
 import './ocular.css';
 
 const GIRO:Record<DireccionOcular,number>={n:0,ne:45,e:90,se:135,s:180,so:225,o:270,no:315};
 const ETIQUETA_ATRIBUTO:Record<string,string>={vida:'Vida máx.',ph:'PH máx.',armadura:'ARM',bono_impacto:'Impacto',dano:'Daño',salvacion:'Salvación',iniciativa:'Iniciativa',movimiento:'Movimiento',fatiga:'Fatiga máx.',nivel:'Nivel'};
+const IRIS_NATURAL:AparienciaOjo={color:'#706456',secundario:'#231c19',patron:'anillos',marcas:0,velo:0};
+
+export function ParDeOjos({ojos,size=46,abriendo=false}:{ojos:ParOcular;size?:number;abriendo?:boolean}){
+ return <span className="ocular-par" role="group" aria-label={abriendo?'Despertar ocular':'Ojos de la ficha'}>
+  {(['izquierdo','derecho'] as const).map(lado=>{
+   const ojo=ojos[lado];
+   return <span key={lado} className={ojo?'is-despierto':'is-natural'} data-lado={lado}>
+    <OjoVisual apariencia={ojo?.apariencia||IRIS_NATURAL} nombre={ojo?`${lado} · ${ojo.nombre}`:`${lado} · natural`} size={size} abriendo={abriendo}/>
+   </span>;
+  })}
+ </span>;
+}
 
 /** Variables CSS del ojo principal (color e intensidad del velo). */
 export function estiloOcular(vista?:VistaOcular|null,clave?:string):CSSProperties|undefined{
@@ -52,18 +64,20 @@ export function HudOcular({vista,clave,onElegir,velo,onVelo,verAmenazas,onAmenaz
  const v=vista.visiones.find(o=>o.clave===clave)||vista.visiones[0];
  const vistos=Object.keys(vista.objetivos).length;
  const campo=CAMPOS_OCULARES.find(o=>o.valor===v.campo)?.nombre;
+ const ventajas=[v.enfoque?.ventaja&&'Ventaja al atacar',v.enfoque?.ignora_cobertura&&'Ignora cobertura',v.enfoque?.desventaja_rival&&'Reflejos defensivos'].filter(Boolean);
  return <section className="ocular-hud" aria-label="Poderes oculares activos">
-  <OjoVisual key={v.clave} apariencia={v.apariencia} nombre={v.nombre} size={49} abriendo/>
+  <ParDeOjos ojos={parOcular(vista.visiones)} size={37}/>
   <div className="ocular-hud-resumen">
    {vista.visiones.length>1?<label><span>Ojo del velo</span>
     <select aria-label="Ojo del velo" value={v.clave} onChange={e=>onElegir(e.target.value)}>
      {vista.visiones.map(o=><option key={o.clave} value={o.clave}>{o.nombre}{o.origen?' · '+o.origen:''}</option>)}
     </select></label>:<strong>{v.nombre}</strong>}
-   <small>{[campo,v.alcance?`${v.alcance} casillas`:'Alcance ilimitado',
+   <small>{[LADOS_OCULARES.find(l=>l.valor===(v.lado||'ambos'))?.nombre,campo,v.alcance?`${v.alcance} casillas`:'Alcance ilimitado',
     v.restantes!==null?`${v.restantes} turno${v.restantes===1?'':'s'}`:'Sin límite de turnos',
     v.atravesar?'Atraviesa muros':''].filter(Boolean).join(' · ')}</small>
    <small>{vistos? `${vistos} ${vistos===1?'enemigo detectado':'enemigos detectados'}`:'Sin enemigos detectados'}
     {v.mantenimiento?` · ${v.mantenimiento.coste} ${v.mantenimiento.recurso} por turno`:''}</small>
+   {!!ventajas.length&&<small className="ocular-ventajas">{ventajas.join(' · ')}</small>}
   </div>
   <div className="ocular-hud-controles">
    {!!vista.amenaza?.length&&<button type="button" aria-pressed={verAmenazas} onClick={onAmenazas}><Radar size={15}/> Amenazas</button>}

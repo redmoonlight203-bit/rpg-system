@@ -213,6 +213,53 @@ test('dos copias del mismo efecto pueden abrirse por separado y cerrar con la ac
  assert.match(c.acciones(yo(x)).find(a=>a.id==='hab:h2:ojo').bloqueada,/Sin usos/);
 });
 
+test('una ficha puede asignar un poder distinto a cada ojo y el segundo despertar dibuja ambos',()=>{
+ const izquierda={...habilidad(ojoBase({nombre:'Ámbar',sin_accion:true})),forja_id:'poder-ambicioso'};
+ const derecha={...habilidad(ojoBase({nombre:'Violeta',sin_accion:true})),id:'h2'};
+ let x=campo(null,{a:{habilidades:[izquierda,derecha],lados_oculares:{'poder-ambicioso':'izquierdo',h2:'derecho'}}});
+ x=c.actuar(x,'a','hab:h:ojo','a',()=>10);
+ assert.equal(x.evento_visual.aperturas_oculares[0].ojos.izquierdo.nombre,'Ámbar');
+ assert.equal(x.evento_visual.aperturas_oculares[0].ojos.derecho,undefined);
+ x=c.actuar(x,'a','hab:h2:ojo','a',()=>10);
+ const par=x.evento_visual.aperturas_oculares[0].ojos;
+ assert.equal(par.izquierdo.nombre,'Ámbar');
+ assert.equal(par.derecho.nombre,'Violeta');
+ assert.deepEqual(Array.from(c.vistaOcular(x,'a').visiones,o=>o.lado),['izquierdo','derecho']);
+ x=c.actuar(x,'a','hab:h2:ojo','a',()=>10);
+ assert.equal(x.evento_visual.aperturas_oculares,undefined);
+ assert.equal(c.vistaOcular(x,'a').visiones.length,1);
+});
+
+test('la ficha conserva el lado ocular al guardarse y la variante puede cambiarlo sin alterar la especie',()=>{
+ const {vacio,serializarVinculoNaturaleza}=cargarDependencia('./yunque-borrador');
+ const {prepararVariante}=cargarDependencia('./monstruos');
+ const b=vacio();b.tipo='personaje';b.naturalezaVinculo.lados_oculares={h:'izquierdo',otro:'ambos'};
+ const guardado=serializarVinculoNaturaleza(b);
+ const especie=personaje('a',{x:2,y:2},{habilidades:[habilidad(ojoBase({modo:'permanente'}))],lados_oculares:guardado.lados_oculares});
+ const variante=prepararVariante(especie,{id:'eco',nombre:'Eco',peso:1,bonos:{},equipamiento:{},habilidades:[],pasivas:[],lados_oculares:{h:'derecho'}},[]);
+ assert.equal(especie.configuracion.lados_oculares.h,'izquierdo');
+ assert.equal(variante.configuracion.lados_oculares.h,'derecho');
+ assert.equal(variante.configuracion.lados_oculares.otro,'ambos');
+});
+
+test('las ventajas tácticas operan con el ojo abierto y respetan su campo y la desventaja enemiga',()=>{
+ const lector=ojoBase({modo:'permanente',campo:'frontal',puntos_debiles:undefined,enfoque:{ventaja:true}});
+ const reflejos=ojoBase({modo:'permanente',puntos_debiles:undefined,enfoque:{desventaja_rival:true}});
+ const preparar=(ojo,enemigo={})=>conPos(campo(ojo,{enemigo}),'a',{x:4,y:2});
+ const ataque=(x,...rolls)=>{let i=0;return c.actuar(x,'a','ataque','b',()=>rolls[i++]??3);};
+ assert.equal(ataque(preparar(lector),2,17).resultado,'Impacto');
+ assert.equal(ataque(c.girarMirada(preparar(lector),'a','o'),2,17).resultado,'Fallo');
+ assert.equal(ataque(preparar(null,{habilidades:[habilidad(reflejos)]}),17,2).resultado,'Fallo');
+ assert.equal(ataque(preparar(lector,{habilidades:[habilidad(reflejos)]}),2,17).resultado,'Fallo');
+ const cobertura={id:'m',nombre:'M',version:1,columnas:12,filas:8,celdas:{'5,2':'cobertura'}};
+ const disparar=vision=>{
+  const x=campo(null,{a:{habilidades:[tecnica,...(vision?[habilidad(vision)]:[])]}});
+  return c.actuar({...conPos(x,'a',{x:3,y:2}),mapa:cobertura},'a','hab:largo:golpe','b',()=>12).resultado;
+ };
+ assert.equal(disparar(null),'Fallo');
+ assert.equal(disparar({...lector,enfoque:{ignora_cobertura:true}}),'Impacto');
+});
+
 test('el ataque básico abre el ojo de su arma y el bono desaparece al desequiparla',()=>{
  const ojo=ojoBase({modo:'con_accion',bonos:{armadura:4}});
  const espada={id:'espada',nombre:'Espada del vigía',stats:{},tipo_creacion:'objeto',slot_tipo:'mano',

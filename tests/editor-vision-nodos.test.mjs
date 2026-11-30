@@ -7,7 +7,7 @@ const {nuevaVision}=cargarDependencia('vision');
 const nodos=html=>[...html.matchAll(/data-lienzo-nodo="([^"]+)"/g)].map(m=>m[1]);
 test('un ojo se configura con nodos conectados al nodo de visión', () => {
   const html=renderizar('components/yunque/editores/EditorVision.tsx','default',{vision:nuevaVision(),onChange(){}});
-  assert.deepEqual(nodos(html),['ojo','apariencia','activacion','mirada','revelar','puntos','recompensa','defensa','bonos']);
+  assert.deepEqual(nodos(html),['ojo','apariencia','activacion','mirada','revelar','puntos','recompensa','defensa','enfoque','bonos']);
   // Cada módulo cuelga del nodo de visión; la recompensa cuelga de los puntos débiles (dirección).
   assert.match(html,/data-lienzo-cable="ojo-puntos"/);
   assert.match(html,/data-lienzo-cable="puntos-recompensa"/);

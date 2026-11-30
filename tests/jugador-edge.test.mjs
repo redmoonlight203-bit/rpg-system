@@ -23,6 +23,23 @@ test('calcula acción en servidor e ignora resultado inventado por cliente',asyn
 test('pasar turno se calcula con el motor compartido',async()=>{const s=servidor();assert.equal((await s.handler(req({operacion:'pasar',version:3}))).status,200);assert.equal(s.escrituras[0].p_datos.actual,'b');});
 
 test('el tablero comparte posiciones pero mantiene privados los recursos y habilidades enemigos',async()=>{const s=servidor();const data=await (await s.handler(req({}))).json();assert.ok(data.objetivos.every(o=>Number.isInteger(o.posicion.x)));assert.equal(data.objetivos[1].ph,undefined);assert.equal(data.objetivos[1].configuracion,undefined);assert.equal(data.tablero.columnas,12);});
+test('la vida rival se omite en fichas, registro y recibos salvo revelación ocular explícita',async()=>{
+ const s=servidor({area:true}),action_id=crypto.randomUUID();
+ const r=await s.handler(req({operacion:'actuar',version:3,accion_id:'hab:h:azul',objetivo_id:'',centro:{x:5,y:1},action_id}));
+ assert.equal(r.status,200);
+ const datos=await r.json();
+ assert.equal(datos.objetivos.find(x=>x.id==='a').vida,20);
+ const enemigo=datos.objetivos.find(x=>x.id==='b');
+ assert.ok(!Object.hasOwn(enemigo,'vida')&&!Object.hasOwn(enemigo,'max_vida'));
+ assert.ok(!datos.registro.some(l=>/vida\s+\d/i.test(l)));
+ for(const evento of [datos.evento_visual,datos.recibo.evento])assert.ok(!evento.cambios_vida.some(c=>c.id==='b'));
+ const ojo={nombre:'Lector de atributos',modo:'permanente',duracion:0,alcance:0,apariencia:{color:'#aa2233',patron:'anillos',marcas:2,velo:1},revelar:{atributos:true,ph:true}};
+ const vista=await (await servidor({ojo}).handler(req({}))).json();
+ const detalle=vista.ocular.objetivos.b.detalle;
+ assert.equal(detalle.vida,undefined);
+ assert.equal(detalle.atributos.vida,undefined);
+ assert.equal(detalle.ph.max,500);
+});
 test('mover en servidor cobra distancia real e ignora movimiento inventado',async()=>{const s=servidor();const r=await s.handler(req({operacion:'mover',version:3,destino:{x:2,y:1},movimiento:999}));assert.equal(r.status,200);const a=s.escrituras[0].p_datos.miembros[0];assert.equal(a.movimiento.gastado,1);assert.equal(a.accion_usada,false);});
 test('movimiento rechaza turno ajeno, revisión vieja y destino ocupado sin guardar',async()=>{for(const [op,version,destino] of [[{turno:false},3,{x:2,y:1}],[{},2,{x:2,y:1}],[{},3,{x:10,y:1}]]){const s=servidor(op);assert.equal((await s.handler(req({operacion:'mover',version,destino}))).status,400);assert.equal(s.escrituras.length,0);}});
 

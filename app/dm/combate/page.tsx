@@ -98,7 +98,8 @@ type Personaje = {
   monstruo?:boolean;
   equipamiento?:Record<string,string>;
 
-  naturaleza_vinculo?:{huella?:unknown}|null;
+  naturaleza_vinculo?:{huella?:unknown;lados_oculares?:import("../../../lib/vision").LadosOculares}|null;
+  forja_origen_id?:string|null;
   balance_ipe?:number|null;
   imagen_url?:string;
   configuracion_monstruo?:ConfiguracionMonstruo|null;
@@ -473,7 +474,7 @@ export default function CampoCombate() {
           .limit(20),
         supabase
           .from("personajes")
-          .select("id,nombre,atributos,nivel,es_companero,party_activo")
+          .select("id,nombre,atributos,nivel,es_companero,party_activo,forja_origen_id")
           .eq("estado_aprobacion", "aprobado")
           .eq("estado_vida", "vivo")
           .or("es_companero.eq.false,party_activo.eq.true")
@@ -492,6 +493,7 @@ export default function CampoCombate() {
           nivel: x.nivel || 1,
           stats: x.atributos || {},
           origen: "jugador" as const,
+          forja_origen_id: x.forja_origen_id,
         })),
         ...(p.data || []).map((x) => ({...x,monstruo:esMonstruo(categorias.data||[],x.tipo),origen:"forja" as const})),
       ]);
@@ -609,7 +611,12 @@ export default function CampoCombate() {
         if(r.error)throw Error(r.error.message);
         const fuentes=r.data as Preparado[];
         if(!Array.isArray(fuentes))throw Error('No se pudo preparar la party.');
-        const next=agregarParty(c,fuentes,bando);
+        const conOjos=fuentes.map(f=>{
+          const jugador=catalogo.find(x=>x.origen==='jugador'&&x.id===String(f.personaje_id));
+          const lados=catalogo.find(x=>x.origen==='forja'&&x.id===jugador?.forja_origen_id)?.naturaleza_vinculo?.lados_oculares;
+          return lados?{...f,configuracion:{...f.configuracion,lados_oculares:lados}}:f;
+        });
+        const next=agregarParty(c,conOjos,bando);
         if(next===c){setResumen('Todos los integrantes de esta party ya están en el campo.');return;}
         await guardar(next);
         const nuevos=next.miembros.filter(m=>!c.miembros.some(x=>x.id===m.id));
@@ -631,7 +638,8 @@ export default function CampoCombate() {
           const r=await supabase.rpc('combate_preparar_jugador',{p_personaje:vinculo.data.id});
           if(r.error)throw Error(r.error.message);
           const ficha=r.data as Preparado;
-          const next=agregarParty(c,[ficha],bando);
+          const lados=plantilla.naturaleza_vinculo?.lados_oculares;
+          const next=agregarParty(c,[lados?{...ficha,configuracion:{...ficha.configuracion,lados_oculares:lados}}:ficha],bando);
           if(next===c){setResumen(`${ficha.nombre} ya está en el campo.`);return;}
           await guardar(next);
           mostrarIniciativa(next.miembros[next.miembros.length-1]);
@@ -665,6 +673,7 @@ export default function CampoCombate() {
         ...f.configuracion,
         ...(plantilla.imagen_url?{imagen_url:plantilla.imagen_url}:{}),
         huella:normalizarHuella(plantilla.naturaleza_vinculo?.huella??f.configuracion.huella),
+        lados_oculares:plantilla.naturaleza_vinculo?.lados_oculares??f.configuracion.lados_oculares,
         stats_base:{...(f.configuracion.stats_base||f.stats),...escaladas,nivel},
        }};
        const baseDelNivel=copia.configuracion.stats_base!;
