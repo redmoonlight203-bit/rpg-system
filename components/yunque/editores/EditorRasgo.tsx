@@ -9,6 +9,7 @@ import {EVENTOS_RECURSO,recursoVacio,type DefinicionRecurso,type EventoRecurso} 
 import type {Efecto,Elemento} from '../../../lib/creacion';
 import {claveNueva} from '../../../lib/claves';
 import {OPCIONES_ELEMENTO} from '../../../lib/catalogos';
+import {BotonAnimacionPotenciador} from './BotonesAnimacion';
 import './defensas.css';
 
 const ORIGENES:Opcion<Rasgo['origen']>[]=[{valor:'linaje',nombre:'Linaje',icono:'linaje'},{valor:'clan',nombre:'Clan',icono:'corona'},{valor:'adquirido',nombre:'Adquirido',icono:'libro'}];
@@ -16,6 +17,9 @@ const ELEMENTOS=OPCIONES_ELEMENTO as Opcion<Elemento>[];
 /** Técnica de muestra para la vista previa del potenciador. */
 const MUESTRA:Efecto={id:'muestra',nombre:'Bola de fuego',efecto:'dano',cantidad:2,caras:6,modificador:0,tipo_dano:'fuego',elemento:'fuego',estado:'',duracion:0,coste_ph:2,naturaleza:'magica'};
 export const rasgoVacio=():Rasgo=>{const r=recursoVacio(claveNueva('carga'));return {id:claveNueva('rasgo'),nombre:'Nuevo rasgo',origen:'linaje',recursos:[r],potenciadores:[{id:claveNueva('potenciador'),nombre:'Potenciador',acepta:['ataque'],coste:{recurso:{id:r.id,min:1,max:3}},componentes_anadidos:[{elemento:'electricidad',cantidad:1,caras:6,por_unidad:true}],limite_por_uso:1}]};};
+
+/** Recurso que gasta el potenciador (para explicar cómo crece su animación). */
+export const recursoDe=(r:Rasgo,p:Potenciador)=>{const k=p.coste.recurso;const d=k&&r.recursos.find(x=>x.id===k.id);return k&&d?{nombre:d.nombre,min:k.min,max:k.max}:undefined;};
 
 export default function EditorRasgo({valor,onChange}:{valor:Rasgo;onChange:(r:Rasgo)=>void}){
  const r=valor,error=validarRasgo(r);
@@ -70,6 +74,8 @@ export default function EditorRasgo({valor,onChange}:{valor:Rasgo;onChange:(r:Ra
     <Interruptor etiqueta="Por cada unidad de recurso gastada (1 unidad = estos dados)" valor={!!c.por_unidad} onChange={v=>setPot(i,{componentes_anadidos:p.componentes_anadidos.map((x,j)=>j===k?{...x,por_unidad:v||undefined}:x)})}/>
    </div>)}
    {p.componentes_anadidos.length<2&&<button type="button" className="yq-boton-suave" onClick={()=>setPot(i,{componentes_anadidos:[...p.componentes_anadidos,{elemento:'fuego',cantidad:1,caras:4}]})}>Otro componente</button>}
+   <BotonAnimacionPotenciador titulo={`Potenciador · ${p.nombre||'sin nombre'}`} valor={p.animacion} recurso={recursoDe(r,p)}
+    onChange={animacion=>setPot(i,{animacion})}/>
   </fieldset>)}
   {r.potenciadores.length<6&&<button type="button" className="yq-boton-suave" onClick={()=>set({potenciadores:[...r.potenciadores,{id:claveNueva('potenciador'),nombre:'Nuevo potenciador',acepta:['ataque'],coste:{ph:1},componentes_anadidos:[{elemento:'fuego',cantidad:1,caras:6}],limite_por_uso:1}]})}>Añadir potenciador</button>}
   <p className="yq-rasgo-frase" role="status">{error?`⚠ ${error}`:muestra?`Ejemplo: ${muestra}.`:'Añade un potenciador para ver la fórmula.'}</p>

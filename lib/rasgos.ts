@@ -7,6 +7,7 @@
  */
 import type {ComponenteDano,Efecto,Elemento} from './creacion';
 import {validarRecurso,type DefinicionRecurso} from './recursos';
+import type {AnimacionRegla} from './vfx';
 /** Lista cerrada de etiquetas de técnica (el editor no admite texto libre). */
 export const ETIQUETAS=['ataque','area','proyectil','cuerpo_a_cuerpo','distancia','fisica','magica','natural','fuego','agua','electricidad','hielo','luz_sagrada','curacion','estado'] as const;
 export type Etiqueta=typeof ETIQUETAS[number];
@@ -19,7 +20,21 @@ export type Potenciador={id:string;nombre:string;acepta:string[];
  componentes_anadidos:ComponenteAnadido[];
  /** Estado del catálogo que aplica también la técnica potenciada al impactar. */
  efectos_extra?:{estado?:string};
+ /** Capa visual que se suma (sin reemplazarla) a la animación de la técnica potenciada. */
+ animacion?:AnimacionPotenciador;
  limite_por_uso:1};
+export type MomentoCapa='lanzar'|'impacto';
+export type AnimacionPotenciador=Partial<Record<MomentoCapa,AnimacionRegla>>;
+export const MOMENTOS_CAPA:Record<MomentoCapa,string>={lanzar:'Al lanzar',impacto:'En cada golpe'};
+/** Capa ya resuelta para una ejecución: su tamaño crece con el recurso gastado. */
+export type CapaPotenciador={id:string;escala:number;momento:MomentoCapa};
+/** Tamaño de la capa con el gasto mínimo; con el máximo crece hasta un 60 % más (tope: 4 casillas). */
+export const ESCALA_CAPA=1.5,CRECIMIENTO_CAPA=.6;
+export function escalaCapa(base:number|undefined,unidades:number,recurso?:{min:number;max:number}):number{
+ const b=base??ESCALA_CAPA;
+ const t=recurso&&recurso.max>recurso.min?Math.max(0,Math.min(1,(unidades-recurso.min)/(recurso.max-recurso.min))):0;
+ return Math.min(4,Math.round(b*(1+CRECIMIENTO_CAPA*t)*100)/100);
+}
 export type Rasgo={id:string;nombre:string;origen:'clan'|'linaje'|'adquirido';descripcion?:string;recursos:DefinicionRecurso[];potenciadores:Potenciador[]};
 export type EleccionPotenciador={rasgo:string;potenciador:string;unidades?:number};
 export const MAX_COMPONENTES=3;
@@ -59,6 +74,10 @@ export function validarPotenciador(p:Potenciador,recursos:DefinicionRecurso[]=[]
  if(k.recurso){if(!recursos.some(r=>r.id===k.recurso!.id))return 'El coste usa un recurso que el rasgo no define.';if(!entero(k.recurso.min,0,100)||!entero(k.recurso.max,1,100)||k.recurso.min>k.recurso.max)return 'Unidades de recurso: mínimo ≤ máximo (1 a 100).';}
  if(p.componentes_anadidos.some(c=>c.por_unidad)&&!k.recurso)return 'Los dados por unidad necesitan un coste de recurso.';
  if(p.limite_por_uso!==1)return 'Un potenciador se aplica una vez por ejecución.';
+ if(p.animacion!==undefined){
+  if(!p.animacion||typeof p.animacion!=='object'||Array.isArray(p.animacion)||Object.keys(p.animacion).some(k=>!(k in MOMENTOS_CAPA)))return 'Animación del potenciador inválida.';
+  for(const a of Object.values(p.animacion))if(a!==undefined&&(!a||typeof a.id!=='string'||!/^[a-z0-9_-]{1,100}$/.test(a.id)||a.escala!==undefined&&(typeof a.escala!=='number'||!Number.isFinite(a.escala)||a.escala<.5||a.escala>4)))return 'Animación del potenciador inválida (tamaño de 0.5 a 4 casillas).';
+ }
  return null;
 }
 export function validarRasgo(r:Rasgo|undefined):string|null{
@@ -82,9 +101,9 @@ export type CostePotenciado={ph:number;fatiga:number;recursos:{id:string;nombre:
  * Aplica los potenciadores elegidos: el coste se paga UNA vez, un mismo rasgo no aplica dos potenciadores, y dos
  * componentes del mismo elemento y dado suman sus dados (máximo de componentes: MAX_COMPONENTES).
  */
-export function potenciar(e:Efecto,rasgos:Rasgo[],elecciones:EleccionPotenciador[]):{efecto:Efecto;coste:CostePotenciado;estados:string[]}{
+export function potenciar(e:Efecto,rasgos:Rasgo[],elecciones:EleccionPotenciador[]):{efecto:Efecto;coste:CostePotenciado;estados:string[];capas:CapaPotenciador[]}{
  if(!Array.isArray(elecciones)||elecciones.length>4)throw Error('Elige hasta 4 potenciadores.');
- const usados=new Set<string>(),coste:CostePotenciado={ph:0,fatiga:0,recursos:[]},estados:string[]=[];
+ const usados=new Set<string>(),coste:CostePotenciado={ph:0,fatiga:0,recursos:[]},estados:string[]=[],capas:CapaPotenciador[]=[];
  const comps:ComponenteDano[]=(e.componentes?.length?e.componentes:[{id:'base',elemento:elementoBase(e),cantidad:e.cantidad,caras:e.caras,origen:'base' as const}]).map(c=>({...c}));
  for(const el of elecciones){
   const r=rasgos.find(x=>x.id===el.rasgo),p=r?.potenciadores.find(x=>x.id===el.potenciador);
@@ -102,9 +121,13 @@ export function potenciar(e:Efecto,rasgos:Rasgo[],elecciones:EleccionPotenciador
    else comps.push({id:`${r.id}:${p.id}`,elemento:c.elemento,cantidad,caras:c.caras,origen:'potenciador',nombre:p.nombre});
   }
   if(p.efectos_extra?.estado)estados.push(p.efectos_extra.estado);
+  for(const momento of Object.keys(MOMENTOS_CAPA) as MomentoCapa[]){
+   const a=p.animacion?.[momento];
+   if(a?.id)capas.push({id:a.id,escala:escalaCapa(a.escala,unidades,k),momento});
+  }
  }
  if(comps.length>MAX_COMPONENTES)throw Error(`Una técnica combina como máximo ${MAX_COMPONENTES} componentes.`);
- return {efecto:{...e,componentes:comps},coste,estados};
+ return {efecto:{...e,componentes:comps},coste,estados,capas};
 }
 export const sigla=(nombre:string)=>nombre.split(/\s+/).filter(p=>p.length>2).map(p=>p[0].toUpperCase()).join('')||nombre.slice(0,3);
 const formula=(c:Pick<ComponenteDano,'cantidad'|'caras'|'elemento'>)=>`${c.cantidad}d${c.caras} ${NOMBRE_ELEMENTO[c.elemento]||c.elemento}`;

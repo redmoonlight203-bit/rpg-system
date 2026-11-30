@@ -31,7 +31,7 @@ export type Nodo={id:string;tipo:TipoNodo;ruta:Ruta;titulo:string;frase:string;e
  /** Línea corta siempre visible bajo la frase (coste y usos de una reacción). */
  insignia?:string;
  /** Un editor contextual conserva su nodo mientras exista el dueño de los datos. */
- animacionContexto?:'etapas'|'regla'|'reaccion'|'pasiva'|'estado'|'zona';
+ animacionContexto?:'etapas'|'regla'|'reaccion'|'pasiva'|'estado'|'zona'|'potenciador';
  /** Solo en acciones, reglas y pasivas desplegadas desde una plantilla. */
  plantilla?:SelloPlantilla;
  /** Acción «siempre activa» (defensas, rasgos, conceptos): se muestra y se agrupa como pasiva. */
@@ -70,10 +70,11 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   n.plantilla={id:o.plantilla,nombre:p?p.nombre:o.plantilla,version:o.version,huerfana:!p};
  };
  const cable=(d:string,pd:string,h:string,ph='entrada')=>{cables.push({id:`${d}:${pd}>${h}:${ph}`,desde:{nodo:d,puerto:pd},hasta:{nodo:h,puerto:ph}});};
- const animacionContextual=(padre:string,tipo:TipoNodo,ruta:Ruta,titulo:string,frase:string,contexto:NonNullable<Nodo['animacionContexto']>)=>{
-  const puerto=salida('animacion',['vfx'],'Animación');
+ const animacionContextual=(padre:string,tipo:TipoNodo,ruta:Ruta,titulo:string,frase:string,contexto:NonNullable<Nodo['animacionContexto']>,
+  propio?:{puerto:string;etiqueta:string;id:string})=>{
+  const puerto=salida(propio?.puerto??'animacion',['vfx'],propio?.etiqueta??'Animación');
   nodos.find(n=>n.id===padre)?.puertos.push(puerto);
-  const id=`vfx:${padre}`;
+  const id=propio?.id??`vfx:${padre}`;
   nodo(id,'vfx',ruta,titulo,frase,null,[entrada([tipo])]);
   nodos[nodos.length-1].animacionContexto=contexto;
   cable(padre,puerto.id,id);
@@ -130,6 +131,15 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   if(e.tabla_armas)modulo('tabla_armas','tabla_armas','Tabla de armas',`d${e.tabla_armas.caras}: un arma por cara.`);
   if(e.vision)modulo('vision','vision','Visión',texto(()=>describirVision(e.vision!).resumen,'Ojo sin describir.'),fallo(()=>validarVision(e.vision)));
   if(e.zona)modulo('zona','zona','Zona',texto(()=>describirZona(e.zona!,id=>definicionBase(id)?.nombre||id),'Zona sin describir.'),fallo(()=>validarZona(e.zona)));
+  // Cada potenciador de un rasgo tiene su capa visual (al lanzar y en cada golpe), que crece con el gasto.
+  (Array.isArray(e.rasgo?.potenciadores)?e.rasgo.potenciadores:[]).forEach((p,k)=>{
+   if(!p?.id)return;
+   const capas=Object.keys(p.animacion||{}).length;
+   animacionContextual(id,'accion',[...ruta,'rasgo','potenciadores',k],`Animación · ${p.nombre||'Potenciador'}`,
+    capas?`${capas===2?'Al lanzar y en cada golpe':p.animacion?.lanzar?'Al lanzar':'En cada golpe'}; crece con lo que se gasta.`:'Sin capa: pulsa para elegir una.','potenciador',
+    {puerto:`potenciador:${p.id}`,etiqueta:`${p.nombre||'Potenciador'} · Animación`,id:`vfx:${id}:potenciador:${p.id}`});
+   const n=nodos[nodos.length-1];if(e.solo_pasivo)n.pasivo=true;
+  });
   if(e.zona)animacionContextual(`zona:${e.id}`,'zona',[...ruta,'zona'],'Animación de la zona',e.zona.animacion?'Efecto al disiparse la zona.':'Sin efecto: pulsa para elegir uno.','zona');
  });
  // Reglas: cuando → si (→ si anidados) → entonces (→ ramas éxito/fallo)

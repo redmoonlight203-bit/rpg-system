@@ -203,6 +203,8 @@ export type Efecto = {
   rasgo?: Rasgo;
   /** Uso interno del motor: estados que añade un potenciador a la técnica potenciada. */
   estados_potenciador?: string[];
+  /** Solo en ejecución: capas visuales de los potenciadores elegidos (no se guarda). */
+  capas_potenciador?: import('./rasgos').CapaPotenciador[];
   /** Estado (creado con primitivas) que aplica el golpe al impactar: sangrado de unas garras, etc. */
   estado_impacto?: DefinicionEstado;
   /** Concepto básico que sustituye al de por defecto (desarmado o guardia) para el portador. */

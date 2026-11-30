@@ -170,13 +170,21 @@ export function planificarVFX(evento:EventoVisual):ClipVFX[]{
    agregar('impacto',v?.impacto,evento.hasta,evento.hasta,espera+(viaje?600:0));
   }
  }
+ // Las capas «en cada golpe» de los potenciadores esperan al primer clip de la técnica que cae en esa casilla.
+ const tecnica=clips.slice();
+ const finTecnica=Math.max(0,...tecnica.map(c=>c.inicio));
+ const alGolpe=(p:Posicion)=>{
+  const cerca=tecnica.filter(c=>Math.abs(c.hasta.x-p.x)<=1&&Math.abs(c.hasta.y-p.y)<=1);
+  // Un proyectil golpea al llegar; un clip quieto en la casilla, al empezar.
+  return cerca.length?Math.min(...cerca.map(c=>c.inicio+(mismaCasillaVFX(c.desde,c.hasta)?0:c.duracion))):finTecnica;
+ };
  for(const t of evento.transformaciones||[]){
   agregar('etapa-'+t.id,t.animacion,t.posicion);
   const clip=clips[clips.length-1];if(clip?.id==='etapa-'+t.id)clip.escala=t.escala||1.5;
  }
  for(const a of evento.activaciones||[]){
   const anterior=clips.length;
-  agregar('regla-'+a.id,a.animacion,a.posicion);
+  agregar('regla-'+a.id,a.animacion,a.posicion,a.posicion,a.golpe?alGolpe(a.posicion):0);
   if(clips.length>anterior)clips[anterior].escala=a.escala||1.5;
  }
  return clips;

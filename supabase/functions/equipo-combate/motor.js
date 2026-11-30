@@ -2022,6 +2022,14 @@ return { validarRecurso };
 /** Lista cerrada de etiquetas de técnica (el editor no admite texto libre). */
 const ETIQUETAS = ['ataque', 'area', 'proyectil', 'cuerpo_a_cuerpo', 'distancia', 'fisica', 'magica', 'natural', 'fuego', 'agua', 'electricidad', 'hielo', 'luz_sagrada', 'curacion', 'estado'];
 const NOMBRE_ETIQUETA = { ataque: 'Ataque', area: 'Área', proyectil: 'Proyectil', cuerpo_a_cuerpo: 'Cuerpo a cuerpo', distancia: 'Distancia', fisica: 'Física', magica: 'Mágica', natural: 'Natural', fuego: 'Fuego', agua: 'Agua', electricidad: 'Rayo', hielo: 'Hielo', luz_sagrada: 'Luz sagrada', curacion: 'Curación', estado: 'Estado' };
+const MOMENTOS_CAPA = { lanzar: 'Al lanzar', impacto: 'En cada golpe' };
+/** Tamaño de la capa con el gasto mínimo; con el máximo crece hasta un 60 % más (tope: 4 casillas). */
+const ESCALA_CAPA = 1.5, CRECIMIENTO_CAPA = .6;
+function escalaCapa(base, unidades, recurso) {
+    const b = base ?? ESCALA_CAPA;
+    const t = recurso && recurso.max > recurso.min ? Math.max(0, Math.min(1, (unidades - recurso.min) / (recurso.max - recurso.min))) : 0;
+    return Math.min(4, Math.round(b * (1 + CRECIMIENTO_CAPA * t) * 100) / 100);
+}
 const MAX_COMPONENTES = 3;
 const ELEMENTOS_VALIDOS = ['ninguno', 'fuego', 'agua', 'electricidad', 'hielo', 'luz_sagrada'];
 const NOMBRE_ELEMENTO = { ninguno: 'físico', fuego: 'fuego', agua: 'agua', electricidad: 'electricidad', hielo: 'hielo', luz_sagrada: 'luz sagrada' };
@@ -2086,6 +2094,13 @@ function validarPotenciador(p, recursos = []) {
         return 'Los dados por unidad necesitan un coste de recurso.';
     if (p.limite_por_uso !== 1)
         return 'Un potenciador se aplica una vez por ejecución.';
+    if (p.animacion !== undefined) {
+        if (!p.animacion || typeof p.animacion !== 'object' || Array.isArray(p.animacion) || Object.keys(p.animacion).some(k => !(k in MOMENTOS_CAPA)))
+            return 'Animación del potenciador inválida.';
+        for (const a of Object.values(p.animacion))
+            if (a !== undefined && (!a || typeof a.id !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(a.id) || a.escala !== undefined && (typeof a.escala !== 'number' || !Number.isFinite(a.escala) || a.escala < .5 || a.escala > 4)))
+                return 'Animación del potenciador inválida (tamaño de 0.5 a 4 casillas).';
+    }
     return null;
 }
 function validarRasgo(r) {
@@ -2125,7 +2140,7 @@ function potenciadoresPara(rasgos, e) {
 function potenciar(e, rasgos, elecciones) {
     if (!Array.isArray(elecciones) || elecciones.length > 4)
         throw Error('Elige hasta 4 potenciadores.');
-    const usados = new Set(), coste = { ph: 0, fatiga: 0, recursos: [] }, estados = [];
+    const usados = new Set(), coste = { ph: 0, fatiga: 0, recursos: [] }, estados = [], capas = [];
     const comps = (e.componentes?.length ? e.componentes : [{ id: 'base', elemento: elementoBase(e), cantidad: e.cantidad, caras: e.caras, origen: 'base' }]).map(c => ({ ...c }));
     for (const el of elecciones) {
         const r = rasgos.find(x => x.id === el.rasgo), p = r?.potenciadores.find(x => x.id === el.potenciador);
@@ -2161,10 +2176,15 @@ function potenciar(e, rasgos, elecciones) {
         }
         if (p.efectos_extra?.estado)
             estados.push(p.efectos_extra.estado);
+        for (const momento of Object.keys(MOMENTOS_CAPA)) {
+            const a = p.animacion?.[momento];
+            if (a?.id)
+                capas.push({ id: a.id, escala: escalaCapa(a.escala, unidades, k), momento });
+        }
     }
     if (comps.length > MAX_COMPONENTES)
         throw Error(`Una técnica combina como máximo ${MAX_COMPONENTES} componentes.`);
-    return { efecto: { ...e, componentes: comps }, coste, estados };
+    return { efecto: { ...e, componentes: comps }, coste, estados, capas };
 }
 const sigla = (nombre) => nombre.split(/\s+/).filter(p => p.length > 2).map(p => p[0].toUpperCase()).join('') || nombre.slice(0, 3);
 const formula = (c) => `${c.cantidad}d${c.caras} ${NOMBRE_ELEMENTO[c.elemento] || c.elemento}`;
@@ -4196,7 +4216,7 @@ function iniciarInterno(c, rng) {
 const activacionesPendientes = new WeakMap();
 const geometriaPendiente = new WeakMap();
 /** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
-function encolarActivacion(c, animacion, donde) {
+function encolarActivacion(c, animacion, donde, golpe = false) {
     if (!animacion || typeof animacion.id !== 'string' || !/^[a-z0-9_-]{1,120}$/.test(animacion.id) || !donde)
         return;
     let posicion, tamano = 1;
@@ -4214,7 +4234,7 @@ function encolarActivacion(c, animacion, donde) {
         return;
     const escala = animacion.escala;
     activaciones.push({ id: String(activaciones.length), animacion: animacion.id, posicion,
-        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1) });
+        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1), ...(golpe ? { golpe } : {}) });
     activacionesPendientes.set(c, activaciones);
 }
 function siguienteInterno(c, rng) {
@@ -5122,8 +5142,11 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         if (e.efecto !== "dano")
             throw Error("Solo las técnicas de daño aceptan potenciadores.");
         const r = potenciar(e, rasgosDe(a), potenciadores);
-        e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}) };
+        e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}), ...(r.capas.length ? { capas_potenciador: r.capas } : {}) };
         extra = r.coste;
+        for (const capa of r.capas)
+            if (capa.momento === 'lanzar')
+                encolarActivacion(n, capa, a);
         for (const p of extra.recursos) {
             const d = recursosDe(a).find(x => x.id === p.id);
             if (!d || saldoRecurso(a, d) < p.cantidad)
@@ -5614,6 +5637,9 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
         if (blanco)
             geometria.impactos.push(casillasHuella(t, blanco));
     }
+    for (const capa of e.capas_potenciador || [])
+        if (capa.momento === 'impacto')
+            encolarActivacion(n, capa, t, true);
     emitirMotor(n, 'impactar', a, a, t, rng, e);
     const permiteEstados = !(supera && e.salvacion?.exito === "solo_estado");
     let total = 0, combo = false, tipoVulnerable = "";

@@ -2,11 +2,13 @@
 import {lazy,Suspense,useState,type ReactNode} from 'react';
 import type {Efecto} from '../../../lib/creacion';
 import type {AnimacionEtapa,AnimacionRegla} from '../../../lib/vfx';
+import type {AnimacionPotenciador} from '../../../lib/rasgos';
 import type {EtapaAnimable} from './EditorAnimacion';
 import './editor-animacion.css';
 
 const Accion=lazy(()=>import('./EditorAnimacion'));
 const Etapas=lazy(()=>import('./EditorAnimacion').then(m=>({default:m.EditorAnimacionEtapas})));
+const Capas=lazy(()=>import('./EditorAnimacion').then(m=>({default:m.EditorAnimacionPotenciador})));
 const Pulso=lazy(()=>import('./EditorAnimacion').then(m=>({default:m.EditorAnimacionPulso})));
 
 function Boton({texto,editor}:{texto:string;editor:(cerrar:()=>void)=>ReactNode}){
@@ -34,4 +36,11 @@ export function BotonAnimacionRegla({titulo,valor,onChange,texto='Editar animaci
  texto?:string;momento?:string;
 }){
  return <Boton texto={valor?`${texto} ✦`:texto} editor={onCerrar=><Pulso titulo={titulo} valor={valor} momento={momento} onChange={onChange} onCerrar={onCerrar}/>}/>;
+}
+
+export function BotonAnimacionPotenciador({titulo,valor,recurso,onChange}:{
+ titulo:string;valor?:AnimacionPotenciador;recurso?:{nombre:string;min:number;max:number};onChange:(v:AnimacionPotenciador|undefined)=>void;
+}){
+ return <Boton texto={valor&&Object.keys(valor).length?'Animación del potenciador ✦':'Animación del potenciador'}
+  editor={onCerrar=><Capas titulo={titulo} valor={valor} recurso={recurso} onChange={onChange} onCerrar={onCerrar}/>}/>;
 }

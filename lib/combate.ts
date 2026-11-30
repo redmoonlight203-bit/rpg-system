@@ -204,7 +204,8 @@ export type Combatiente = {
 };
 export type CambioVida = {id:string;delta:number};
 export type MovimientoVisual = {id:string;desde:Posicion;hasta:Posicion;tipo?:"dash"|"salto"|"teletransporte"|"carrera"|"forzado"};
-export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number};
+/** `golpe`: capa de un potenciador que espera al impacto de la técnica en esa casilla. */
+export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number;golpe?:boolean};
 export type EventoVisual = {emisor?:string;action_id?:string;secuencia?:number;recibido_en?:number;creado_en?:number;vfx?:ConfiguracionVFX;geometria_vfx?:GeometriaVFX;movimientos?:MovimientoVisual[];transformaciones?:AparicionVisual[];activaciones?:AparicionVisual[];area?:Posicion[];id:string;nombre:string;dados:{caras:number;valor:number}[];resultado?:string;cambios_vida?:CambioVida[];animacion?:Efecto["animacion"];arma_visual?:import('./animaciones-armas').TipoAnimacionArma;esqueleto?:import('./esqueletos').Esqueleto;desde?:Posicion;hasta?:Posicion};
 export type Combate = {
   reaccion_pendiente?:SolicitudReaccion;
@@ -1209,7 +1210,7 @@ function iniciarInterno(c: Combate, rng: RNG) {
 const activacionesPendientes=new WeakMap<Combate,AparicionVisual[]>();
 const geometriaPendiente=new WeakMap<Combate,GeometriaVFX>();
 /** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
-function encolarActivacion(c:Combate,animacion:{id?:unknown;escala?:unknown}|undefined,donde:Combatiente|Posicion|undefined){
+function encolarActivacion(c:Combate,animacion:{id?:unknown;escala?:unknown}|undefined,donde:Combatiente|Posicion|undefined,golpe=false){
   if(!animacion||typeof animacion.id!=='string'||!/^[a-z0-9_-]{1,120}$/.test(animacion.id)||!donde)return;
   let posicion:Posicion|undefined,tamano=1;
   if('id' in donde){const p=posicionesTablero(c)[donde.id],h=huellaDe(donde);if(p){posicion={x:p.x+(h.ancho-1)/2,y:p.y+(h.alto-1)/2};tamano=Math.max(h.ancho,h.alto);}}
@@ -1218,7 +1219,7 @@ function encolarActivacion(c:Combate,animacion:{id?:unknown;escala?:unknown}|und
   if(!posicion||activaciones.length>=24)return;
   const escala=animacion.escala;
   activaciones.push({id:String(activaciones.length),animacion:animacion.id,posicion,
-    escala:typeof escala==='number'&&Number.isFinite(escala)&&escala>=.5&&escala<=4?escala:Math.min(4,Math.max(1.5,tamano)+1)});
+    escala:typeof escala==='number'&&Number.isFinite(escala)&&escala>=.5&&escala<=4?escala:Math.min(4,Math.max(1.5,tamano)+1),...(golpe?{golpe}:{})});
   activacionesPendientes.set(c,activaciones);
 }
 function siguienteInterno(c: Combate, rng: RNG) {
@@ -1900,8 +1901,9 @@ function actuarBase(
   if (potenciadores.length) {
     if (e.efecto !== "dano") throw Error("Solo las técnicas de daño aceptan potenciadores.");
     const r = potenciar(e, rasgosDe(a), potenciadores);
-    e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}) };
+    e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}), ...(r.capas.length ? { capas_potenciador: r.capas } : {}) };
     extra = r.coste;
+    for (const capa of r.capas) if (capa.momento === 'lanzar') encolarActivacion(n, capa, a);
     for (const p of extra.recursos) { const d = recursosDe(a).find(x => x.id === p.id); if (!d || saldoRecurso(a, d) < p.cantidad) throw Error(`${p.nombre}: saldo insuficiente.`); }
   }
   const
@@ -2311,6 +2313,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     const blanco=t.posicion??posicionesTablero(n)[t.id];
     if(blanco)geometria.impactos.push(casillasHuella(t,blanco));
   }
+  for(const capa of e.capas_potenciador||[])if(capa.momento==='impacto')encolarActivacion(n,capa,t,true);
   emitirMotor(n, 'impactar', a, a, t, rng, e);
   const permiteEstados = !(supera && e.salvacion?.exito === "solo_estado");
   let total = 0, combo = false, tipoVulnerable = "";
