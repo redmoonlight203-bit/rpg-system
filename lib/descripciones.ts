@@ -44,7 +44,12 @@ export function describirEfecto(e:Efecto,nombre=e.nombre):AyudaClara {
  if(e.tabla_armas)detalles.push(...e.tabla_armas.resultados.map(r=>`${r.cara}: ${r.nombre || 'Sin asignar'} (${formula(r)}).`));
  if(e.efecto!=='invocar'&&e.efecto!=='desplazamiento'&&e.efecto!=='estado'&&e.efecto!=='transformacion'&&!e.tabla_armas)detalles.push(`${{dano:'Daño',curacion:'Vida recuperada',recuperar_ph:'PH recuperados',reducir_fatiga:'Fatiga reducida',crear_arma:'Daño del arma'}[e.efecto]}: ${e.cantidad?formula(e):String(e.modificador||0)}.`);
 
- if(e.efecto==='estado'){
+ if(e.aprendizaje){
+  const {cd,bono,requiere_ojo}=e.aprendizaje;
+  resumen=requiere_ojo?'Intenta aprender la técnica registrada por tu ojo.':'Intenta aprender el último hechizo observado del objetivo.';
+  detalles.push(`Tira un d20${bono?` con ${bono>0?'+':''}${bono}`:''} contra CD ${cd}.`);
+  if(requiere_ojo)detalles.push('Requiere un ojo lector abierto y que cumplas los requisitos de la habilidad observada.');
+ }else if(e.efecto==='estado'){
   if(['veneno','quemadura','regeneracion'].includes(e.estado_tipo||''))detalles.push(`${e.estado_tipo==='regeneracion'?'Recupera':'Sufre'} ${formula(e)} ${e.estado_tipo==='regeneracion'?'de vida':'de daño'} al inicio de cada turno.`);
   if(e.estado_tipo==='aturdido')detalles.push('Pierde su próxima acción y el aturdimiento se retira.');
   if(e.estado_tipo==='quemadura')detalles.push('Puede apagar la quemadura con una salvación de 12 al inicio del turno.');

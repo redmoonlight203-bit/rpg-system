@@ -16,6 +16,31 @@ import type {Borrador} from '../../lib/yunque-borrador';
 import type {VarianteMonstruo} from '../../lib/monstruos';
 import {useDialogo} from '../Dialogo';
 import {idNodoVariante,varianteDeNodo,varianteVacia,type DestinoPoder} from '../../lib/yunque-ficha';
+import {LADOS_OCULARES,type LadoOcular,type LadosOculares} from '../../lib/vision';
+import {Fichas} from './Controles';
+
+function OjosDeFicha({catalogo,habilidades,pasivas,heredadas=[],lados={},onChange}:{
+  catalogo:ReturnType<typeof activas>;habilidades:string[];pasivas:string[];heredadas?:string[];lados?:LadosOculares;
+  onChange:(lados:LadosOculares,vinculo?:{id:string;tipo:'habilidad'|'pasiva'})=>void;
+}){
+  const poderes=catalogo.filter(c=>(c.tipo_creacion==='habilidad'||c.tipo_creacion==='pasiva')&&c.configuracion_dados?.some(e=>e.vision||e.transformacion?.etapas.some(f=>f.vision)));
+  const vinculados=new Set([...habilidades,...pasivas,...heredadas]);
+  const disponibles=poderes.filter(c=>!vinculados.has(c.id));
+  return <section className="yq-editor yq-ojos-ficha" aria-label="Poderes oculares de la ficha">
+    <h3><IconoYugen id="ojo" size={19}/> Ojos de la ficha</h3>
+    {!!disponibles.length&&<label className="yq-campo"><span>Vincular un poder ocular</span><select value="" onChange={e=>{
+      const poder=disponibles.find(c=>c.id===e.target.value);
+      if(poder)onChange(lados,{id:poder.id,tipo:poder.tipo_creacion==='pasiva'?'pasiva':'habilidad'});
+    }}><option value="">Elige una creación</option>{disponibles.map(c=><option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
+    {poderes.filter(c=>vinculados.has(c.id)).map(c=><Fichas key={c.id} etiqueta={c.nombre} tono="arcano"
+      opciones={[{valor:'creacion',nombre:heredadas.includes(c.id)?'Heredado':'Según la creación'},...LADOS_OCULARES]} valor={lados[c.id]||'creacion'} onChange={lado=>{
+        const siguientes={...lados};
+        if(lado==='creacion')delete siguientes[c.id];else siguientes[c.id]=lado as LadoOcular;
+        onChange(siguientes);
+      }}/>)}
+    {!poderes.length&&<p className="yq-nota">Crea una habilidad o pasiva con el módulo Visión para vincularla aquí.</p>}
+  </section>;
+}
 
 export function RutasFicha({nodos,abrir}: {nodos:Nodo[];abrir:(id:string)=>void}) {
   return <nav className="yq-ficha-cartas" aria-label="Nodos conectados">
@@ -78,12 +103,17 @@ type Props={b:Borrador;nodo:Nodo;hijos:Nodo[];ctx:ContextoTaller;patch:(p:Partia
 export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCreacion,editarVariante,regreso,crearPoder}:Props) {
   const v=varianteDeNodo(b,nodo.id);
   const catalogo=activas(ctx);
+  const catalogoOcular=catalogo.filter(c=>!c.personal_de||c.personal_de===b.id);
   const vPatch=(cambios:Partial<VarianteMonstruo>)=>{
     if(v)editarVariante(v.id,cambios);
   };
   const variantes=b.monstruo?.variantes||[];
   const rutas=<RutasFicha nodos={hijos} abrir={abrir}/>;
-  if(nodo.tipo==='ficha')return rutas;
+  if(nodo.tipo==='ficha')return <>{rutas}{b.tipo==='personaje'&&<OjosDeFicha catalogo={catalogoOcular} habilidades={b.habilidades} pasivas={b.pasivas}
+    lados={b.naturalezaVinculo.lados_oculares} onChange={(lados_oculares,vinculo)=>{
+      const campo=vinculo?.tipo==='pasiva'?'pasivas':'habilidades';
+      patch({naturalezaVinculo:{...b.naturalezaVinculo,lados_oculares},...(vinculo?{[campo]:[...b[campo],vinculo.id]}:{})});
+    }}/>}</>;
   if(nodo.tipo==='legado')return <EvolucionLegado linea={b.linea??null} nombre={b.nombre} formasAntiguas={b.formas}
     onChange={linea=>patch({linea})} catalogo={catalogo as OpcionCatalogo[]} atributos={atributosVisibles(b,ctx)}
     etapaSeleccionada={regreso?.tipo==='etapa'?regreso.id:undefined}
@@ -121,6 +151,11 @@ export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCrea
   if(!v)return null;
   if(nodo.tipo==='variante')return <>
     {rutas}
+    <OjosDeFicha catalogo={catalogoOcular} habilidades={v.habilidades} pasivas={v.pasivas} heredadas={[...b.habilidades,...b.pasivas]}
+      lados={v.lados_oculares} onChange={(lados_oculares,vinculo)=>{
+        const campo=vinculo?.tipo==='pasiva'?'pasivas':'habilidades';
+        vPatch({lados_oculares,...(vinculo?{[campo]:[...v[campo],vinculo.id]}:{})});
+      }}/>
     <IdentidadVariante v={v} patch={vPatch} pesoTotal={variantes.reduce((p,x)=>p+x.peso,0)}
       onProcesando={ctx.onProcesandoImagen} onQuitar={()=>{
         quitarVariante(b,v.id,patch);

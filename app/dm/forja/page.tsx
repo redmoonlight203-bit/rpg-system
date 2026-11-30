@@ -18,7 +18,7 @@ import "./forja.css";
 import {supabase} from "../../../lib/supabase";
 import {atributosEfectivos,linaje,type CategoriaBase} from "../../../lib/estadisticas";
 import {validarValoresForja} from "../../../lib/forja";
-import {SLOTS,tipoDe,subcategorias,clasificacionesPara,efectosDe,validarEfectos,validarEquipamiento} from "../../../lib/creacion";
+import {SLOTS,tipoDe,subcategorias,clasificacionesPara,efectosDe,efectoParaForja,validarEfectos,validarEquipamiento} from "../../../lib/creacion";
 import {ForjaOperacion,ForjaInstancias} from "../../../components/ForjaOperacion";
 import {prepararConfiguracionMonstruo,validarMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
 import {validarArtefacto,normalizarArtefacto} from "../../../lib/artefactos";
@@ -35,6 +35,7 @@ import {esMonstruo} from "../../../lib/progresion";
 import {vacio,vinculoVacio,serializarVinculoNaturaleza,type Borrador,type Creacion,type Peticion} from "../../../lib/yunque-borrador";
 import type {AtributoForja,ContextoTaller,NaturalezaCatalogo} from "../../../components/yunque/contexto";
 import {validarHuella} from "../../../lib/huellas-combate";
+import {validarLadosOculares} from '../../../lib/vision';
 import {useDialogo} from "../../../components/Dialogo";
 
 type Atributo=AtributoForja;
@@ -146,6 +147,7 @@ export default function Forja(){
   if(padre?.destino?.tipo==='nivel'&&(b.personal_de||b.alma))return falla('Un poder que se desbloquea por nivel debe ser general y sin vínculo al alma.');
   const configMonstruo=monstruo?prepararConfiguracionMonstruo(b.monstruo,b.equipamiento):null;
   const falloMonstruo=validarMonstruo(configMonstruo,activas as FuenteMonstruo[]);if(falloMonstruo)return falla(falloMonstruo);
+  const falloOcular=validarLadosOculares(b.naturalezaVinculo.lados_oculares);if(falloOcular)return falla(falloOcular);
   const falloArtefacto=b.tipo==="objeto"&&b.artefacto?validarArtefacto(b.artefacto):null;if(falloArtefacto)return falla(falloArtefacto);
   const stats={...b.stats},rangos={...b.rangos};for(const a of disponibles){if(!(a.clave in stats))stats[a.clave]=a.valor_defecto??0;if(!(a.clave in rangos))rangos[a.clave]={min:a.valor_defecto??0,max:a.valor_defecto??0};}
   if(["objeto","habilidad"].includes(b.tipo))for(const clave of tecnicos){delete stats[clave];delete rangos[clave];}
@@ -164,7 +166,7 @@ export default function Forja(){
    if(b.tipo==="personaje" && !b.linea && b.formas.some(f=>!f.nombre.trim()||validarPortada(f.imagen)))throw Error("Revisa el nombre y la imagen de cada forma.");
    const errorLinea=b.tipo==="personaje"?validarLinea(b.linea):null;if(errorLinea)throw Error("Evolución y legado: "+errorLinea);
    const textos=Object.fromEntries(Object.entries(b.textosPoderes||{}).map(([id,t])=>[id,t.trim()]).filter(([,t])=>t));
-   const payload={...(Object.keys(textos).length||creaciones.some(c=>"textos_poderes" in c)?{textos_poderes:textos}:{}),...(niveles||creaciones.some(c=>"niveles_creacion" in c)?{niveles_creacion:niveles||null}:{}),...(b.personal_de||creaciones.some(c=>"personal_de" in c)?{personal_de:b.tipo==="personaje"?null:b.personal_de||null}:{}),formas_historia:b.tipo==="personaje"?(b.linea?aFormasHistoria(b.linea):b.formas):[],...(b.linea||creaciones.some(c=>"linea_evolutiva" in c)?{linea_evolutiva:b.tipo==="personaje"?b.linea||null:null}:{}),icono:b.icono||null,naturaleza_vinculo:serializarVinculoNaturaleza(b),configuracion_monstruo:configMonstruo,...(b.artefacto||creaciones.some(c=>"configuracion_artefacto" in c)?{configuracion_artefacto:b.tipo==="objeto"&&b.artefacto?normalizarArtefacto(b.artefacto):null}:{}),configuracion_invocacion:b.tipo==="habilidad"?b.invocacion:null,requisitos_uso:b.requisitos_uso,consumible:b.tipo==="objeto"&&b.consumible,nombre:b.nombre.trim(),tipo:b.clasificacion,tipo_creacion:b.tipo,descripcion:b.descripcion,historia:b.historia,requisitos:b.requisitos,defectos:b.defectos,imagen_url:b.imagen,es_grupo:mallaActiva,nivel_maximo:b.nivelMaximo,slot_tipo:b.tipo==="objeto"?b.slot:b.tipo==="titulo"?"titulo":"ninguno",stats:mallaActiva?{}:stats,stats_rango:mallaActiva?rangos:{},configuracion_dados:b.efectos,habilidades:b.tipo==="personaje"?b.habilidades:[],pasivas:b.tipo==="personaje"?b.pasivas:[],reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,equipamiento:b.tipo==="personaje"?b.equipamiento:{},ligado_al_alma:b.alma,es_vendible:b.venta,precio_sugerido:b.venta?b.precio:null,ubicacion:b.venta?"mercado":"forja"};
+   const payload={...(Object.keys(textos).length||creaciones.some(c=>"textos_poderes" in c)?{textos_poderes:textos}:{}),...(niveles||creaciones.some(c=>"niveles_creacion" in c)?{niveles_creacion:niveles||null}:{}),...(b.personal_de||creaciones.some(c=>"personal_de" in c)?{personal_de:b.tipo==="personaje"?null:b.personal_de||null}:{}),formas_historia:b.tipo==="personaje"?(b.linea?aFormasHistoria(b.linea):b.formas):[],...(b.linea||creaciones.some(c=>"linea_evolutiva" in c)?{linea_evolutiva:b.tipo==="personaje"?b.linea||null:null}:{}),icono:b.icono||null,naturaleza_vinculo:serializarVinculoNaturaleza(b),configuracion_monstruo:configMonstruo,...(b.artefacto||creaciones.some(c=>"configuracion_artefacto" in c)?{configuracion_artefacto:b.tipo==="objeto"&&b.artefacto?normalizarArtefacto(b.artefacto):null}:{}),configuracion_invocacion:b.tipo==="habilidad"?b.invocacion:null,requisitos_uso:b.requisitos_uso,consumible:b.tipo==="objeto"&&b.consumible,nombre:b.nombre.trim(),tipo:b.clasificacion,tipo_creacion:b.tipo,descripcion:b.descripcion,historia:b.historia,requisitos:b.requisitos,defectos:b.defectos,imagen_url:b.imagen,es_grupo:mallaActiva,nivel_maximo:b.nivelMaximo,slot_tipo:b.tipo==="objeto"?b.slot:b.tipo==="titulo"?"titulo":"ninguno",stats:mallaActiva?{}:stats,stats_rango:mallaActiva?rangos:{},configuracion_dados:b.efectos.map(efectoParaForja),habilidades:b.tipo==="personaje"?b.habilidades:[],pasivas:b.tipo==="personaje"?b.pasivas:[],reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,equipamiento:b.tipo==="personaje"?b.equipamiento:{},ligado_al_alma:b.alma,es_vendible:b.venta,precio_sugerido:b.venta?b.precio:null,ubicacion:b.venta?"mercado":"forja"};
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("Inicia sesión para guardar.");
    const resultado=await clasificarForja(session.access_token,{tipo:b.tipo,clasificacion:b.clasificacion,stats:valoresBorrador(b,true),efectos:payload.configuracion_dados,reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,habilidades:payload.habilidades,pasivas:payload.pasivas,equipamiento:payload.equipamiento,slot:b.slot,consumible:b.consumible,id:b.id,nombre:b.nombre});

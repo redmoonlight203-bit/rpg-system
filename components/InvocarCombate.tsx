@@ -13,7 +13,7 @@ import {normalizarHuella} from '../lib/huellas-combate';
 import type {CategoriaBase} from '../lib/estadisticas';
 import type {InvocacionEditor} from "./EditorInvocacion";
 
-export type CreacionCatalogo=PiezaCatalogo&{naturaleza_vinculo?:{huella?:unknown}|null;configuracion_monstruo?:ConfiguracionMonstruo|null};
+export type CreacionCatalogo=PiezaCatalogo&{naturaleza_vinculo?:{huella?:unknown;lados_oculares?:import('../lib/vision').LadosOculares}|null;configuracion_monstruo?:ConfiguracionMonstruo|null};
 export type DatosInvocacion={catalogo:CreacionCatalogo[];atributos:{clave:string;etiqueta:string}[];categorias:CategoriaBase[]};
 const NEGATIVOS=["iniciativa","salvacion","bono_impacto","dano"];
 const campo="w-full rounded border border-neutral-700 bg-well p-2 text-sm";
@@ -41,7 +41,7 @@ export async function materializarInvocacion({combate,actorId,habilidad,propuest
   if(r.error)throw Error(r.error.message);
   const base=r.data as Parameters<typeof incorporarInvocacion>[3]&{configuracion:{bonos_equipamiento?:Record<string,number>;huella?:unknown}};
   const nivel=estadisticas(actor).nivel||1;
-  const configuracion={...base.configuracion,huella:normalizarHuella(origen.naturaleza_vinculo?.huella??base.configuracion?.huella),...(origen.imagen_url?{imagen_url:origen.imagen_url}:{})};
+  const configuracion={...base.configuracion,lados_oculares:origen.naturaleza_vinculo?.lados_oculares??base.configuracion.lados_oculares,huella:normalizarHuella(origen.naturaleza_vinculo?.huella??base.configuracion?.huella),...(origen.imagen_url?{imagen_url:origen.imagen_url}:{})};
   if(origen.tipo&&esMonstruo(datos.categorias,origen.tipo)){
    const bonos=base.configuracion.bonos_equipamiento||{};
    const statsSinEquipo=base.configuracion.stats_base||Object.fromEntries(Object.entries(base.stats).map(([k,v])=>[k,v-(bonos[k]||0)]));

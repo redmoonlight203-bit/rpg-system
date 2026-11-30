@@ -98,7 +98,8 @@ type Personaje = {
   monstruo?:boolean;
   equipamiento?:Record<string,string>;
 
-  naturaleza_vinculo?:{huella?:unknown}|null;
+  naturaleza_vinculo?:{huella?:unknown;lados_oculares?:import("../../../lib/vision").LadosOculares}|null;
+  forja_origen_id?:string|null;
   balance_ipe?:number|null;
   imagen_url?:string;
   configuracion_monstruo?:ConfiguracionMonstruo|null;
@@ -473,7 +474,7 @@ export default function CampoCombate() {
           .limit(20),
         supabase
           .from("personajes")
-          .select("id,nombre,atributos,nivel,es_companero,party_activo")
+          .select("id,nombre,atributos,nivel,es_companero,party_activo,forja_origen_id")
           .eq("estado_aprobacion", "aprobado")
           .eq("estado_vida", "vivo")
           .or("es_companero.eq.false,party_activo.eq.true")
@@ -492,6 +493,7 @@ export default function CampoCombate() {
           nivel: x.nivel || 1,
           stats: x.atributos || {},
           origen: "jugador" as const,
+          forja_origen_id: x.forja_origen_id,
         })),
         ...(p.data || []).map((x) => ({...x,monstruo:esMonstruo(categorias.data||[],x.tipo),origen:"forja" as const})),
       ]);
@@ -609,7 +611,12 @@ export default function CampoCombate() {
         if(r.error)throw Error(r.error.message);
         const fuentes=r.data as Preparado[];
         if(!Array.isArray(fuentes))throw Error('No se pudo preparar la party.');
-        const next=agregarParty(c,fuentes,bando);
+        const conOjos=fuentes.map(f=>{
+          const jugador=catalogo.find(x=>x.origen==='jugador'&&x.id===String(f.personaje_id));
+          const lados=catalogo.find(x=>x.origen==='forja'&&x.id===jugador?.forja_origen_id)?.naturaleza_vinculo?.lados_oculares;
+          return lados?{...f,configuracion:{...f.configuracion,lados_oculares:lados}}:f;
+        });
+        const next=agregarParty(c,conOjos,bando);
         if(next===c){setResumen('Todos los integrantes de esta party ya están en el campo.');return;}
         await guardar(next);
         const nuevos=next.miembros.filter(m=>!c.miembros.some(x=>x.id===m.id));
@@ -631,7 +638,8 @@ export default function CampoCombate() {
           const r=await supabase.rpc('combate_preparar_jugador',{p_personaje:vinculo.data.id});
           if(r.error)throw Error(r.error.message);
           const ficha=r.data as Preparado;
-          const next=agregarParty(c,[ficha],bando);
+          const lados=plantilla.naturaleza_vinculo?.lados_oculares;
+          const next=agregarParty(c,[lados?{...ficha,configuracion:{...ficha.configuracion,lados_oculares:lados}}:ficha],bando);
           if(next===c){setResumen(`${ficha.nombre} ya está en el campo.`);return;}
           await guardar(next);
           mostrarIniciativa(next.miembros[next.miembros.length-1]);
@@ -665,6 +673,7 @@ export default function CampoCombate() {
         ...f.configuracion,
         ...(plantilla.imagen_url?{imagen_url:plantilla.imagen_url}:{}),
         huella:normalizarHuella(plantilla.naturaleza_vinculo?.huella??f.configuracion.huella),
+        lados_oculares:plantilla.naturaleza_vinculo?.lados_oculares??f.configuracion.lados_oculares,
         stats_base:{...(f.configuracion.stats_base||f.stats),...escaladas,nivel},
        }};
        const baseDelNivel=copia.configuracion.stats_base!;
@@ -727,7 +736,7 @@ export default function CampoCombate() {
     accionElegida = lista.find((a) => a.id === elegida),
     efecto = accionElegida?.efecto,
     // La barra y el tablero se habilitan según el presupuesto de la acción elegida (la guardia gasta la principal).
-    puedeAccion = !!actor && accionUsableAhora(accionElegida?.presupuesto, actor, restante),
+    puedeAccion = !!actor && accionUsableAhora(accionElegida?.presupuesto, actor, restante, accionElegida?.ocular),
     destino = c.miembros.some((m) => m.id === objetivo)
       ? objetivo
       : "";
@@ -763,7 +772,8 @@ export default function CampoCombate() {
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input,select,textarea,button,summary"))) return;
       const index = "qwer".indexOf(event.key.toLowerCase());
       const a = index >= 0 ? opciones[index] : undefined;
-      if (!a || actor.cooldowns[a.id] || !accionUsableAhora(lista.find((x) => x.id === a.id)?.presupuesto, actor, restante)) return;
+      const accion=lista.find(x=>x.id===a?.id);
+      if(!a||(accion?.ocular!=='cerrar'&&actor.cooldowns[a.id])||!accionUsableAhora(accion?.presupuesto,actor,restante,accion?.ocular))return;
       const e = a.efecto;
       if (e && (phDisponibles(actor) < e.coste_ph || (!forzar && (e.coste_fatiga || 0) > 0 && (actor.agotado || actor.fatiga + (e.coste_fatiga || 0) > (estadisticas(actor).fatiga || 0))))) return;
       event.preventDefault();
@@ -1382,7 +1392,7 @@ export default function CampoCombate() {
             ))}
           </div>
           </details>
-          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados?.length?c.evento_visual.dados:roll?.dados} tiradaId={c.evento_visual?.dados?.length?c.evento_visual.id:roll?.id} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
+          <>{c.fase==='en_curso'&&actor&&<BarraCombate restante={restante||undefined} onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))} actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}} acciones={lista.map(a=>({...a,enfriamiento:a.ocular==='cerrar'?0:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))} seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}} onResolver={id=>void resolver(undefined,{accion:id})} onPasar={()=>{setModoMovimiento(false);void avanzar();}} onInventario={()=>void abrirEquipoActual()} consumibles={consumibles} onConsumible={id=>void usarConsumible(id)} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):c.miembros.find(m=>m.id===destino)?.nombre} puede={actor.vida>0} ocupado={bloqueado} moviendo={modoMovimiento} onMovimiento={()=>setModoMovimiento(v=>!v)} movimiento={movimientoRestante(actor)} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados?.length?c.evento_visual.dados:roll?.dados} tiradaId={c.evento_visual?.dados?.length?c.evento_visual.id:roll?.id} resultado={c.evento_visual?.resultado||flotante?.texto}/>}
           {c.fase === "preparacion" && <details className="battle-action battle-options"><summary>Opciones del encuentro</summary>            <label className="battle-rule">
               Regla de armadura
               <select

@@ -15,7 +15,7 @@ import {Fichas,Rueda,type Opcion} from '../Controles';
 import {SelectorRegla} from '../../SelectorRegla';
 import EditorEstadoAccion from './EditorEstadoAccion';
 import {reaccionDe} from '../../../lib/combate';
-import {tipoDe,type Efecto} from '../../../lib/creacion';
+import {nuevaImitacionOcular,tipoDe,type Efecto} from '../../../lib/creacion';
 import {linaje} from '../../../lib/estadisticas';
 import type {ContextoTaller} from '../contexto';
 import type {EditorNodoProps} from './EditorAccion';
@@ -82,7 +82,12 @@ export default function EditorModulo({b,nodo,operar,ctx,avisar,onAnimacion}:Prop
     </div>
    </div>;
   }
-  case 'vision':return e.vision?<EditorVision vision={e.vision} efecto={e} onChange={vision=>patch({vision})}/>:null;
+  case 'vision':return e.vision?<EditorVision vision={e.vision} efecto={e} onChange={vision=>patch({vision})}
+   onCrearImitacion={b.efectos.some(a=>a.aprendizaje?.requiere_ojo)?undefined:()=>{
+    if(b.efectos.length>=20){avisar('Esta creación ya tiene el máximo de 20 acciones.');return;}
+    operar({op:'pegar',padre:'nucleo',fragmento:{tipo:'accion',datos:nuevaImitacionOcular()}});
+    avisar('Acción de imitación añadida. Selecciónala en el lienzo para ajustar su coste y dificultad.');
+   }}/>:null;
   case 'zona':return e.zona?<EditorZona zona={e.zona} onChange={zona=>patch({zona})}/>:null;
   case 'manifestacion':return e.manifestacion?<EditorManifestacion valor={e.manifestacion} onChange={manifestacion=>patch({manifestacion,tablero:{alcance:manifestacion.alcance_separar,forma:'individual',tamano:0,afecta:'todos'},efecto:'desplazamiento'})}/>:null;
   case 'remoto':return e.remoto?<EditorAccionRemota valor={e.remoto} onChange={remoto=>patch({remoto})}/>:null;

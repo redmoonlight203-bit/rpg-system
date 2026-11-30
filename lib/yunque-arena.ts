@@ -71,9 +71,10 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   // Solo lo que sigue en La Creación (aprobado): lo archivado se omite, como en el grafo.
   const buscar=(cid:string)=>ctx.creaciones.find(c=>c.id===cid&&vigente(c));
   config.huella=normalizarHuella(b.huella);
+  config.lados_oculares=b.naturalezaVinculo.lados_oculares;
   config.raza=b.clasificacion;config.linaje_raza=ctx.linaje;
   config.habilidades=b.habilidades.map(buscar).filter((c):c is PiezaArena=>!!c).map(fuenteObjeto);
-  config.pasivas=b.pasivas.map(buscar).filter((c):c is PiezaArena=>!!c).map(c=>({id:c.id,nombre:c.nombre,requisitos_uso:c.requisitos_uso,reglas:c.reglas_pasivas||[],reglas_motor:c.reglas||[],inmunidades:inmunidadesPasiva(c.configuracion_dados)}));
+  config.pasivas=b.pasivas.map(buscar).filter((c):c is PiezaArena=>!!c).map(c=>({id:c.id,nombre:c.nombre,efectos:c.configuracion_dados,requisitos_uso:c.requisitos_uso,reglas:c.reglas_pasivas||[],reglas_motor:c.reglas||[],inmunidades:inmunidadesPasiva(c.configuracion_dados)}));
   config.pasivas.push(...ctx.raciales||[]);
   const equipo:Record<string,Fuente>={};
   for(const [slot,cid] of Object.entries(b.equipamiento||{})){const c=cid?buscar(cid):undefined;if(c)equipo[slot]=fuenteObjeto(c);}

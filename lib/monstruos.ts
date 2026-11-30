@@ -4,8 +4,9 @@ import {faltantesRequisitos,type Fuente,type Config} from './combate';
 import {huellaValida,type Huella} from './huellas-combate';
 import type {Rango} from './forja';
 import {resolverNiveles,type NivelesCreacion} from './niveles-creaciones';
+import {validarLadosOculares,type LadosOculares} from './vision';
 export type EquipoMonstruo={modo:'catalogo'|'generado';probabilidad?:number;opciones:string[];nombre?:string;dos_manos?:boolean;rangos?:Record<string,Rango>;dados?:number;caras?:number};
-export type VarianteMonstruo={id:string;nombre:string;peso:number;imagen_url?:string;huella?:Huella;bonos:Record<string,number>;habilidades:string[];pasivas:string[];equipamiento:Record<string,EquipoMonstruo>};
+export type VarianteMonstruo={id:string;nombre:string;peso:number;imagen_url?:string;huella?:Huella;lados_oculares?:LadosOculares;bonos:Record<string,number>;habilidades:string[];pasivas:string[];equipamiento:Record<string,EquipoMonstruo>};
 export type ConfiguracionMonstruo={variantes:VarianteMonstruo[];probabilidades_equipo?:Record<string,number>};
 export type EquipoForzado = Record<string,string>;
 export const EQUIPO_BASE = 'base';
@@ -30,6 +31,7 @@ export function validarMonstruo(config:ConfiguracionMonstruo|null|undefined,cata
   if(!v.id||ids.has(v.id)||!v.nombre.trim()||v.nombre.length>100)return 'Cada variante necesita nombre e identificador únicos.';ids.add(v.id);
   if(v.imagen_url){const error=validarPortada(v.imagen_url);if(error)return `${v.nombre}: ${error}`;}
   if(v.huella!==undefined&&!huellaValida(v.huella))return 'La huella de variante debe usar dimensiones enteras válidas.';
+  const falloOcular=validarLadosOculares(v.lados_oculares);if(falloOcular)return falloOcular;
   if(!Number.isFinite(v.peso)||v.peso<=0||v.peso>1000)return 'El peso de aparición debe estar entre 1 y 1000.';
   if(Object.entries(v.bonos).some(([k,n])=>['nivel','exp_total','experiencia'].includes(k)||!Number.isFinite(n)||Math.abs(n)>1000000))return 'Ajustes de estadísticas inválidos.';
   for(const [tipo,lista] of [['habilidad',v.habilidades],['pasiva',v.pasivas]] as const){if(lista.length>20||new Set(lista).size!==lista.length||lista.some(id=>!catalogo.some(c=>c.id===id&&c.tipo_creacion===tipo)))return 'Hay poderes repetidos o no disponibles en una variante.';}
@@ -147,6 +149,7 @@ export function prepararVariante<T extends PreparadoMonstruo>(
  return {...copia,nombre:`${f.nombre} · ${variante.nombre}`,configuracion:{
   ...copia.configuracion,...(variante.imagen_url?{imagen_variante:variante.imagen_url,imagen_url:variante.imagen_url}:{}),
   ...(variante.huella?{huella:{...variante.huella}}:{}),habilidades,pasivas,
+  ...(variante.lados_oculares?{lados_oculares:{...copia.configuracion.lados_oculares,...variante.lados_oculares}}:{}),
  }};
 }
 

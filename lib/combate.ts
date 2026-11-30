@@ -1,6 +1,6 @@
 import {resolverNiveles,type EventoNivel,type ProgresionCombate} from './niveles-creaciones';
 import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla} from './patron-area';
-import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
+import {huellaDe,casillasHuella,claveHuella,centroHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
 import type {ConfiguracionVFX} from "./vfx";
 import type {GeometriaVFX} from "./secuencia-vfx";
 import {activarTransformacion,cambiarEtapaTransformacion,terminarTransformacion,avanzarTurnoTransformacion,danarTransformado,forzarPosesion,type TransformacionActiva,type DefinicionTransformacion} from "./transformaciones";
@@ -24,7 +24,7 @@ import {casillasSegmento,casillasCorredor,filtrarParidad,opuesta,claveCasilla,si
 export {describirConcepto};
 import {tipoAnimacionArma} from "./animaciones-armas";
 import {esqueletoBase,type Esqueleto} from "./esqueletos";
-import {direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,VECTOR_DIRECCION,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
+import {direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,VECTOR_DIRECCION,dentroCampoOcular,revelaPH,dadosOculares,parOcular,type LadoOcular,type LadosOculares,type ParOcular,type CampoOcular,type PremioOcular,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
 export type RequisitosUso={razas?:string[];minimos?:Record<string,number>;nivel_minimo?:number;habilidades?:string[];desbloqueo_automatico?:boolean;
  /** Clanes (cualquiera de la lista). Se comprueban al heredar: el servidor entrega y retira la copia. */
  clanes?:string[];
@@ -77,6 +77,7 @@ export type Fuente = {
   reglas_pasivas?: ReglaPasiva[];
 };
 export type Config = {
+  lados_oculares?: LadosOculares;
   progresion?: ProgresionCombate;
   huella?: Huella;
   imagen_variante?: string;
@@ -116,6 +117,7 @@ export type Combatiente = {
   ultima_defensa?:{id:string;animacion:string};
   recursos_especiales?:Record<string,number>;
   hechizos_observados?:Record<string,string>;
+  tecnicas_vistas_con_ojo?:Record<string,string>;
   hechizos_aprendidos?:string[];
   ronda_asistida?:number;
   rondas_reacciones?:Record<string,number>;
@@ -207,6 +209,8 @@ export type Combatiente = {
     atributo?: string;
     /** Ojo abierto (primitiva «Visión»). */
     vision?: Vision;
+    /** Fuente que abrió el ojo, incluso si otro efecto usa el mismo identificador. */
+    fuente_vision?: string;
     /** Definición creada en el Yunque (los estados del catálogo se resuelven por `tipo`). */
     def?: DefinicionEstado;
     /** Quién lo causó: huir de él, no atacarlo, o controlar al afectado. */
@@ -218,10 +222,12 @@ export type Combatiente = {
   }[];
 };
 export type CambioVida = {id:string;delta:number};
+export type CambioVidaOculto = {id:string;curacion:boolean};
 export type MovimientoVisual = {id:string;desde:Posicion;hasta:Posicion;tipo?:"dash"|"salto"|"teletransporte"|"carrera"|"forzado"};
 /** `golpe`: capa de un potenciador que espera al impacto de la técnica en esa casilla. */
 export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number;golpe?:boolean};
-export type EventoVisual = {emisor?:string;action_id?:string;secuencia?:number;recibido_en?:number;creado_en?:number;vfx?:ConfiguracionVFX;geometria_vfx?:GeometriaVFX;movimientos?:MovimientoVisual[];transformaciones?:AparicionVisual[];activaciones?:AparicionVisual[];area?:Posicion[];id:string;nombre:string;dados:{caras:number;valor:number}[];resultado?:string;cambios_vida?:CambioVida[];animacion?:Efecto["animacion"];arma_visual?:import('./animaciones-armas').TipoAnimacionArma;esqueleto?:import('./esqueletos').Esqueleto;desde?:Posicion;hasta?:Posicion};
+export type AperturaOcular = {id:string;ojos:ParOcular};
+export type EventoVisual = {aperturas_oculares?:AperturaOcular[];emisor?:string;action_id?:string;secuencia?:number;recibido_en?:number;creado_en?:number;vfx?:ConfiguracionVFX;geometria_vfx?:GeometriaVFX;movimientos?:MovimientoVisual[];transformaciones?:AparicionVisual[];activaciones?:AparicionVisual[];area?:Posicion[];id:string;nombre:string;dados:{caras:number;valor:number}[];resultado?:string;cambios_vida?:CambioVida[];cambios_vida_ocultos?:CambioVidaOculto[];animacion?:Efecto["animacion"];arma_visual?:import('./animaciones-armas').TipoAnimacionArma;esqueleto?:import('./esqueletos').Esqueleto;desde?:Posicion;hasta?:Posicion};
 export type Combate = {
   reaccion_pendiente?:SolicitudReaccion;
   /** Invocación pedida por un jugador: la valida y la materializa la pantalla del GM (sin clics). No se paga hasta entonces. */
@@ -253,6 +259,7 @@ export type Combate = {
 };
 export type Accion = {
   progreso_id?: string;
+  ocular?: 'abrir'|'cerrar'|'libre';
   ilustracion?: { forja_id?: string; imagen_url?: string };
   invocacion?: Fuente;
   regla_detalle?: Regla;
@@ -295,7 +302,8 @@ export type TipoPresupuesto='principal'|'adicional'|'legendaria';
 export type SolicitudInvocacion={id:string;actor:string;habilidad:string;ronda:number;propuesta?:import("./invocaciones").PropuestaInvocacion};
 export type PresupuestoAcciones=Record<TipoPresupuesto,number>;
 /** ¿Puede ejecutarse ahora una acción de este presupuesto? La principal sigue su regla de siempre; adicional y legendaria dependen de lo que quede de su propio presupuesto (antes o después de la principal). */
-export function accionUsableAhora(presupuesto:TipoPresupuesto|undefined,m:{accion_usada:boolean;rafaga?:{restantes:number}},restante?:Partial<PresupuestoAcciones>|null):boolean{
+export function accionUsableAhora(presupuesto:TipoPresupuesto|undefined,m:{accion_usada:boolean;rafaga?:{restantes:number}},restante?:Partial<PresupuestoAcciones>|null,ocular?:Accion['ocular']):boolean{
+  if(ocular==='cerrar'||ocular==='libre')return true;
   const t=presupuesto||'principal';
   return t==='principal'?accionDisponible(m):(restante?.[t]||0)>0;
 }
@@ -533,8 +541,10 @@ export function estadisticas(m: Combatiente) {
         s[k] = (s[k] || 0) + v;
         if (r.id==='kuro_sangre_mutada' && k==='bono_impacto') impactoMutacion=Math.max(impactoMutacion,v);
       }
-  for (const e of m.estados)
+  for (const e of m.estados) if(!e.vision)
     for (const [k, v] of Object.entries(e.bonos || {})) s[k] = (s[k] || 0) + v;
+  if(m.transformacion||m.estados.some(e=>e.vision))for(const {vision} of visionesActivas(m))
+    for(const [k,v] of Object.entries(vision.bonos||{}))s[k]=(s[k]||0)+v;
   for (const mod of m.motor?.modificadores || [])
     for (const cambio of mod.cambios) {
       // Sangre Mutada y Versatilidad comparten la precisión de adaptación humana.
@@ -707,9 +717,10 @@ export function inmunidadesDe(m: Combatiente): Inmunidad[] {
   return r;
 }
 const NATURALEZA_DANO: Record<string, string[]> = { magica: ['magica', 'magico'], fisica: ['fisica', 'fisico'], natural: ['natural'] };
+const naturalezaDe=(e:Efecto)=>e.naturaleza&&e.naturaleza!=='automatica'?e.naturaleza:(e.coste_ph||0)>0?'magica':'fisica';
 /** Tipos de daño que una inmunidad puede reconocer: elemento, tipo de daño y naturaleza. */
 export function candidatoDano(e: Efecto, elemento?: string): CandidatoInmunidad {
-  const nat = e.naturaleza && e.naturaleza !== 'automatica' ? e.naturaleza : (e.coste_ph || 0) > 0 ? 'magica' : 'fisica';
+  const nat = naturalezaDe(e);
   const tipos = [elemento || elementoDe(e), norm(e.tipo_dano || ''), ...(NATURALEZA_DANO[nat] || [])].filter(t => t && t !== 'ninguno');
   return { clase: 'dano', tipos, categoria: e.categoria, subcategoria: e.subcategoria };
 }
@@ -815,7 +826,7 @@ function accionesDePasivas(m:Combatiente):Fuente[]{
   return pasivasAplicables(m).flatMap(p=>{
     const nivel=nivelDeCopia(m,p.id);
     const efectos=efectosDeNivel(p.efectos||nivel?.plantilla?.efectos||[],nivel);
-    return efectos.length?[{id:p.id,nombre:p.nombre,stats:{},efectos}]:[];
+    return efectos.length?[{id:p.id,forja_id:p.forja_id,nombre:p.nombre,stats:{},efectos}]:[];
   });
 }
 function efectosConReaccion(m:Combatiente):Efecto[]{
@@ -1313,6 +1324,7 @@ function registrar(c: Combate, fn: () => Combate, rng:RNG=dadoSeguro, autor:stri
   let n = fn();
   for(const m of n.miembros)delete m.reduccion_reaccion;
   if(c.fase==='en_curso'&&n.fase==='en_curso'){barrerCables(c,n,rng);muertesCercanas(c,n,rng);reconciliarManifestaciones(n,rng);}
+  if(n.fase==='en_curso')for(const m of n.miembros)sincronizarVisiones(m);
   if(c.fase==='en_curso'){
     for(const m of n.miembros){
       const anterior=c.miembros.find(x=>x.id===m.id);
@@ -1469,6 +1481,14 @@ function basico(): Efecto {
     coste_ph: 0,
   };
 }
+function ataqueArma(m:Combatiente){
+ const equipo=piezas(m);
+ for(const slot of ['mano_der','mano_izq']){
+  const pieza=equipo[slot];
+  const efecto=slot!==m.separado?.slot&&pieza?.efectos?.find(e=>e.efecto==='dano'&&e.vision?.modo!=='abrir'&&!e.solo_pasivo&&!reaccionDe(normalizarReaccion(e))&&visibleRemoto(m,e));
+  if(pieza&&efecto)return {slot,pieza,efecto};
+ }
+}
 export function acciones(m: Combatiente) {
   const lista: Omit<Accion,'presupuesto'>[] = [];
   if(m.transformacion&&!m.transformacion.descontrolada)lista.push({id:'volver_forma',nombre:'Volver a la forma original',efecto:{...basico(),efecto:'transformacion'},enfriamiento:0});
@@ -1487,11 +1507,11 @@ export function acciones(m: Combatiente) {
       enfriamiento: 0,
     });
   else {
-    const equipo=piezas(m);
-    if(m.separado)delete equipo[m.separado.slot];
-    const ataqueArma=(p:Fuente|undefined)=>p?.efectos?.find(e=>e.efecto==='dano'&&!e.solo_pasivo&&!reaccionDe(normalizarReaccion(e))&&visibleRemoto(m,e));
-    const p = [equipo.mano_der,equipo.mano_izq].find(ataqueArma);
-    if (p) lista.push({id:'ataque',nombre:`Atacar con ${p.nombre}`,efecto:ataqueArma(p)!,enfriamiento:0,ilustracion:ilustracionFuente(p),progreso_id:m.configuracion.progresion?.copias[p.id||'']?p.id:undefined});
+    const arma=ataqueArma(m);
+    if(arma){
+      const {pieza,efecto}=arma;
+      lista.push({id:'ataque',nombre:`Atacar con ${pieza.nombre}`,efecto,enfriamiento:0,ilustracion:ilustracionFuente(pieza),progreso_id:m.configuracion.progresion?.copias[pieza.id||'']?pieza.id:undefined});
+    }
     else if (manosParaDesarmado(m)>0||conceptosDe(m).desarmado.requiere_mano===false) lista.push({id:'ataque',nombre:conceptosDe(m).desarmado.nombre,efecto:desarmadoDe(m),enfriamiento:0});
   }
   if (!m.manifestacion && (m.arma || lista.some(a=>a.id==='ataque'&&a.efecto.id!=='basico')) && (manosParaDesarmado(m)>0||conceptosDe(m).desarmado.requiere_mano===false))
@@ -1538,10 +1558,15 @@ export function acciones(m: Combatiente) {
    if(d&&m.transformacion?.definicion_id===d.id){const i=d.etapas.findIndex(e=>e.id===m.transformacion?.etapa_id);return {...a,nombre:i<d.etapas.length-1?'Avanzar a '+d.etapas[i+1].nombre:a.nombre,efecto:{...a.efecto,coste_ph:0,coste_fatiga:0},bloqueada:i===d.etapas.length-1?'Ya está en la última etapa.':d.etapas[i+1]?.descontrolada?'Esta fase requiere fallar la salvación de posesión.':undefined};}
    if(d&&(m.transformacion||m.transformaciones_usadas?.includes(d.id)))return {...a,bloqueada:m.transformacion?'Otra transformación está activa.':'Ya utilizada en este encuentro.'};
    const efecto=enFormaGratis(m,a.efecto) ? {...a.efecto,coste_ph:0} : a.efecto;
+   const vision=efecto.vision;
+   if(vision?.modo==='abrir'&&estadoDeVision(m,claveVisionDeAccion(m,a),efecto.id,vision))
+    return {...a,ocular:'cerrar',nombre:'Cerrar '+vision.nombre,efecto:{...efecto,coste_ph:0,coste_fatiga:0},enfriamiento:0,bloqueada:undefined};
    if(vozNiega(m.voz_artefacto,a))return {...a,efecto:conAlcance(efecto,a.nombre),bloqueada:'La voz del artefacto te lo niega.'};
+   if(vision?.modo==='abrir')
+    return {...a,ocular:vision.sin_accion?'libre':'abrir',nombre:'Abrir '+vision.nombre,efecto};
    const conTablero=conAlcance(efecto,a.nombre),pots=rasgos.length&&efecto.efecto==='dano'?potenciadoresDisponibles(m,conTablero,rasgos):[];
    return {...a,efecto:conTablero,...(pots.length?{potenciadores:pots}:{})};
-  }).map(a=>a.efecto.usos_encuentro&&(m.usos_accion?.[a.id]||0)>=a.efecto.usos_encuentro?{...a,bloqueada:a.bloqueada||'Sin usos en este encuentro.'}:a);
+  }).map(a=>a.ocular!=='cerrar'&&a.efecto.usos_encuentro&&(m.usos_accion?.[a.id]||0)>=a.efecto.usos_encuentro?{...a,bloqueada:a.bloqueada||'Sin usos en este encuentro.'}:a);
 }
 /** Una acción ligada a una manifestación solo aparece en quien puede usarla ahora (unido o separado). */
 export function visibleRemoto(m:Pick<Combatiente,'manifestacion'|'separado'>,e:Efecto):boolean{
@@ -1797,18 +1822,20 @@ function actuarInterno(
   autonomo = false,
   potenciadores: EleccionPotenciador[] = [],
 ) {
+  const actor=c.miembros.find(m=>m.id===actorId);
+  const accion=actor&&acciones(actor).find(v=>v.id===accionId);
   const base=(entrada:Combate,fueraDeTurno=false)=>{
     const origen=entrada.miembros.find(m=>m.id===actorId);
-    const fuente=origen?.configuracion.progresion&&!origen.rafaga?acciones(origen).find(a=>a.id===accionId)?.progreso_id:undefined;
+    const fuente=origen?.configuracion.progresion&&!origen.rafaga&&accion?.ocular!=='cerrar'?accion?.progreso_id:undefined;
     const n=actuarBase(entrada,actorId,accionId,objetivoId,rng,forzar,centro,autonomo,potenciadores,fueraDeTurno);
     if(fuente)progresar(n,n.miembros.find(m=>m.id===actorId)!,'uso',fuente);
     return n;
   };
   if(accionId.startsWith(PREFIJO_INVOCAR))throw Error('La invocación se elige en su ventana.');
-  const actor=c.miembros.find(m=>m.id===actorId);
   // El turno automático de una criatura descontrolada no lleva cuentas de presupuesto.
   if(!actor||autonomo)return base(c);
-  const tipo=/^(hab|equipo):/.test(accionId)?acciones(actor).find(v=>v.id===accionId)?.presupuesto||'principal':'principal';
+  if(accion?.ocular==='cerrar'||accion?.ocular==='libre')return base(c);
+  const tipo=/^(hab|equipo):/.test(accionId)?accion?.presupuesto||'principal':'principal';
   if(tipo==='principal'){
     if(!actor.accion_usada&&presupuestoRestante(c,actor).principal<=0)throw Error('No le quedan acciones principales este turno.');
     const n=base(c),a=n.miembros.find(m=>m.id===actorId);
@@ -1845,8 +1872,8 @@ function actuarBase(
   if (n.fase !== "en_curso" || (!fueraDeTurno && n.actual !== actorId) || !a || !combatienteActivo(a))
     throw Error("Solo puede actuar el personaje de turno.");
   if(a.transformacion?.descontrolada&&!autonomo)throw Error('La criatura está fuera de control: su turno es automático.');
-  const ojo=accionId.startsWith('hab:')||accionId.startsWith('equipo:')?acciones(a).find(v=>v.id===accionId):undefined;
-  if(ojo?.efecto.vision?.modo==='abrir')return abrirOjo(n,a,ojo);
+  const ojo=acciones(a).find(v=>v.id===accionId);
+  if(ojo?.efecto.vision?.modo==='abrir')return abrirOjo(n,a,ojo,rng);
   // Ráfaga a medias: solo se puede seguir disparando (o moverse, que no pasa por aquí).
   const continua=!!a.rafaga&&a.rafaga.restantes>0;
   if(continua&&accionId!==a.rafaga!.accion)throw Error(`Ráfaga en curso (${a.rafaga!.nombre}): dispara de nuevo o muévete.`);
@@ -1882,7 +1909,7 @@ function actuarBase(
     a.accion_usada = true;
     return n;
   }
-  const act = acciones(a).find((v) => v.id === accionId);
+  const act = ojo;
   if (act && vozNiega(a.voz_artefacto, act)) throw Error('La voz del artefacto te lo niega.');
   if (!act) throw Error("La acción no existe.");
   if (act.efecto.usos_encuentro && (a.usos_accion?.[act.id] || 0) >= act.efecto.usos_encuentro && !a.rafaga) throw Error("Sin usos en este encuentro.");
@@ -2136,7 +2163,8 @@ function actuarBase(
   // Misma frase que la vista previa del menú de potenciadores: lo previsto y lo registrado coinciden.
   if (potenciadores.length) log(n, `Técnica potenciada: ${describirPotenciado(e.nombre || act.nombre, e, extra)}.`);
   eventoRecurso(n, a, "usar_etiqueta", etiquetasDe(e));
-  if(e.vision?.modo==='con_accion')activarVision(n,a,e);
+  if(e.vision?.modo==='con_accion')activarVision(n,a,e,claveVisionDeAccion(a,act));
+  if(!continua&&!e.aprendizaje)registrarLecturaOcular(n,a,accionId,act.efecto,posiciones);
   if(dash&&centro){
     for(const m of n.miembros)m.posicion=posiciones[m.id];
     a.posicion={...centro};aplicarTerreno(n,a,rng);
@@ -2153,12 +2181,14 @@ function actuarBase(
   }
 
   if(e.aprendizaje){
-    const objetivo=objetivos[0],clave=objetivo&&a.hechizos_observados?.[objetivo.id];
-    const fuente=objetivo?.configuracion.habilidades?.find(h=>(h.forja_id||h.id)===clave);
-    if(!clave||!fuente)throw Error('Selecciona al lanzador de un hechizo que hayas visto durante este encuentro.');
-    if(requisitosFuente(a,fuente).length)throw Error('Faltan requisitos para aprender este hechizo.');
-    if(a.configuracion.habilidades?.some(h=>(h.forja_id||h.id)===clave))throw Error('Ya conoces ese hechizo.');
-    const {cd,bono}=e.aprendizaje;
+    const {cd,bono,requiere_ojo}=e.aprendizaje;
+    const objetivo=objetivos[0];
+    if(requiere_ojo&&!visionesActivas(a).some(({vision})=>vision.observar))throw Error('Abre un ojo capaz de observar técnicas para imitarlas.');
+    const clave=objetivo&&(requiere_ojo?a.tecnicas_vistas_con_ojo:a.hechizos_observados)?.[objetivo.id];
+    const fuente=objetivo&&habilidadObservada(objetivo,clave);
+    if(!clave||!fuente)throw Error(requiere_ojo?'Selecciona al rival que ejecutó una técnica que tu ojo pudo ver.':'Selecciona al lanzador de un hechizo que hayas visto durante este encuentro.');
+    if(requisitosFuente(a,fuente).length)throw Error('Faltan requisitos para aprender esta técnica.');
+    if(a.configuracion.habilidades?.some(h=>(h.forja_id||h.id)===clave))throw Error('Ya conoces esa técnica.');
     if(!Number.isInteger(cd)||cd<1||cd>100||!Number.isInteger(bono)||Math.abs(bono)>100)throw Error('Aprendizaje sin una CD válida.');
     const tirada=rng(20);
     log(n,a.nombre+' intenta aprender '+fuente.nombre+': '+tirada+' + '+bono+' contra CD '+cd+'.');
@@ -2166,14 +2196,14 @@ function actuarBase(
       a.configuracion.habilidades=[...(a.configuracion.habilidades||[]),{...copia(fuente),id:clave,forja_id:clave}];
       a.hechizos_aprendidos=[...new Set([...(a.hechizos_aprendidos||[]),clave])];
       log(n,a.nombre+' aprende '+fuente.nombre+'.');
-    }else log(n,'No logra aprender el hechizo.');
+    }else log(n,'No logra aprender la técnica.');
     return n;
   }
   const magia=habilidadesDe(a).find(h=>h.id!==FUENTE_PROPIAS&&accionId==='hab:'+h.id+':'+e.id);
   const claveMagia=magia?.forja_id||magia?.id;
   if(claveMagia&&(e.naturaleza==='magica'||coste>0)&&!normalizarReaccion(e).reaccion){
     for(const testigo of n.miembros){
-      if(testigo.id===a.id||!combatienteActivo(testigo)||tiene(testigo,'ciego')||!habilidadesDe(testigo).some(h=>h.efectos?.some(ef=>ef.aprendizaje)))continue;
+      if(testigo.id===a.id||!combatienteActivo(testigo)||tiene(testigo,'ciego')||!habilidadesDe(testigo).some(h=>h.efectos?.some(ef=>ef.aprendizaje&&!ef.aprendizaje.requiere_ojo)))continue;
       if(lineaVisible(posiciones[testigo.id],origen,n.mapa))testigo.hechizos_observados={...testigo.hechizos_observados,[a.id]:claveMagia};
     }
   }
@@ -2335,11 +2365,14 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     log(n, `${a.nombre} cae por una reacción antes de impactar.`);
     return n;
   }
+  const posiciones=posicionesTablero(n),lectura=lecturaOcular(n,a,t,posiciones),defensa=lecturaOcular(n,t,a,posiciones);
+  const cobertura=coberturaEntre(n,a,t),ignoraCobertura=lectura.some(v=>v.enfoque?.ignora_cobertura);
+  if(cobertura&&ignoraCobertura)log(n,`${a.nombre} ignora la cobertura con su ojo.`);
   let arm =
     (estadisticas(t).armadura || 0) +
-    antes.reduce((v, r) => v + (r.bonos.armadura || 0), 0) + coberturaEntre(n,a,t);
+    antes.reduce((v, r) => v + (r.bonos.armadura || 0), 0) + (ignoraCobertura?0:cobertura);
   const debil = golpeOcular(n, a, t);
-  const anticipa = anticipacion(n, t, a);
+  const anticipa = defensa.reduce((total,v)=>total+(v.anticipar?.armadura||0),0);
   if (anticipa) { arm += anticipa; log(n, `${t.nombre} anticipa el golpe con su ojo: +${anticipa} ARM.`); }
   if (debil) log(n, `${a.nombre} ve un punto débil de ${t.nombre} (${debil.ojos.join(', ')}) y ataca desde el ${NOMBRE_DIRECCION[debil.direccion]}: ${describirRecompensa(debil.recompensa)}.`);
   if (debil?.recompensa.perforar) arm = Math.floor(arm * (100 - debil.recompensa.perforar) / 100);
@@ -2364,19 +2397,29 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     n.resultado = acierta ? "Impacto" : "Fallo";
   } else if (n.regla === "impacto") {
     let d=rng(20);
-    if(e.naturaleza==='magica' && a.ronda_asistida!==n.ronda){
-      const apoyo=habilidadesDe(a).flatMap(h=>h.efectos||[]).find(p=>p.companero_magico)?.companero_magico;
+    const ventaja=lectura.some(v=>v.enfoque?.ventaja)||debil?.recompensa.ventaja;
+    const desventaja=defensa.some(v=>v.enfoque?.desventaja_rival);
+    const apoyo=e.naturaleza==='magica'&&a.ronda_asistida!==n.ronda
+      ?habilidadesDe(a).flatMap(h=>h.efectos||[]).find(p=>p.companero_magico)?.companero_magico:undefined;
+    if(apoyo)a.ronda_asistida=n.ronda;
+    if(desventaja){
+      if(ventaja||apoyo)log(n,'Ventaja y desventaja se anulan por el enfoque ocular.');
+      else{
+        const segundo=rng(20);
+        log(n,`Desventaja por defensa ocular: ${d} y ${segundo}.`);
+        d=Math.min(d,segundo);
+      }
+    }else{
       if(apoyo){
         const segundo=rng(20);
         log(n,apoyo+' concede ventaja: '+d+' y '+segundo);
         d=Math.max(d,segundo);
-        a.ronda_asistida=n.ronda;
       }
-    }
-    if (debil?.recompensa.ventaja) {
-      const segundo = rng(20);
-      log(n, `Ventaja por el punto débil: ${d} y ${segundo}.`);
-      d = Math.max(d, segundo);
+      if(ventaja){
+        const segundo = rng(20);
+        log(n, `Ventaja ${debil?.recompensa.ventaja?'por el punto débil':'por enfoque ocular'}: ${d} y ${segundo}.`);
+        d = Math.max(d, segundo);
+      }
     }
     const impacto = d + (s.bono_impacto || 0) + (debil?.recompensa.impacto || 0);
     totalAtaque=impacto;
@@ -2483,8 +2526,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     quitarEstado(t, "marca_luz");
     dadosTotal += dados(n, 1, 6, rng, "Estallido de Marca de Luz");
   }
-  if (debil?.recompensa.dados && debil.recompensa.caras)
-    dadosTotal += dados(n, debil.recompensa.dados, debil.recompensa.caras, rng, "Punto débil");
+  for(const extra of dadosOculares(debil?.recompensa))dadosTotal+=dados(n,extra.dados,extra.caras,rng,"Punto débil");
   if (debil?.recompensa.critico && !critico && n.regla !== "impacto") critico = true;
   total = Math.max(
     0,
@@ -2562,7 +2604,7 @@ function impactoElemental(n: Combate, a: Combatiente, t: Combatiente, x: EfectoI
 const NOMBRE_COMPONENTE: Record<string, string> = { ninguno: "físico", fuego: "fuego", agua: "agua", electricidad: "electricidad", hielo: "hielo", luz_sagrada: "luz sagrada" };
 /** Daño de una técnica combinada: cada componente tira sus dados, su 1d4 elemental, su inmunidad y su combo.
  * Los combos (Mojado → Superconducción) se evalúan sobre su componente, nunca sobre el total, y no se duplican. */
-function danoPorComponentes(n: Combate, a: Combatiente, t: Combatiente, e: Efecto, act: Accion, rng: RNG, o: { critico: boolean; permiteEstados: boolean; s: Record<string, number>; debil?: RecompensaPunto }) {
+function danoPorComponentes(n: Combate, a: Combatiente, t: Combatiente, e: Efecto, act: Accion, rng: RNG, o: { critico: boolean; permiteEstados: boolean; s: Record<string, number>; debil?: PremioOcular }) {
   let total = 0, combo = false, tipoVulnerable = "";
   const partes: string[] = [], inmunidades = inmunidadesDe(t);
   // Si varios componentes reaccionan con el mismo estado, gana la reacción que aparece primero en su definición
@@ -2587,7 +2629,7 @@ function danoPorComponentes(n: Combate, a: Combatiente, t: Combatiente, e: Efect
     }
     if (comp.origen === "base") {
       if (tiene(t, "marca_luz")) { quitarEstado(t, "marca_luz"); v += dados(n, 1, 6, rng, "Estallido de Marca de Luz"); }
-      if (o.debil?.dados && o.debil.caras) v += dados(n, o.debil.dados, o.debil.caras, rng, "Punto débil");
+      for(const extra of dadosOculares(o.debil))v+=dados(n,extra.dados,extra.caras,rng,"Punto débil");
     }
     v *= o.critico ? 2 : 1;
     if (comp.origen === "base") v += e.modificador + (o.s.dano || 0) + (o.debil?.dano || 0);
@@ -2957,6 +2999,7 @@ export function cambiarEquipo(c:Combate,actorId:string,seleccion:Record<string,s
   m.configuracion.habilidades=m.configuracion.habilidades?.filter(h=>!h.id||!reserva.has(h.id)||['habilidad','pasiva'].includes(reserva.get(h.id)?.tipo_creacion||''));
   m.configuracion.equipamiento=elegido;m.configuracion.bonos_equipamiento=actuales;m.configuracion.reserva=[...reserva.values()];
   activarEquipo(n,m,rng,new Set([...nuevos].filter((id):id is string=>!!id&&!antiguos.has(id))));
+  if(n.fase==='en_curso')sincronizarVisiones(m);
   normalizar(m);
   if(n.fase==='en_curso'){m.accion_usada=true;cerrarPrincipal(n,m);}
   log(n,`${m.nombre} cambia su equipamiento${n.fase==='en_curso'?' y consume su acción':''}. Manos libres: ${manosLibres(m)}.`);
@@ -3821,6 +3864,7 @@ function aplicarFormaConEspacio(c:Combate,m:Combatiente,forma:Combatiente,rng?:R
  for(const a of c.miembros)if(posiciones[a.id])a.posicion=posiciones[a.id];
  for(const {t,hasta} of plan)t.posicion=hasta;
  Object.assign(m,forma,{posicion:p});
+ sincronizarVisiones(m);
  if(rng&&empuje)for(const {t} of plan){
   log(c,`${m.nombre} empuja a ${t.nombre} al crecer.`);
   if(empuje.cantidad&&t.vida>0){
@@ -4026,6 +4070,17 @@ export function cambiosVida(antes:Pick<Combate,'miembros'>,despues:Pick<Combate,
   return [{id:m.id,delta:m.vida-previa}];
  });
 }
+/** Conserva el destello de golpe o curación sin divulgar cuánto cambió la vida. */
+export function eventoSinVidaOculta(evento:EventoVisual|undefined,vidaVisible:Set<string>):EventoVisual|undefined{
+ if(!evento?.cambios_vida?.length)return evento;
+ const cambios_vida=evento.cambios_vida.filter(c=>vidaVisible.has(c.id));
+ const ocultos=evento.cambios_vida.filter(c=>!vidaVisible.has(c.id)).map(c=>({id:c.id,curacion:c.delta>0}));
+ return ocultos.length?{...evento,cambios_vida,cambios_vida_ocultos:[...evento.cambios_vida_ocultos||[],...ocultos]}:evento;
+}
+export function registroSinVida(registro:string[]):string[]{
+ return registro.map(l=>l.replace(/ recibe [\d.]+ daño; vida [\d.]+\.$/,' recibe daño.'))
+  .filter(l=>!(/\b(?:vida|hp|pv)\s*[:=]?\s*\d/i.test(l)||/\bvida\s*\([\d.]+\/[\d.]+\)/i.test(l)));
+}
 export function registrarCambiosVida(antes:Combate,despues:Combate):Combate{
  const previas=posicionesTablero(antes),actuales=posicionesTablero(despues);
  const movimientos:MovimientoVisual[]=despues.miembros.flatMap(m=>{
@@ -4041,9 +4096,16 @@ export function registrarCambiosVida(antes:Combate,despues:Combate):Combate{
   if(m.ultima_defensa && m.ultima_defensa.id!==antes.miembros.find(p=>p.id===m.id)?.ultima_defensa?.id)
     transformaciones.push({id:m.id,animacion:m.ultima_defensa.animacion,posicion:actuales[m.id],escala:2.8});
  }
+ const aperturas_oculares=despues.fase==='en_curso'?despues.miembros.flatMap(m=>{
+  if(m.manifestacion?.unida)return [];
+  const previa=antes.miembros.find(x=>x.id===m.id);
+  const anteriores=new Set(antes.fase==='en_curso'&&previa?visionesActivas(previa).map(v=>v.clave):[]);
+  const actuales=visionesActivas(m),recientes=actuales.filter(v=>!anteriores.has(v.clave));
+  return recientes.length?[{id:m.id,ojos:parOcular([...recientes,...actuales].map(v=>v.vision))}]:[];
+ }):[];
  const activaciones=activacionesPendientes.get(despues),geometria_vfx=geometriaPendiente.get(despues);
  activacionesPendientes.delete(despues);geometriaPendiente.delete(despues);
- return {...despues,evento_visual:{...(activaciones?.length?{activaciones}:{}),...(geometria_vfx?{geometria_vfx}:{}),id:crypto.randomUUID(),creado_en:Date.now(),nombre:despues.miembros.find(m=>m.id===despues.actual)?.nombre||'Combate',dados:[],resultado:despues.resultado,cambios_vida:cambiosVida(antes,despues),movimientos,transformaciones}};
+ return {...despues,evento_visual:{...(aperturas_oculares.length?{aperturas_oculares}:{}),...(activaciones?.length?{activaciones}:{}),...(geometria_vfx?{geometria_vfx}:{}),id:crypto.randomUUID(),creado_en:Date.now(),nombre:despues.miembros.find(m=>m.id===despues.actual)?.nombre||'Combate',dados:[],resultado:despues.resultado,cambios_vida:cambiosVida(antes,despues),movimientos,transformaciones}};
 }
 
 /** Obstáculos y terrenos del encuentro; los identificadores no representan navegación mundial. */
@@ -4087,7 +4149,7 @@ function aplicarTerreno(c:Combate,m:Combatiente,rng:RNG=dadoSeguro){
 }
 
 // ---- Primitiva «Visión»: habilidades oculares (lib/vision.ts) ----
-export type VisionActiva = { clave: string; vision: Vision; restantes: number | null };
+export type VisionActiva = FuenteOcular & {estado?:EstadoVision;restantes:number|null};
 export type DetalleOcular = {
   vida?: { actual: number; max: number };
   ph?: { actual: number; max: number };
@@ -4095,10 +4157,11 @@ export type DetalleOcular = {
   acciones?: { nombre: string; resumen: string; coste_ph: number }[];
   pasivas?: string[];
   estados?: { nombre: string; restantes: number }[];
+  tecnica_observada?: string;
 };
-export type ObjetivoOcular = { puntos?: DireccionOcular[]; recompensa?: string; detalle?: DetalleOcular; revela_oculto?: boolean };
+export type ObjetivoOcular = { puntos?: DireccionOcular[]; recompensa?: string; premios?:Partial<Record<DireccionOcular,string>>; detalle?: DetalleOcular; revela_oculto?: boolean };
 export type VistaOcular = {
-  visiones: { clave: string; nombre: string; apariencia: AparienciaOjo; restantes: number | null; alcance: number }[];
+  visiones: { clave: string; nombre: string; apariencia: AparienciaOjo; restantes: number | null; alcance: number; lado?:LadoOcular; enfoque?:Vision['enfoque']; campo?:CampoOcular; origen?:string; atravesar?:boolean; mantenimiento?:{recurso:'PH'|'Fatiga';coste:number} }[];
   objetivos: Record<string, ObjetivoOcular>;
   amenaza?: string[];
 };
@@ -4118,38 +4181,33 @@ export function girarMirada(c:Combate,id:string,rumbo:DireccionOcular):Combate{
   return n;
  });
 }
-function enCono(origen:Posicion,blanco:Posicion,rumbo:DireccionOcular){
- const {x,y}=VECTOR_DIRECCION[rumbo],dx=blanco.x-origen.x,dy=blanco.y-origen.y;
- return dx*x+dy*y>=Math.abs(dx*y-dy*x);
+function miraCelda(origen:Posicion,p:Posicion,rumbo:DireccionOcular,alcance:number,campo:CampoOcular,mapa?:MapaCombate,atraviesa=false,verMuro=false){
+ return distanciaCasillas(origen,p)<=alcance&&dentroCampoOcular(origen,p,rumbo,campo)&&(atraviesa||lineaVisible(origen,p,mapa,verMuro));
 }
 /** Las esquinas de una ficha grande también son puntos desde los que puede mirar. */
 export function campoVisualDe(c:Combate,id:string):CampoVisual{
  const propio=c.miembros.find(m=>m.id===id);
  if(!propio)return {casillas:[],fichas:[],subsuelo:[]};
  const posiciones=posicionesTablero(c),dimensiones=dimensionesTablero(c);
- const controladas=c.miembros.filter(m=>m.id===id||m.invocacion?.invocador===id);
+ const controladas=c.miembros.filter(m=>m.id===id||m.invocacion?.invocador===id&&!m.manifestacion?.unida);
  const observadores=c.politica?.niebla==='bando'
   ?c.miembros.filter(m=>m.bando===propio.bando&&(!m.neutral||m.id===id))
   :controladas;
- const casillas=new Set<string>();
+ const casillas=new Set<string>(),ojos=new Map(observadores.map(m=>[m.id,visionesActivas(m)]));
  for(const m of controladas)for(const p of casillasHuella(m,posiciones[m.id]))casillas.add(claveHuella(p));
  for(const m of observadores){
-  if(!combatienteActivo(m))continue;
+  if(!combatienteActivo(m)||m.manifestacion?.unida)continue;
   const huella=huellaDe(m),rumbo=rumboDe(m),origenes=casillasHuella(m,posiciones[m.id]);
-  const visiones=visionesActivas(m).map(({vision})=>vision);
+  const miradas=(ojos.get(m.id)||[]).flatMap(({vision})=>origenesDeMirada(c,m,vision).map(ficha=>({vision,rumbo:rumboDe(ficha),origenes:casillasHuella(ficha,posiciones[ficha.id])})));
   const alcanceNormal=5+Math.max(huella.ancho,huella.alto);
-  const alcance=Math.max(alcanceNormal,...visiones.map(v=>v.alcance||Infinity));
-  const atraviesa=Math.max(-1,...visiones.filter(v=>v.atraviesa_muros).map(v=>v.alcance||Infinity));
   for(let y=0;y<dimensiones.filas;y++)for(let x=0;x<dimensiones.columnas;x++){
    const p={x,y},clave=claveHuella(p);
    if(casillas.has(clave))continue;
-   if(origenes.some(origen=>{
-    const distancia=distanciaCasillas(origen,p);
-    return distancia<=alcance&&enCono(origen,p,rumbo)&&(distancia<=atraviesa||lineaVisible(origen,p,c.mapa,true));
-   }))casillas.add(clave);
+   if(origenes.some(origen=>miraCelda(origen,p,rumbo,alcanceNormal,'frontal',c.mapa,false,true))
+    ||miradas.some(({vision:v,rumbo,origenes})=>origenes.some(origen=>miraCelda(origen,p,rumbo,v.alcance||Infinity,v.campo||'frontal',c.mapa,v.atraviesa_muros,true))))casillas.add(clave);
   }
  }
- const subsuelo=c.miembros.filter(t=>bajoTierra(t)&&observadores.some(m=>combatienteActivo(m)&&visionesActivas(m)
+ const subsuelo=c.miembros.filter(t=>bajoTierra(t)&&observadores.some(m=>(ojos.get(m.id)||[])
   .some(({vision})=>vision.revelar?.ocultos&&observa(c,m,t,vision,posiciones,true)))).map(m=>m.id);
  const reveladas=new Set(subsuelo),propias=new Set(controladas.map(m=>m.id));
  const fichas=c.miembros.filter(m=>propias.has(m.id)||(!bajoTierra(m)||m.bando===propio.bando||reveladas.has(m.id))
@@ -4164,101 +4222,174 @@ export function mapaVisible(mapa:MapaCombate|undefined,casillas:Set<string>):Map
 /** El evento se muestra íntegro si ocurre a la vista. El jugador siempre conserva los resultados de sus dados. */
 export function eventoConNiebla(evento:EventoVisual|undefined,casillas:Set<string>,fichas:Set<string>,propias:Set<string>):EventoVisual|undefined{
  if(!evento)return undefined;
+ const aperturas_oculares=evento.aperturas_oculares?.filter(a=>fichas.has(a.id));
  const g=evento.geometria_vfx,desde=evento.desde||g?.origen;
  const puntos=[desde,evento.hasta,g?.objetivo,...evento.area||[],...g?.area||[],...g?.impactos?.flat()||[],
   ...evento.movimientos?.flatMap(m=>[m.desde,m.hasta])||[],...evento.activaciones?.map(m=>m.posicion)||[],...evento.transformaciones?.map(m=>m.posicion)||[]];
- const ids=[evento.emisor,...evento.cambios_vida?.map(m=>m.id)||[],...evento.movimientos?.map(m=>m.id)||[],
+ const ids=[evento.emisor,...evento.cambios_vida?.map(m=>m.id)||[],...evento.cambios_vida_ocultos?.map(m=>m.id)||[],...evento.movimientos?.map(m=>m.id)||[],
   ...evento.activaciones?.map(m=>m.id)||[],...evento.transformaciones?.map(m=>m.id)||[]];
- if((evento.emisor&&fichas.has(evento.emisor)||desde&&casillas.has(claveHuella(desde)))
+ if((evento.emisor&&fichas.has(evento.emisor)||desde&&casillas.has(claveHuella(desde))||aperturas_oculares?.length)
    &&puntos.every(p=>!p||casillas.has(claveHuella(p)))&&ids.every(id=>!id||fichas.has(id))){
-  return g?{...evento,geometria_vfx:{...g,tablero:{columnas:g.tablero.columnas,filas:g.tablero.filas}}}:evento;
+  return {...evento,...(evento.aperturas_oculares?{aperturas_oculares}:{}),...(g?{geometria_vfx:{...g,tablero:{columnas:g.tablero.columnas,filas:g.tablero.filas}}}:{})};
  }
  if(evento.emisor&&propias.has(evento.emisor))return {id:evento.id,nombre:'Tu tirada',dados:evento.dados,resultado:evento.resultado};
 }
-/** Ojos abiertos de un combatiente: los activados (estados) y los permanentes de sus habilidades y equipo. */
-export function visionesActivas(m: Combatiente): VisionActiva[] {
-  if (m.vida <= 0) return [];
-  const lista: VisionActiva[] = m.estados.filter(e => e.vision).map(e => ({ clave: e.id, vision: e.vision!, restantes: e.vision!.duracion && e.vision!.modo !== 'permanente' ? e.restantes : null }));
-  const fuentes = [...habilidadesDe(m).filter(h => !requisitosFuente(m, h).length), ...Object.values(piezas(m))];
-  // El snapshot de un personaje repite sus acciones propias en `efectos`; los ojos se deduplican por `vision:<id>` abajo.
-  const efectos = [...fuentes.flatMap(f => f.efectos || []), ...(m.configuracion.efectos || [])];
-  // Ojo de la fase actual de una transformación: va primero para que la interfaz muestre ese ojo.
-  if (m.transformacion) {
-    const d = efectos.find(e => e.transformacion?.id === m.transformacion!.definicion_id)?.transformacion;
-    const etapa = d?.etapas.find(x => x.id === m.transformacion!.etapa_id);
-    if (d && etapa?.vision) lista.unshift({ clave: `vision:fase:${d.id}:${etapa.id}`, vision: etapa.vision, restantes: null });
-  }
-  for (const e of efectos) if (e.vision?.modo === 'permanente' && !lista.some(x => x.clave === 'vision:' + e.id)) lista.push({ clave: 'vision:' + e.id, vision: e.vision, restantes: null });
-  return lista;
+type FuenteOcular = {clave:string;efectoId:string;origen:string;vision:Vision;fase?:boolean};
+type EstadoVision = Combatiente['estados'][number];
+
+function claveVisionDeAccion(m:Combatiente,a:Pick<Accion,'id'|'efecto'>){
+ const slot=a.id.startsWith('equipo:')?a.id.split(':')[1]:a.id==='ataque'&&!m.arma
+  ?ataqueArma(m)?.slot:undefined;
+ return slot?`equipo:${slot}:${a.efecto.id}:${m.configuracion.equipamiento?.[slot]?.id||''}`:a.id;
 }
-function activarVision(c: Combate, m: Combatiente, e: Efecto) {
-  const v = e.vision!, clave = 'vision:' + e.id;
-  quitarEstado(m, clave);
-  m.estados.push({ id: clave, tipo: clave, nombre: v.nombre, restantes: v.modo === 'permanente' ? 0 : v.duracion, creado: m.turnos, bonos: { ...(v.bonos || {}) }, vision: v });
-  normalizar(m);
-  if (v.modo !== 'permanente') log(c, `${m.nombre} abre ${v.nombre}${v.duracion ? ` durante ${v.duracion} turnos` : ''}.`);
+function fuentesOculares(m:Combatiente):FuenteOcular[]{
+ const fuentes=[...habilidadesDe(m),...accionesDePasivas(m)].filter(f=>!requisitosFuente(m,f).length);
+ const efectos=fuentes.flatMap(f=>(f.efectos||[]).map(efecto=>({efecto,clave:`hab:${f.id}:${efecto.id}`,origen:f.nombre,fuente:f.forja_id||f.id})));
+ for(const [slot,f] of Object.entries(piezas(m)))for(const efecto of f.efectos||[])
+  efectos.push({efecto,clave:claveVisionDeAccion(m,{id:`equipo:${slot}:${efecto.id}`,efecto}),origen:f.nombre,fuente:f.forja_id||f.id});
+ for(const {id,accion} of m.motor?.habilidades||[])efectos.push({efecto:accion,clave:'motor-hab:'+id,origen:accion.nombre,fuente:undefined});
+ const propias=new Set((m.configuracion.acciones_personaje||[]).map(e=>e.id));
+ for(const efecto of m.configuracion.efectos||[])if(!propias.has(efecto.id))
+  efectos.push({efecto,clave:'propio:'+efecto.id,origen:m.nombre,fuente:undefined});
+ if(m.arma)efectos.push({efecto:m.arma.efecto,clave:'ataque',origen:m.arma.nombre,fuente:undefined});
+ const transformacion=m.transformacion&&efectos.find(x=>x.efecto.transformacion?.id===m.transformacion?.definicion_id);
+ const d=transformacion?.efecto.transformacion;
+ const fase=d?.etapas.find(x=>x.id===m.transformacion?.etapa_id);
+ const exclusivas=new Set(efectos.flatMap(x=>x.efecto.transformacion?.etapas.flatMap(e=>e.habilidades||[])||[]));
+ const permitidas=new Set(fase?.habilidades||[]);
+ const ubicar=(vision:Vision,fuente?:string):Vision=>{
+  const lado=fuente?m.configuracion.lados_oculares?.[fuente]:undefined;
+  return lado?{...vision,lado}:vision;
+ };
+ const activables=efectos.flatMap(({efecto,clave,origen,fuente}):FuenteOcular[]=>{
+  if(!efecto.vision||!visibleRemoto(m,efecto)||exclusivas.has(efecto.id)&&!permitidas.has(efecto.id))return [];
+  const requisito=efecto.requisito_forma;
+  if(requisito&&(m.stats[requisito.atributo]||0)<requisito.minimo)return [];
+  return [{clave,efectoId:efecto.id,origen,vision:ubicar(efecto.vision,fuente)}];
+ });
+ if(fase?.vision&&d)activables.unshift({clave:`fase:${d.id}:${fase.id}`,efectoId:'fase:'+fase.id,origen:fase.nombre,vision:ubicar(fase.vision,transformacion?.fuente),fase:true});
+ return activables;
 }
-/** Acción de un ojo en modo «abrir»: lo abre pagando sus costes o, si ya está abierto, lo cierra gratis. */
-function abrirOjo(n: Combate, a: Combatiente, act: Accion): Combate {
-  const e = act.efecto, v = e.vision!, clave = 'vision:' + e.id;
-  if (a.estados.some(x => x.id === clave)) { quitarEstado(a, clave); normalizar(a); log(n, `${a.nombre} cierra ${v.nombre}.`); return n; }
-  if (a.accion_usada && !v.sin_accion) throw Error('Ya utilizó su acción.');
-  if ((a.cooldowns[act.id] || 0) > 0) throw Error('Habilidad en enfriamiento.');
-  const s = estadisticas(a), coste = e.coste_ph || 0, fatiga = e.coste_fatiga || 0;
-  if (coste > 0 && (s.silencio_ph || 0) > 0) throw Error('Silencio del Núcleo impide gastar PH.');
-  if (phDisponibles(a) < coste) throw Error('PH insuficientes.');
-  if (fatiga && (a.agotado || a.fatiga + fatiga > (s.fatiga || 0))) throw Error('Fatiga insuficiente para abrir el ojo.');
-  a.ph -= coste; a.fatiga += fatiga; if (fatiga) a.uso_fatiga = true;
-  if (!v.sin_accion) a.accion_usada = true;
-  if (act.enfriamiento) a.cooldowns[act.id] = act.enfriamiento + 1;
-  if (coste || fatiga) log(n, `${act.nombre}: coste ${coste} PH y ${fatiga} Fatiga.`);
-  activarVision(n, a, e);
-  return n;
+function estadoDeVision(m:Combatiente,clave:string,efectoId:string,vision:Vision){
+ return m.estados.find(e=>e.vision&&(e.fuente_vision===clave
+  ||!e.fuente_vision&&e.id==='vision:'+efectoId&&e.vision.nombre===vision.nombre&&e.vision.modo===vision.modo));
 }
-/** Inicio de turno: los ojos permanentes se abren solos y los demás cobran su mantenimiento. */
-function mantenerVisiones(c: Combate, m: Combatiente) {
-  for (const x of visionesActivas(m)) if (x.vision.modo === 'permanente' && !x.clave.startsWith('vision:fase:') && !m.estados.some(e => e.id === x.clave)) {
-    const id = x.clave.slice(7);
-    activarVision(c, m, { ...basico(), id, vision: x.vision });
+/** Los estados antiguos se reconocen y se asocian a su fuente al guardar el combate. */
+export function visionesActivas(m:Combatiente): VisionActiva[] {
+ if(!combatienteActivo(m))return [];
+ const usados=new Set<string>();
+ const activas=fuentesOculares(m).flatMap((f):VisionActiva[]=>{
+  const estado=estadoDeVision(m,f.clave,f.efectoId,f.vision);
+  if(estado&&usados.has(estado.id))return [];
+  if(f.vision.modo!=='permanente'&&!f.fase&&!estado)return [];
+  if(estado)usados.add(estado.id);
+  return [{...f,estado,restantes:f.fase||f.vision.modo==='permanente'||!f.vision.duracion?null:estado!.restantes}];
+ });
+ // Una poción consumida sigue otorgando su efecto durante la duración indicada.
+ for(const estado of m.estados)if(estado.vision&&estado.fuente_vision?.startsWith('hab:inventario-')&&!usados.has(estado.id))
+  activas.push({clave:estado.fuente_vision,efectoId:estado.id,vision:estado.vision,origen:estado.nombre,estado,restantes:estado.vision.duracion?estado.restantes:null});
+ return activas;
+}
+function crearEstadoVision(m:Combatiente,v:Vision,clave:string,efectoId:string,restantes:number):EstadoVision{
+ const base='vision:'+efectoId;
+ const id=m.estados.some(e=>e.id===base)?'vision:'+clave:base;
+ return {id,tipo:id,nombre:v.nombre,restantes,creado:m.turnos,bonos:{...v.bonos},vision:v,fuente_vision:clave};
+}
+function sincronizarVisiones(m:Combatiente){
+ const activas=visionesActivas(m);
+ if(!activas.length&&!m.estados.some(e=>e.vision))return;
+ const estados=new Set(activas.flatMap(v=>v.estado?[v.estado.id]:[]));
+ m.estados=m.estados.filter(e=>!e.vision||estados.has(e.id));
+ for(const v of activas){
+  if(v.estado){v.estado.fuente_vision=v.clave;v.estado.vision=v.vision;v.estado.bonos={...v.vision.bonos};}
+  else if(!v.fase)m.estados.push(crearEstadoVision(m,v.vision,v.clave,v.efectoId,0));
+ }
+ normalizar(m);
+}
+function activarVision(c:Combate,m:Combatiente,e:Efecto,clave:string){
+ const v=e.vision!,previo=estadoDeVision(m,clave,e.id,v);
+ if(previo)quitarEstado(m,previo.id);
+ m.estados.push(crearEstadoVision(m,v,clave,e.id,v.duracion));
+ normalizar(m);
+ log(c,`${m.nombre} abre ${v.nombre}${v.duracion?` durante ${v.duracion} turnos`:''}.`);
+}
+function abrirOjo(n:Combate,a:Combatiente,act:Accion,rng:RNG):Combate{
+ const e=act.efecto,v=e.vision!,clave=claveVisionDeAccion(a,act);
+ const activo=estadoDeVision(a,clave,e.id,v);
+ if(activo){quitarEstado(a,activo.id);normalizar(a);log(n,`${a.nombre} cierra ${v.nombre}.`);return n;}
+ if(act.bloqueada)throw Error(act.bloqueada);
+ if(a.accion_usada&&!v.sin_accion)throw Error('Ya utilizó su acción.');
+ if((a.cooldowns[act.id]||0)>0)throw Error('Habilidad en enfriamiento.');
+ const s=estadisticas(a),coste=e.coste_ph||0,fatiga=e.coste_fatiga||0,pagador=pagadorDe(n,a);
+ if(coste>0&&(s.silencio_ph||0)>0)throw Error('Silencio del Núcleo impide gastar PH.');
+ if(phDisponibles(pagador)<coste)throw Error('PH insuficientes.');
+ if(fatiga&&(a.agotado||a.fatiga+fatiga>(s.fatiga||0)))throw Error('Fatiga insuficiente para abrir el ojo.');
+ pagador.ph=phDisponibles(pagador)-coste;a.fatiga+=fatiga;
+ cobrarVidaObjeto(n,a,act,rng);
+ if(fatiga){a.uso_fatiga=true;if(a.fatiga>=s.fatiga)a.agotado=true;}
+ if(!v.sin_accion)a.accion_usada=true;
+ if(e.usos_encuentro)a.usos_accion={...a.usos_accion,[act.id]:(a.usos_accion?.[act.id]||0)+1};
+ if(act.enfriamiento)a.cooldowns[act.id]=act.enfriamiento+1;
+ if(coste||fatiga)log(n,`${act.nombre}: coste ${coste} PH y ${fatiga} Fatiga.`);
+ activarVision(n,a,e,clave);
+ return n;
+}
+function mantenerVisiones(c:Combate,m:Combatiente){
+ sincronizarVisiones(m);
+ for(const {vision,estado,fase} of visionesActivas(m)){
+  if(!estado||fase||vision.modo==='permanente')continue;
+  const usaFatiga=vision.mantenimiento_fatiga!==undefined;
+  const coste=vision.mantenimiento_fatiga??vision.mantenimiento_ph??0;
+  if(coste<=0)continue;
+  const maxFatiga=estadisticas(m).fatiga||0,recurso=usaFatiga?'Fatiga':'PH',pagador=pagadorDe(c,m);
+  if(usaFatiga?m.agotado||m.fatiga+coste>maxFatiga:phDisponibles(pagador)<coste){
+   quitarEstado(m,estado.id);
+   log(c,`${m.nombre}: sin ${recurso} para mantener ${estado.nombre}; el ojo se cierra.`);
+   continue;
   }
-  for (const e of [...m.estados]) {
-    if (!e.vision || e.vision.modo === 'permanente') continue;
-    const usaFatiga = e.vision.mantenimiento_fatiga !== undefined;
-    const coste = e.vision.mantenimiento_fatiga ?? e.vision.mantenimiento_ph ?? 0;
-    if (coste <= 0) continue;
-    const maxFatiga = estadisticas(m).fatiga || 0;
-    const recurso = usaFatiga ? 'Fatiga' : 'PH';
-    if (usaFatiga ? m.agotado || m.fatiga + coste > maxFatiga : phDisponibles(m) < coste) {
-      quitarEstado(m, e.id);
-      log(c, `${m.nombre}: sin ${recurso} para mantener ${e.nombre}; el ojo se cierra.`);
-      continue;
-    }
-    if (usaFatiga) {
-      m.fatiga += coste;
-      m.uso_fatiga = true;
-      if (m.fatiga >= maxFatiga) m.agotado = true;
-    } else m.ph -= coste;
-    log(c, `${m.nombre}: mantener ${e.nombre} cuesta ${coste} ${recurso}.`);
-  }
-  normalizar(m);
+  if(usaFatiga){
+   m.fatiga+=coste;m.uso_fatiga=true;
+   if(m.fatiga>=maxFatiga)m.agotado=true;
+  }else pagador.ph=phDisponibles(pagador)-coste;
+  log(c,`${m.nombre}: mantener ${estado.nombre} cuesta ${coste} ${recurso}.`);
+ }
+ normalizar(m);
+}
+function origenesDeMirada(c:Combate,o:Combatiente,v:Vision){
+  return v.mirada_enlazada?[o,...c.miembros.filter(m=>m.invocacion?.invocador===o.id&&!m.manifestacion?.unida&&combatienteActivo(m)&&m.bando===o.bando)]:[o];
 }
 function observa(c: Combate, o: Combatiente, t: Combatiente, v: Vision, pos: Record<string, Posicion>,cono=!!c.politica?.niebla) {
-  if (t.id === o.id || t.bando === o.bando || t.vida <= 0) return false;
-  const po = pos[o.id], pt = pos[t.id];
-  if (!po || !pt) return false;
-  if(!casillasHuella(o,po).some(origen=>casillasHuella(t,pt).some(destino=>distanciaCasillas(origen,destino)<=(v.alcance||Infinity)
-   &&(!cono||enCono(origen,destino,rumboDe(o)))&&(v.atraviesa_muros||lineaVisible(origen,destino,c.mapa)))))return false;
-  return !bajoTierra(t) || !!v.revelar?.ocultos;
+  const pt=pos[t.id];
+  if(!pt||!combatienteActivo(o)||o.manifestacion?.unida||t.manifestacion?.unida||t.id===o.id||t.bando===o.bando||t.vida<=0||bajoTierra(t)&&!v.revelar?.ocultos)return false;
+  const campo=v.campo||(cono?'frontal':'circular');
+  const destinos=casillasHuella(t,pt);
+  return origenesDeMirada(c,o,v).some(m=>pos[m.id]&&casillasHuella(m,pos[m.id]).some(origen=>
+    destinos.some(destino=>miraCelda(origen,destino,rumboDe(m),v.alcance||Infinity,campo,c.mapa,v.atraviesa_muros))));
+}
+function habilidadObservada(m:Combatiente,clave?:string){
+  return clave?m.configuracion.habilidades?.find(h=>(h.forja_id||h.id)===clave):undefined;
+}
+function registrarLecturaOcular(c:Combate,actor:Combatiente,accionId:string,e:Efecto,pos:Record<string,Posicion>){
+  if(!accionId.startsWith('hab:'))return;
+  const habilidad=actor.configuracion.habilidades?.find(h=>accionId===`hab:${h.id}:${e.id}`);
+  const clave=habilidad?.forja_id||habilidad?.id;
+  if(!clave)return;
+  const magia=naturalezaDe(e)==='magica';
+  for(const testigo of c.miembros){
+    if(visionesActivas(testigo).some(({vision})=>vision.observar&&(magia||vision.observar==='tecnicas')&&observa(c,testigo,actor,vision,pos))){
+      testigo.tecnicas_vistas_con_ojo={...testigo.tecnicas_vistas_con_ojo,[actor.id]:clave};
+    }
+  }
 }
 function puntosDe(c: Combate, o: Combatiente, t: Combatiente, clave: string, v: Vision): DireccionOcular[] {
   const p = v.puntos_debiles!;
   return puntosDebiles(`${clave}:${o.id}:${t.id}:${p.cambia === 'ronda' ? c.ronda : 'combate'}`, p.cantidad);
 }
 /** Si `a` ataca a `t` desde uno de los puntos débiles que ven sus ojos, la recompensa combinada. */
-export function golpeOcular(c: Combate, a: Combatiente, t: Combatiente): { recompensa: RecompensaPunto; ojos: string[]; direccion: DireccionOcular } | null {
+export function golpeOcular(c: Combate, a: Combatiente, t: Combatiente): { recompensa: PremioOcular; ojos: string[]; direccion: DireccionOcular } | null {
   const pos = posicionesTablero(c), pa = pos[a.id], pt = pos[t.id];
   if (!pa || !pt) return null;
-  const direccion = direccionAtaque(pt, pa);
+  const direccion = direccionAtaque(centroHuella(t,pt),centroHuella(a,pa));
   if (!direccion) return null;
   const recompensas: RecompensaPunto[] = [], ojos: string[] = [];
   for (const { clave, vision } of visionesActivas(a)) {
@@ -4267,10 +4398,8 @@ export function golpeOcular(c: Combate, a: Combatiente, t: Combatiente): { recom
   }
   return recompensas.length ? { recompensa: sumarRecompensas(recompensas), ojos, direccion } : null;
 }
-/** Armadura extra de `t` contra un atacante que alguno de sus ojos está viendo. */
-function anticipacion(c: Combate, t: Combatiente, a: Combatiente): number {
-  const pos = posicionesTablero(c);
-  return visionesActivas(t).reduce((total, { vision }) => total + (vision.anticipar && observa(c, t, a, vision, pos) ? vision.anticipar.armadura : 0), 0);
+function lecturaOcular(c:Combate,portador:Combatiente,rival:Combatiente,pos:Record<string,Posicion>):Vision[]{
+  return visionesActivas(portador).flatMap(({vision})=>(vision.anticipar||vision.enfoque)&&observa(c,portador,rival,vision,pos)?[vision]:[]);
 }
 const NOMBRE_EFECTO_OCULAR: Record<string, string> = { dano: 'daño', curacion: 'curación', recuperar_ph: 'recupera PH', reducir_fatiga: 'reduce fatiga', estado: 'estado', crear_arma: 'crea un arma', transformacion: 'transformación' };
 function resumenOcular(e: Efecto): string {
@@ -4284,20 +4413,31 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
   const activas = visionesActivas(o);
   if (!activas.length) return null;
   const pos = posicionesTablero(c), { columnas, filas } = dimensionesTablero(c);
-  const objetivos: Record<string, ObjetivoOcular> = {}, recompensas: Record<string, RecompensaPunto[]> = {}, amenaza = new Set<string>();
+  const objetivos: Record<string, ObjetivoOcular> = {};
+  const recompensas:Record<string,Partial<Record<DireccionOcular,RecompensaPunto[]>>>={};
+  const amenaza=new Set<string>(), amenazantes=new Set<string>();
   for (const t of c.miembros) for (const { clave, vision: v } of activas) {
     if (!observa(c, o, t, v, pos)) continue;
     const x = objetivos[t.id] ||= {};
-    if (v.puntos_debiles) { x.puntos = [...new Set([...(x.puntos || []), ...puntosDe(c, o, t, clave, v)])]; (recompensas[t.id] ||= []).push(v.puntos_debiles.recompensa); }
+    if(v.puntos_debiles){
+     const porLado=recompensas[t.id]||={};
+     for(const lado of puntosDe(c,o,t,clave,v))(porLado[lado]||=[]).push(v.puntos_debiles.recompensa);
+    }
     const r = v.revelar || {}, d: DetalleOcular = x.detalle || {};
     if (r.ocultos && bajoTierra(t)) x.revela_oculto = true;
-    if (r.vida) { d.vida = { actual: t.vida, max: maxVida(t) }; d.ph = { actual: phDisponibles(t), max: estadisticas(t).ph || 0 }; }
-    if (r.atributos) d.atributos = Object.fromEntries(Object.entries(estadisticas(t)).filter(([, n]) => typeof n === 'number' && Number.isFinite(n)));
+    if(r.vida)d.vida={actual:t.vida,max:maxVida(t)};
+    if(revelaPH(r))d.ph={actual:phDisponibles(t),max:estadisticas(t).ph||0};
+    if (r.atributos) d.atributos = Object.fromEntries(Object.entries(estadisticas(t)).filter(([k,n]) => !['vida','hp','vida_actual','hp_actual','vida_maxima','vida_max','max_vida','hp_max','max_hp','ph','ph_actual','ph_maximo','max_ph'].includes(k)&&typeof n === 'number' && Number.isFinite(n)));
     if (r.acciones) d.acciones = acciones(t).map(a => ({ nombre: a.nombre, resumen: resumenOcular(a.efecto), coste_ph: a.efecto.coste_ph || 0 }));
     if (r.pasivas) d.pasivas = [...new Set([...pasivasAplicables(t).map(p => p.nombre), ...reglas(t).map(p => p.nombre)].filter(Boolean))];
     if (r.estados) d.estados = t.estados.map(e => ({ nombre: e.nombre, restantes: e.restantes }));
+    if(v.observar){
+      const observada=habilidadObservada(t,o.tecnicas_vistas_con_ojo?.[t.id]);
+      if(observada)d.tecnica_observada=observada.nombre;
+    }
     if (Object.keys(d).length) x.detalle = d;
-    if (v.amenazas) {
+    if(v.amenazas&&!amenazantes.has(t.id)) {
+      amenazantes.add(t.id);
       const sinMover = { ...c, miembros: c.miembros.map(m => m.id === t.id ? { ...m, movimiento: undefined } : m) };
       const p = pos[t.id];
       for (const k of [`${p.x},${p.y}`, ...Object.keys(casillasAlcanzables(sinMover, t.id))]) {
@@ -4306,9 +4446,20 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
       }
     }
   }
-  for (const [tid, lista] of Object.entries(recompensas)) objetivos[tid].recompensa = describirRecompensa(sumarRecompensas(lista));
+  for(const [tid,porLado] of Object.entries(recompensas)){
+   const objetivo=objetivos[tid];
+   objetivo.puntos=Object.keys(porLado) as DireccionOcular[];
+   objetivo.premios=Object.fromEntries(Object.entries(porLado).map(([lado,lista])=>[lado,describirRecompensa(sumarRecompensas(lista))]));
+   const textos=new Set(Object.values(objetivo.premios));
+   if(textos.size===1)objetivo.recompensa=[...textos][0];
+  }
   return {
-    visiones: activas.map(({ clave, vision, restantes }) => ({ clave, nombre: vision.nombre, apariencia: vision.apariencia, restantes, alcance: vision.alcance })),
+    visiones:activas.map(({clave,vision:v,restantes,origen,fase})=>{
+     const coste=v.mantenimiento_fatiga??v.mantenimiento_ph??0;
+     return {clave,nombre:v.nombre,apariencia:v.apariencia,restantes,alcance:v.alcance,origen,lado:v.lado,enfoque:v.enfoque,
+      campo:v.campo||(c.politica?.niebla?'frontal':'circular'),atravesar:v.atraviesa_muros,
+      ...(!fase&&v.modo!=='permanente'&&coste?{mantenimiento:{recurso:v.mantenimiento_fatiga!==undefined?'Fatiga' as const:'PH' as const,coste}}:{})};
+    }),
     objetivos, ...(amenaza.size ? { amenaza: [...amenaza] } : {}),
   };
 }

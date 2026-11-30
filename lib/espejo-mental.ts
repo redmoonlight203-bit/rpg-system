@@ -7,7 +7,7 @@ export type OpcionesEspejo={espejar:boolean;intercambiar:boolean;ocultar:boolean
   /** Pide confirmación antes de atacar a quien el jugador ve como enemigo (desactivado por defecto). */
   confirmar?:boolean;cd?:number;atributo?:string};
 type Pos={x:number;y:number};
-type Activaciones={activaciones?:{posicion:Pos}[];geometria_vfx?:import("./secuencia-vfx").GeometriaVFX};
+type Activaciones={activaciones?:{posicion:Pos}[];aperturas_oculares?:{id:string}[];geometria_vfx?:import("./secuencia-vfx").GeometriaVFX};
 type Dims={columnas:number;filas:number;zonas?:{celdas:string[]}[]};
 const reflejar=(p:Pos,d:Dims,ancho=1):Pos=>({x:d.columnas-ancho-p.x,y:p.y});
 const clave=(k:string,d:Dims)=>{const [x,y]=k.split(',').map(Number);return `${d.columnas-1-x},${y}`;};
@@ -52,7 +52,7 @@ export function desproyectar(p:Pos,o:OpcionesEspejo,d:Dims,ancho=1):Pos{return o
 export const AVISO_ESPEJO='Tu mente se confunde';
 const ESPEJO_DIRECCION:Record<string,string>={e:'o',o:'e',ne:'no',no:'ne',se:'so',so:'se',n:'n',s:'s'};
 export const reflejarRumbo=(rumbo:string)=>ESPEJO_DIRECCION[rumbo]||rumbo;
-type Ocular={objetivos?:Record<string,{puntos?:string[]}>;amenaza?:string[]}|null|undefined;
+type Ocular={objetivos?:Record<string,{puntos?:string[];premios?:Record<string,string>}>;amenaza?:string[]}|null|undefined;
 /**
  * Respuesta completa para el jugador afectado: proyecta la vista, la vista ocular y todo lo que lleve nombres o
  * bandos reales (registro, turno, quién decide una reacción). Sin espejo devuelve la respuesta tal cual.
@@ -65,11 +65,17 @@ export function proyectarRespuesta<V extends Parameters<typeof proyectarVista>[0
     const o=v.ocular;
     if(e.espejar){
       if(o.amenaza)o.amenaza=o.amenaza.map(k=>clave(k,d));
-      for(const x of Object.values(o.objetivos||{}))if(x.puntos)x.puntos=x.puntos.map(p=>ESPEJO_DIRECCION[p]||p);
+      for(const x of Object.values(o.objetivos||{})){
+        if(x.puntos)x.puntos=x.puntos.map(reflejarRumbo);
+        if(x.premios)x.premios=Object.fromEntries(Object.entries(x.premios).map(([rumbo,premio])=>[reflejarRumbo(rumbo),premio]));
+      }
     }
-    if(e.intercambiar)o.objetivos={};
+    if(e.intercambiar||e.ocultar){o.objetivos={};delete o.amenaza;}
   }
   const confunde=e.ocultar||e.intercambiar;
+  if(confunde)for(const evento of [v.evento_visual,v.recibo?.evento]){
+    if(evento?.aperturas_oculares)evento.aperturas_oculares=evento.aperturas_oculares.filter(a=>a.id===propio);
+  }
   return {...v,...(confunde?{registro:['Tu mente se confunde: no distingues lo que ocurre.'],actual:real.actual_id===propio?real.actual:'???',...(real.reaccion_esperando!==undefined?{reaccion_esperando:'???'}:{})}:{}),
     espejo:{aviso:e.aviso?AVISO_ESPEJO:undefined,confirmar:!!e.confirmar,...(e.espejar?{reflejado:true}:{})}};
 }

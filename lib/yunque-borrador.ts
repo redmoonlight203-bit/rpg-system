@@ -10,7 +10,7 @@ import type {Regla} from "./reglas";
 import type {ReglaPasiva} from "./pasivas";
 import type {Rango} from "./forja";
 import type {Efecto,TipoCreacion} from "./creacion";
-export type VinculoNaturaleza={naturaleza_id:string;origen:string;bestia:string;sello:string;notas:string;huella?:Huella};
+export type VinculoNaturaleza={naturaleza_id:string;origen:string;bestia:string;sello:string;notas:string;huella?:Huella;lados_oculares?:import('./vision').LadosOculares};
 export const vinculoVacio=():VinculoNaturaleza=>({naturaleza_id:"",origen:"",bestia:"",sello:"",notas:""});
 export type Creacion={textos_poderes?:Record<string,string>|null;niveles_creacion?:NivelesCreacion|null;/** Línea de evolución y legado de la plantilla. */linea_evolutiva?:LineaEvolutiva|null;configuracion_artefacto?:ConfiguracionArtefacto|null;personal_de?:string|null;formas_historia?:FormaHistoria[];alma_en_uso?:boolean;naturaleza_vinculo?:VinculoNaturaleza;configuracion_monstruo?:ConfiguracionMonstruo|null;nivel?:number;nivel_maximo?:number;configuracion_invocacion?:InvocacionEditor|null;requisitos_uso?:RequisitosUso;consumible?:boolean;icono?:string|null;id:string;nombre:string;tipo:string;tipo_creacion?:TipoCreacion;descripcion:string;historia:string;requisitos:string;defectos:string;imagen_url:string;clase:string;stats:Record<string,number>;stats_rango:Record<string,Rango>;es_grupo:boolean;slot_tipo:string;estado:string;ligado_al_alma:boolean;es_vendible:boolean;precio_sugerido:string;habilidades:string[];pasivas:string[];reglas:Regla[];reglas_pasivas:ReglaPasiva[];equipamiento:Record<string,string>;configuracion_dados:Efecto[]};
 export type Peticion={id:string;nombre:string;descripcion:string;user_id:string};
@@ -18,9 +18,9 @@ export type Borrador={textosPoderes?:Record<string,string>;niveles?:NivelesCreac
 export const vacio=():Borrador=>({formas:[],icono:"",naturalezaVinculo:vinculoVacio(),ramaMonstruo:false,monstruo:null,nivelMaximo:20,invocacion:null,requisitos_uso:{},consumible:false,nombre:"",tipo:"objeto",clasificacion:"",descripcion:"",historia:"",requisitos:"",defectos:"",imagen:"",clase:"D",malla:false,slot:"ninguno",stats:{},rangos:{},efectos:[],habilidades:[],pasivas:[],reglas:[],reglas_pasivas:[],equipamiento:{},alma:false,venta:false,precio:""});
 
 
-/** La huella se guarda en el JSON existente aunque la plantilla no tenga naturaleza adquirida. */
+/** Los rasgos físicos de la ficha se conservan aunque no tenga naturaleza adquirida. */
 export function serializarVinculoNaturaleza(b:Pick<Borrador,'tipo'|'naturalezaVinculo'|'huella'>):Partial<VinculoNaturaleza>{
  if(b.tipo!=='personaje')return {};
- const {naturaleza_id,origen,bestia,sello,notas}=b.naturalezaVinculo;
- return {...(naturaleza_id?{naturaleza_id,origen,bestia,sello,notas}:{}),...(b.huella?{huella:b.huella}:{})};
+ const {naturaleza_id,origen,bestia,sello,notas,lados_oculares}=b.naturalezaVinculo;
+ return {...(naturaleza_id?{naturaleza_id,origen,bestia,sello,notas}:{}),...(b.huella?{huella:b.huella}:{}),...(lados_oculares&&Object.keys(lados_oculares).length?{lados_oculares}:{})};
 }
