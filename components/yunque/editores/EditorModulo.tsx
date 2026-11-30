@@ -10,6 +10,7 @@ import {EditorTransformacion} from '../../EditorTransformacion';
 import {TablaArmas} from '../../TablaArmas';
 import EditorVision from './EditorVision';
 import EditorZona from './EditorZona';
+import {EditorManifestacion,EditorAccionRemota,EditorCadena,EditorConexion} from './EditorRemoto';
 import {Fichas,Rueda,type Opcion} from '../Controles';
 import {SelectorRegla} from '../../SelectorRegla';
 import EditorEstadoAccion from './EditorEstadoAccion';
@@ -83,6 +84,10 @@ export default function EditorModulo({b,nodo,operar,ctx,avisar,onAnimacion}:Prop
   }
   case 'vision':return e.vision?<EditorVision vision={e.vision} efecto={e} onChange={vision=>patch({vision})}/>:null;
   case 'zona':return e.zona?<EditorZona zona={e.zona} onChange={zona=>patch({zona})}/>:null;
+  case 'manifestacion':return e.manifestacion?<EditorManifestacion valor={e.manifestacion} onChange={manifestacion=>patch({manifestacion,tablero:{alcance:manifestacion.alcance_separar,forma:'individual',tamano:0,afecta:'todos'},efecto:'desplazamiento'})}/>:null;
+  case 'remoto':return e.remoto?<EditorAccionRemota valor={e.remoto} onChange={remoto=>patch({remoto})}/>:null;
+  case 'cadena':return e.cadena?<EditorCadena valor={e.cadena} onChange={cadena=>patch({cadena})}/>:null;
+  case 'conexion':return e.conexion?<EditorConexion valor={e.conexion} onChange={conexion=>patch({conexion})}/>:null;
   case 'tabla_armas':{
    const armas=ctx.creaciones.filter(c=>(c.tipo_creacion??tipoDe(c,ctx.categorias))==='objeto'&&['mano','dos_manos'].includes(c.slot_tipo));
    return <div className="yq-editor yq-legado"><TablaArmas efecto={e} armas={armas} onChange={tabla=>{if(tabla)patch({tabla_armas:tabla});else operar({op:'quitar',nodo:nodo.id});}}/></div>;

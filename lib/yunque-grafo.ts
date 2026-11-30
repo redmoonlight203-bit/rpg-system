@@ -10,6 +10,7 @@ import {validarPasivas,EVENTOS_PASIVA,CONDICIONES_PASIVA} from "./pasivas";
 import {reaccionDe,validarTactica,validarRequisitos,presupuestoDeStats} from "./combate";
 import {describirVision,validarVision} from "./vision";
 import {describirZona,validarZona} from "./zonas";
+import {describirManifestacion,validarManifestacion,describirAccionRemota,validarAccionRemota,describirCadena,validarCadena,describirConexion,validarConexion} from "./manifestacion";
 import {normalizarReaccion,lineaCosteReaccion} from "./reacciones";
 import {leerOrigen,MENSAJE_ORIGEN} from "./yunque-origen";
 import {plantillaPorId} from "./yunque-plantillas";
@@ -20,7 +21,7 @@ import {definicionBase,definicionAplicada,describirEstado,TIPOS_ESTADO_LEGADO} f
  */
 export const TIPOS_FICHA=['ficha','legado','tamano','naturaleza','niveles','variantes','variante','atributos_variante','equipo_variante','poderes_variante','pieza_variante','poder_variante'] as const;
 export type TipoFicha=typeof TIPOS_FICHA[number];
-export type TipoNodo=TipoFicha | 'artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'zona'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
+export type TipoNodo=TipoFicha | 'artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'zona'|'manifestacion'|'remoto'|'cadena'|'conexion'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
 export type Ruta=(string|number)[];
 export type Puerto={id:string;lado:'entrada'|'salida';acepta:TipoNodo[];etiqueta?:string};
 /** Vínculo del nodo con su plantilla viva; `huerfana`: la plantilla ya no existe en el catálogo. */
@@ -46,7 +47,7 @@ export function ocultarRamaFicha(grafo:Grafo):Grafo{
 export type ContextoGrafo={creaciones:{id:string;nombre:string;tipo_creacion?:string;estado?:string}[];monstruo?:boolean;naturalezas?:{id:string;nombre:string}[]};
 /** Una creación archivada o pendiente ya no está en La Creación: sus vínculos se marcan como rotos. */
 export const vigente=(c:{estado?:string}):boolean=>!c.estado||c.estado==='aprobado';
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona','manifestacion','remoto','cadena','conexion'];
 const entrada=(acepta:TipoNodo[],etiqueta?:string):Puerto=>({id:'entrada',lado:'entrada',acepta,...(etiqueta?{etiqueta}:{})});
 const salida=(id:string,acepta:TipoNodo[],etiqueta?:string):Puerto=>({id,lado:'salida',acepta,...(etiqueta?{etiqueta}:{})});
 const SIEMPRE:CondicionRegla={tipo:'siempre'};
@@ -127,6 +128,10 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   if(e.tabla_armas)modulo('tabla_armas','tabla_armas','Tabla de armas',`d${e.tabla_armas.caras}: un arma por cara.`);
   if(e.vision)modulo('vision','vision','Visión',texto(()=>describirVision(e.vision!).resumen,'Ojo sin describir.'),fallo(()=>validarVision(e.vision)));
   if(e.zona)modulo('zona','zona','Zona',texto(()=>describirZona(e.zona!,id=>definicionBase(id)?.nombre||id),'Zona sin describir.'),fallo(()=>validarZona(e.zona)));
+  if(e.manifestacion)modulo('manifestacion','manifestacion','Manifestación',texto(()=>describirManifestacion(e.manifestacion!),'Manifestación sin describir.'),fallo(()=>validarManifestacion(e.manifestacion)));
+  if(e.remoto)modulo('remoto','remoto','Vínculo remoto',texto(()=>describirAccionRemota(e.remoto!),'Sin describir.'),fallo(()=>validarAccionRemota(e.remoto)));
+  if(e.cadena)modulo('cadena','cadena','Cadena',texto(()=>describirCadena(e.cadena!),'Cadena sin describir.'),fallo(()=>validarCadena(e.cadena)));
+  if(e.conexion)modulo('conexion','conexion','Conexión',texto(()=>describirConexion(e.conexion!),'Conexión sin describir.'),fallo(()=>validarConexion(e.conexion)));
  });
  // Reglas: cuando → si (→ si anidados) → entonces (→ ramas éxito/fallo)
  b.reglas.forEach((r:Regla,i)=>{

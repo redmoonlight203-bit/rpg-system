@@ -245,7 +245,7 @@ try {
 
   await db.exec("reset role");
   await db.query("select set_config('request.jwt.claim.sub','',false)");
-  await migrar("20261130180445_cuerpo_principal_forja");
+  await migrar("20261130183242_cuerpo_principal_forja");
   const fichaAxel = () => elegir(`
     select nombre, historia, imagen_url, forja_principal, atributos, nivel, exp_total,
     puntos_habilidad, vida_actual, ph_actual, fatiga_actual from personajes where id=$1

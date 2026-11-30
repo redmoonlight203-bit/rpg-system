@@ -5,6 +5,7 @@ import {nuevoEfecto,type Efecto} from "./creacion";
 import {DESARMADO_BASE,GUARDIA_BASE} from "./conceptos-basicos";
 import {nuevaVision} from "./vision";
 import {nuevaZona,PLANTILLAS_ZONA} from "./zonas";
+import {nuevaManifestacion,nuevaCadena,nuevaConexion} from "./manifestacion";
 import {EVENTOS,EFECTOS_REGLA,nuevaRegla,type Regla,type EfectoRegla,type CondicionRegla,type EventoRegla} from "./reglas";
 import type {ReglaPasiva} from "./pasivas";
 import {aGrafo,leerRuta,type Nodo,type Ruta,type TipoNodo} from "./yunque-grafo";
@@ -32,7 +33,7 @@ export type Pieza={clave:string;familia:FamiliaGrimorio;tipo:TipoNodo;nombre:str
  grupo?:string;
  /** Id de plantilla en las piezas de la familia 'plantillas'. */
  plantilla?:string};
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona','manifestacion','remoto','cadena','conexion'];
 const falla=(m:string):never=>{throw new Error(m);};
 const clon=<T,>(x:T):T=>structuredClone(x);
 const una=(clave:string,familia:FamiliaGrimorio,tipo:TipoNodo,nombre:string,ayuda:string,icono:string,datos:unknown):Pieza=>({clave,familia,tipo,nombre,ayuda,icono,fragmentos:[{tipo,datos}]});
@@ -66,10 +67,18 @@ const MODULOS_PIEZAS:Pieza[]=[
  una('modulo:vision-cazadora','modulos','vision','Ojo cazador','Puntos débiles con crítico','ojo',{...nuevaVision(),nombre:'Ojo cazador',modo:'con_accion',duracion:2,apariencia:{color:'#e0a21a',secundario:'#2a1400',patron:'rendija',marcas:1,velo:2},revelar:{vida:true},puntos_debiles:{cantidad:2,cambia:'ronda',recompensa:{critico:true}}}),
  una('modulo:zona','modulos','zona','Zona','Un área que queda en el tablero','agua',nuevaZona()),
  ...PLANTILLAS_ZONA.map(p=>una('modulo:zona-'+p.id,'modulos','zona',p.nombre,p.ayuda,'agua',p.zona)),
+ una('modulo:manifestacion','modulos','manifestacion','Manifestación','El objeto se separa y actúa por su cuenta','ala',nuevaManifestacion()),
+ una('modulo:manifestacion-danzante','modulos','manifestacion','Arma danzante','Se separa, atraviesa y hiere a su paso','ala',{...nuevaManifestacion(),movimiento:12,atravesar:{cantidad:1,caras:20,tipo_dano:'cortante',afecta:'enemigos',al_terminar_ocupada:'avanzar'}}),
+ una('modulo:remoto','modulos','remoto','La usa la manifestación','Técnica del objeto separado','ala',{emisor:'manifestacion'}),
+ una('modulo:remoto-reunir','modulos','remoto','Reunir por teletransporte','El portador llega a su objeto y se unen','portal',{reunir:'antes'}),
+ una('modulo:remoto-intercambiar','modulos','remoto','Intercambiar posiciones','Portador y objeto cambian de casilla','portal',{intercambiar:true}),
+ una('modulo:remoto-unido','modulos','remoto','Solo con el objeto unido','Desaparece mientras está separado','anillo',{requiere:'unido'}),
+ una('modulo:cadena','modulos','cadena','Cadena','Rebota entre objetivos, dos veces cada uno','rayo',nuevaCadena()),
+ una('modulo:conexion','modulos','conexion','Conexión','Enlaza al objetivo para descargas o tiende un cable','rayo',nuevaConexion()),
  una('accion:invocacion','acciones','invocacion','Invocación','Traer a una criatura','espectro',{claseMaxima:'C',maxHabilidades:1,modo:'jugador_en_combate',duracionTurnos:3}),
 ];
 // ---- Eventos: una regla nueva con ese evento ----
-export const ICONO_EVENTO:Record<EventoRegla,string>={equipar:'armadura',desequipar:'anillo',fin_efecto:'alma',usar:'rayo',inicio_combate:'escudo',inicio_turno:'ojo',fin_turno:'libro',atacar:'arco',impactar:'espada',fallar:'hielo',recibir_dano:'vida',causar_dano:'fuego',matar:'espectro',morir:'yugen',fin_combate:'corona'};
+export const ICONO_EVENTO:Record<EventoRegla,string>={equipar:'armadura',desequipar:'anillo',fin_efecto:'alma',usar:'rayo',inicio_combate:'escudo',inicio_turno:'ojo',fin_turno:'libro',atacar:'arco',impactar:'espada',fallar:'hielo',recibir_dano:'vida',causar_dano:'fuego',matar:'espectro',morir:'yugen',fin_combate:'corona',ser_atacado:'escudo',muerte_cercana:'calavera',unirse:'anillo',separarse:'ala'};
 const EVENTOS_PIEZAS:Pieza[]=(Object.keys(EVENTOS) as EventoRegla[]).map(ev=>una('evento:'+ev,'eventos','cuando',EVENTOS[ev],ev==='usar'?'El jugador la activa':'Se activa sola','libro',{...nuevaRegla(),nombre:EVENTOS[ev],evento:ev}));
 for(const p of EVENTOS_PIEZAS)p.icono=ICONO_EVENTO[(p.fragmentos[0].datos as Regla).evento];
 // ---- Condiciones ----
