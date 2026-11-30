@@ -76,6 +76,10 @@ Todas son configurables o se pueden cambiar en un solo sitio si el creador decid
   el intercambio no une.
 - **Ser atacada** con «vuelve si la atacan»: cualquier intento (individual o en área) la devuelve y el ataque se
   pierde. Una manifestación nunca se daña con sus propias áreas.
+- **Lanzamiento al separarse** (opcional, Manifestación → «Al separarse sale disparado»): el objeto recorre la línea
+  recta hasta la casilla elegida, daña una vez a cada criatura de la trayectoria con su propio daño (salvación
+  para la mitad) y aparece al final; si esa casilla está ocupada sigue hasta la siguiente libre. Los muros impiden
+  el lanzamiento. No cuenta como «atravesar»: en su primer turno la Danza puede volver a dañar a los mismos.
 - **Atravesar**: camino más corto por casillas sin muro; daña al pasar (no al portador) una vez por criatura y
   turno de la manifestación. Si acaba en casilla ocupada sigue en la misma dirección hasta una libre (esas casillas
   también cuentan como atravesadas); sin casilla libre, el movimiento no se permite. Nunca atraviesa muros.
