@@ -2,6 +2,7 @@ import {SLOTS,type Efecto} from './creacion';
 import {faltantesRequisitos,type Fuente,type Config} from './combate';
 import {huellaValida,type Huella} from './huellas-combate';
 import type {Rango} from './forja';
+import {resolverNiveles,type NivelesCreacion} from './niveles-creaciones';
 export type EquipoMonstruo={modo:'catalogo'|'generado';opciones:string[];nombre?:string;dos_manos?:boolean;rangos?:Record<string,Rango>;dados?:number;caras?:number};
 export type VarianteMonstruo={id:string;nombre:string;peso:number;huella?:Huella;bonos:Record<string,number>;habilidades:string[];pasivas:string[];equipamiento:Record<string,EquipoMonstruo>};
 export type ConfiguracionMonstruo={variantes:VarianteMonstruo[]};
@@ -61,4 +62,31 @@ export function prepararVariante<T extends {nombre:string;stats:Record<string,nu
  const habilidades=[...new Map([...(f.configuracion.habilidades||[]),...variante.habilidades.map(fuente)].map(h=>[h.id,h])).values()];
  const pasivas=[...(f.configuracion.pasivas||[]),...variante.pasivas.filter(id=>!f.configuracion.pasivas?.some(p=>p.id===id)).map(id=>{const c=fuente(id);return {id,nombre:c.nombre,requisitos_uso:c.requisitos_uso,reglas:c.reglas_pasivas||[],reglas_motor:c.reglas||[]};})];
  return {...f,nombre:`${f.nombre} · ${variante.nombre}`,stats,configuracion:{...f.configuracion,...(variante.huella?{huella:{...variante.huella}}:{}),stats_base:base,equipamiento:equipo,bonos_equipamiento:bonos,habilidades,pasivas,reserva:Object.values(equipo)}};
+}
+
+/** La malla fija el nivel del ejemplar. Los desbloqueos se acumulan hasta ese nivel. */
+export function prepararNivelMonstruo<T extends {stats:Record<string,number>;configuracion:Config}>(
+ f:T, config:NivelesCreacion, nivel:number, catalogo:FuenteMonstruo[],
+):T {
+ const avance=resolverNiveles(config,undefined,nivel);
+ const base={...f.configuracion.stats_base};
+ const stats={...f.stats};
+ for(const [k,v] of Object.entries(avance.stats)){
+  base[k]=(base[k]||0)+v;
+  stats[k]=(stats[k]||0)+v;
+ }
+ const fuente=(id:string,tipo:string)=>{
+  const c=catalogo.find(f=>f.id===id&&f.tipo_creacion===tipo);
+  if(!c)throw Error('Hay un desbloqueo por nivel que ya no está disponible en La Creación.');
+  return {...c,efectos:c.configuracion_dados||c.efectos||[]};
+ };
+ const habilidades=[...(f.configuracion.habilidades||[])];
+ for(const id of avance.habilidades)if(!habilidades.some(h=>(h.forja_id||h.id)===id))habilidades.push(fuente(id,'habilidad'));
+ const pasivas=[...(f.configuracion.pasivas||[])];
+ for(const id of avance.pasivas)if(!pasivas.some(p=>p.id===id)){
+  const p=fuente(id,'pasiva');
+  pasivas.push({id,nombre:p.nombre,requisitos_uso:p.requisitos_uso,reglas:p.reglas_pasivas||[],reglas_motor:p.reglas||[],efectos:p.efectos});
+ }
+ return {...f,stats,configuracion:{...f.configuracion,stats_base:base,habilidades,pasivas,
+  acciones_personaje:f.configuracion.acciones_personaje?.filter(e=>!avance.accionesConfiguradas.has(e.id)||avance.acciones.has(e.id))}};
 }

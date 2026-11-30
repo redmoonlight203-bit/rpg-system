@@ -186,3 +186,20 @@ test('taller: las reglas se muestran plegadas con su resumen',async()=>{
  assert.match(html,/aria-expanded="false"/);
  assert.doesNotMatch(html,/Solo monstruos<\/option>/,'el editor de la regla está plegado');
 });
+
+test('bestiario: el marcador de progresión y la ficha muestran las capacidades de cada nivel',async()=>{
+ const {cargarDependencia}=await import('./helpers/cargar-ts.mjs');
+ const {configuracionBase}=cargarDependencia('codices');
+ const config=configuracionBase();
+ const base=monstruo({configuracion_dados:[tajo,{...tajo,id:'emboscada',nombre:'Emboscada'}],
+  niveles_creacion:{niveles:[{nivel:1},{nivel:3,habilidades:['paso']},{nivel:5,acciones:['emboscada']}]}});
+ const paso=fixture('habilidad',{id:'paso',nombre:'Paso furtivo'});
+ const props=propsBase([base,paso]);
+ assert.match(vista(base,[base,paso]),/>Progresión por nivel</);
+ const html=renderizar('components/codices/Secciones.tsx','SeccionCodice',{
+  ctx:{item:base,props,config,codice:'bestiario'},
+  seccion:config.codices.bestiario.secciones.find(s=>s.clave==='niveles'),sinTitulo:true,
+ });
+ assert.match(html,/<h4>Nivel 1<\/h4>.*Tajo.*<h4>Nivel 3<\/h4>.*Paso furtivo.*<h4>Nivel 5<\/h4>.*Emboscada/s);
+ assert.equal((html.match(/Emboscada/g)||[]).length,1);
+});

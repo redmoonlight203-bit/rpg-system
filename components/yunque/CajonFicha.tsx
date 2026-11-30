@@ -10,6 +10,7 @@ import EvolucionLegado,{type OpcionCatalogo} from '../EvolucionLegado';
 import ClaseEtapa from './ClaseEtapa';
 import EditorHuella from '../EditorHuella';
 import EditorMonstruo from '../EditorMonstruo';
+import EditorNiveles from './EditorNiveles';
 import {Interruptor} from './Controles';
 import NaturalezaAdquirida from './NaturalezaAdquirida';
 import PruebaBalance, {type useBalanceBorrador} from './PruebaBalance';
@@ -74,6 +75,8 @@ export default function CajonFicha({b,patch,ctx,abierto,onCerrar,ancla,balance}:
    {b.tipo==='personaje'&&<section className="yq-ficha-seccion"><EditorHuella titulo={monstruo?'Tamaño base de la especie':'Tamaño en combate'} valor={b.huella} defecto="Normal (1 × 1)" onChange={huella=>patch({huella})}/></section>}
    {b.tipo==='personaje'&&<NaturalezaAdquirida valor={b.naturalezaVinculo} onChange={naturalezaVinculo=>patch({naturalezaVinculo})} catalogo={ctx.naturalezas??[]} clases={NATURALEZA}/>}
    {monstruo&&<section className="yq-ficha-seccion yq-ficha-especie" id="yq-ficha-especie"><EditorMonstruo value={b.monstruo} onChange={m=>patch({monstruo:m})} catalogo={activas(ctx) as FuenteMonstruo[]} atributos={atributosVisibles(b,ctx)}/></section>}
+   {(monstruo || ['habilidad', 'pasiva', 'objeto'].includes(b.tipo)) && <EditorNiveles b={b} monstruo={monstruo}
+    catalogo={activas(ctx)} atributos={atributosVisibles(b,ctx)} onChange={niveles=>patch({niveles})}/>}
    <section className="yq-ficha-seccion">
     <h3 className="yq-ficha-titulo">Requisitos y limitaciones</h3>
     <label className="yq-campo"><span>Requisitos narrativos</span><input value={b.requisitos} onChange={e=>patch({requisitos:e.target.value})} placeholder="Solo quien juró ante la llama…"/></label>

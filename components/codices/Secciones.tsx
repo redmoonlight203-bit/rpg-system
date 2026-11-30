@@ -35,6 +35,7 @@ export function tieneDatos<T extends PiezaGaleria>(ctx:ContextoCodice<T>,clave:C
     case "arsenal":return Object.values(item.equipamiento||{}).some(Boolean);
     case "talismanes":return !!item.pasivas?.length;
     case "vinculos":return vinculosDe(item,ctx.props.items).length>0;
+    case "niveles":return !!item.niveles_creacion?.niveles.length || efectosDe(item).length>0 || !!item.habilidades?.length || !!item.pasivas?.length;
     case "variantes":return !!item.configuracion_monstruo?.variantes?.length;
     case "artefacto":return !!item.configuracion_artefacto?.niveles?.length;
     case "requisitos":return requisitosUso(ctx)||!!item.requisitos?.trim()||!!item.defectos?.trim();
@@ -92,6 +93,40 @@ function Arsenal<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T>}){
   return <div className="cx-arsenal">
     {FILAS_ARSENAL.map((fila,i)=><ul key={i} className="cx-arsenal-fila">{fila.map(hueco)}</ul>)}
     {accesorios.length>0&&<ul className="cx-arsenal-fila is-accesorios">{accesorios.map(s=>hueco(s.clave))}</ul>}
+  </div>;
+}
+
+function Niveles<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T>}){
+  const {item}=ctx;
+  const niveles=item.niveles_creacion?.niveles || [{nivel:1}];
+  const efectos=efectosDe(item);
+  const asignadas=new Set(niveles.flatMap(n=>n.acciones||[]));
+  const mostrarFuente=(id:string)=>{
+    const f=ctx.props.items.find(c=>c.id===id);
+    return f?.nombre||'Creación no disponible';
+  };
+  return <div className="cx-niveles">
+    {niveles.map(n=>{
+      const propias=efectos.filter(a=>n.acciones?.includes(a.id)||n.nivel===1&&!asignadas.has(a.id));
+      const habilidades=[...new Set([...(n.nivel===1?item.habilidades||[]:[]),...n.habilidades||[]])];
+      const pasivas=[...new Set([...(n.nivel===1?item.pasivas||[]:[]),...n.pasivas||[]])];
+      return <section key={n.nivel}>
+        <h4>Nivel {n.nivel}</h4>
+        <ul>
+          {propias.map(a=><li key={a.id}>{a.reaccion||a.defensa?'Reacción':'Acción'} · {a.nombre||EFECTOS_NOMBRE[a.efecto]}</li>)}
+          {habilidades.map(id=>{
+            const fuente=ctx.props.items.find(c=>c.id===id);
+            const acciones=fuente?efectosDe(fuente):[];
+            return <li key={id}>Habilidad · {mostrarFuente(id)}
+              {acciones.length>0&&<ul>{acciones.map(a=><li key={a.id}>{a.nombre||EFECTOS_NOMBRE[a.efecto]}</li>)}</ul>}
+            </li>;
+          })}
+          {pasivas.map(id=><li key={id}>Pasiva · {mostrarFuente(id)}</li>)}
+          {Object.entries(n.stats||{}).map(([k,v])=><li key={k}>{ctx.props.etiqueta(item,k)} {v>0?'+':''}{v}</li>)}
+        </ul>
+        {!propias.length&&!habilidades.length&&!pasivas.length&&!Object.keys(n.stats||{}).length&&<p>Sin desbloqueos adicionales.</p>}
+      </section>;
+    })}
   </div>;
 }
 
@@ -156,6 +191,7 @@ function Contenido<T extends PiezaGaleria>({ctx,clave,varianteId}:{ctx:ContextoC
     case "arsenal":return <Arsenal ctx={ctx}/>;
     case "talismanes":return <div className="cx-minis">{item.pasivas.map(id=><MiniSello key={id} ctx={ctx} id={id}/>)}</div>;
     case "vinculos":return <GrupoVinculos ctx={ctx} vinculos={vinculosDe(item,ctx.props.items)}/>;
+    case "niveles":return <Niveles ctx={ctx}/>;
     case "variantes":return <Variantes ctx={ctx} soloId={varianteId}/>;
     case "artefacto":return <Artefacto ctx={ctx}/>;
     case "requisitos":return <Requisitos ctx={ctx}/>;

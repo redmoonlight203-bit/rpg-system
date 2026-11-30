@@ -510,6 +510,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
      onElegir={setSeleccion} onQuitar={slot=>ejecutar([{op:'quitar',nodo:`vinculo:${slot}:${b.equipamiento[slot]}`}])} onCrear={crear}/>}
     <div className="yq-forjar-rapido">{lleva.filter(t=>t!=='vinculo').map(t=><button type="button" key={t} data-familia={familiaDe(t)} onClick={()=>agregar(t)}>+ {t==='cuando'?'Regla':NOMBRE_TIPO[t]}</button>)}
      {b.tipo==='personaje'&&<><button type="button" data-familia="vinculo" onClick={()=>crear('habilidad')}>Crear habilidad</button><button type="button" data-familia="vinculo" onClick={()=>crear('pasiva')}>Crear pasiva</button></>}
+     {(esMonstruoB(b,ctx)||['habilidad','pasiva','objeto'].includes(b.tipo))&&<button type="button" data-familia="vinculo" onClick={()=>abrirFicha('yq-ficha-niveles')}>Progresión por nivel</button>}
      {esMonstruoB(b,ctx)&&<button type="button" data-familia="vinculo" onClick={()=>abrirFicha('yq-ficha-especie')}>Especie y variantes</button>}
     </div>
    </>,

@@ -15,7 +15,7 @@ import {ConfigurarCiclo,ResumenEncuentro} from "../../../components/CicloEncuent
 import {useSincronizacionCombate} from "../../../lib/useSincronizacionCombate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {elegirVariante,prepararVariante,type ConfiguracionMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
+import {elegirVariante,prepararVariante,prepararNivelMonstruo,type ConfiguracionMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
 import VentanaInvocacion,{cargarCatalogoInvocacion,disenaEnCombate,materializarInvocacion} from "../../../components/InvocarCombate";
 import type {InvocacionEditor} from "../../../components/EditorInvocacion";
 import {
@@ -37,6 +37,7 @@ import {
   Save,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import {sortearNivel,type NivelesCreacion} from '../../../lib/niveles-creaciones';
 import {escalarMalla,type RangoNivel} from "../../../lib/progresion";
 import {
   nuevoCombate,
@@ -97,6 +98,7 @@ type Personaje = {
   balance_ipe?:number|null;
   imagen_url?:string;
   configuracion_monstruo?:ConfiguracionMonstruo|null;
+  niveles_creacion?:NivelesCreacion|null;
   id: string;
   nombre: string;
   clase: string;
@@ -166,6 +168,7 @@ export default function CampoCombate() {
     });
   }
   const [cantidadesSeleccionadas,setCantidadesSeleccionadas]=useState<Record<string,number>>({});
+  const [maximosSeleccionados,setMaximosSeleccionados]=useState<Record<string,number>>({});
   const [nivelesSeleccionados,setNivelesSeleccionados] = useState<Record<string,number>>({});
   const bloqueo = useRef(false),ejecucion=useRef(0);
   const [conexion,setConexion]=useState('conectando');
@@ -440,8 +443,8 @@ export default function CampoCombate() {
     const campos="id,nombre,imagen_url,clase,stats,es_grupo,stats_rango,nivel_maximo,nivel,configuracion_monstruo,naturaleza_vinculo" as const;
     const consulta=<T extends string>(seleccion:T)=>supabase.from("forja_maestra").select(seleccion)
       .eq("tipo_creacion","personaje").eq("estado","aprobado").order("nombre");
-    const perfiles=await consulta(`${campos},balance_ipe` as const);
-    if(perfiles.error?.code==='42703')return consulta(campos);
+    const perfiles=await consulta(`${campos},balance_ipe,niveles_creacion` as const);
+    if(perfiles.error?.code==='42703')return consulta(`${campos},balance_ipe` as const).then(r=>r.error?.code==='42703'?consulta(campos):r);
     return perfiles;
   }
   async function cargar(inicial = false) {
@@ -599,40 +602,44 @@ export default function CampoCombate() {
       if(c.miembros.length>=100)throw Error('Máximo cien participantes.');
       const plantilla=catalogo.find(p=>p.id===origenId&&p.origen===origen);
       if(!plantilla)throw Error("No se encontró la plantilla.");
-      const nivel=Math.max(1,Math.min(plantilla.nivel_maximo||100,Math.floor(nivelSolicitado??nivelesSeleccionados[origenId]??plantilla.nivel??1)));
-      if(!Number.isFinite(nivel))throw Error("Selecciona un nivel válido.");
-      const r = await supabase.rpc('combate_preparar_personaje',{p_forja:origenId});
-      if (r.error) throw Error(r.error.message);
-      let f = r.data as Preparado;
-      f={...f,configuracion:{...f.configuracion,...(plantilla.imagen_url?{imagen_url:plantilla.imagen_url}:{}),huella:normalizarHuella(plantilla.naturaleza_vinculo?.huella??f.configuracion.huella)}};
-      if(plantilla.es_grupo&&plantilla.stats_rango&&Object.keys(plantilla.stats_rango).length){
-        const escaladas=escalarMalla(plantilla.stats_rango,nivel,plantilla.nivel_maximo||20);
-        const bonos=f.configuracion.bonos_equipamiento||{};
-        const actualizadas=Object.fromEntries(Object.entries(escaladas).map(([k,v])=>[k,v+(bonos[k]||0)]));
-        f={...f,nivel,stats:{...f.stats,...actualizadas,nivel},configuracion:{...f.configuracion,stats_base:{...(f.configuracion.stats_base||{}),...escaladas,nivel}}};
-      }else{
-        f={...f,nivel,stats:{...f.stats,nivel},configuracion:{...f.configuracion,stats_base:{...(f.configuracion.stats_base||{}),nivel}}};
-      }
+      const tope=plantilla.nivel_maximo||100;
+      const min=Math.max(1,Math.min(tope,Math.floor(nivelSolicitado??nivelesSeleccionados[origenId]??plantilla.nivel??1)));
+      const max=maximosSeleccionados[origenId]??min;
+      if(!Number.isInteger(min)||max>tope||max<min)throw Error('Revisa el rango de niveles antes de desplegar el grupo.');
+      const r=await supabase.rpc('combate_preparar_personaje',{p_forja:origenId});
+      if(r.error)throw Error(r.error.message);
+      const f=r.data as Preparado;
       const config=plantilla.configuracion_monstruo;
+      const conVariantes=!!config?.variantes?.length;
       const seleccion=variantesSeleccionadas[origenId]||'aleatorio';
-      const perfiles=config?.variantes?.length?(seleccion==='una_de_cada'?config.variantes.map(v=>v.id):Array.from({length:cantidadesSeleccionadas[origenId]||1},()=>seleccion)):[''];
+      const cantidad=plantilla.es_grupo||conVariantes?cantidadesSeleccionadas[origenId]||1:1;
+      const perfiles=conVariantes&&seleccion==='una_de_cada'?config!.variantes.map(v=>v.id):Array.from({length:cantidad},()=>seleccion);
       if(c.miembros.length+perfiles.length>100)throw Error('Máximo cien participantes.');
-      const catalogoVariantes=config?.variantes?.length?await supabase.from('forja_maestra').select('*').eq('estado','aprobado'):null;
-      if(catalogoVariantes?.error)throw Error(catalogoVariantes.error.message);
       const lineaPlantilla=lineas[origenId];
-      const fuentesEtapa=lineaPlantilla&&etapasSeleccionadas[origenId]?await catalogoFuentes():null;
+      const etapa=lineaPlantilla&&etapasSeleccionadas[origenId]?lineaPlantilla.etapas.find(e=>e.id===etapasSeleccionadas[origenId]):undefined;
+      const necesitaCatalogo=conVariantes||!!plantilla.niveles_creacion||!!etapa;
+      const fuentes=necesitaCatalogo?await catalogoFuentes():[];
       let next=c;
       for(const perfil of perfiles){
-       let copia={...f,id:crypto.randomUUID()};
-       if(plantilla.es_grupo&&plantilla.stats_rango){const base={...escalarMalla(plantilla.stats_rango,nivel,plantilla.nivel_maximo||20),nivel};const stats:Record<string,number>={...base};for(const [k,v] of Object.entries(f.configuracion.bonos_equipamiento||{}))stats[k]=(stats[k]||0)+v;copia={...copia,stats,configuracion:{...f.configuracion,stats_base:base}};}
-       if(config?.variantes?.length)copia=prepararVariante(copia,elegirVariante(config,perfil),catalogoVariantes!.data as FuenteMonstruo[]);
+       const nivel=sortearNivel(min,max);
+       const escaladas=plantilla.es_grupo&&plantilla.stats_rango?escalarMalla(plantilla.stats_rango,nivel,plantilla.nivel_maximo||20):{};
+       const bonos=f.configuracion.bonos_equipamiento||{};
+       const actualizadas=Object.fromEntries(Object.entries(escaladas).map(([k,v])=>[k,v+(bonos[k]||0)]));
+       let copia:Preparado={...f,id:crypto.randomUUID(),nivel,stats:{...f.stats,...actualizadas,nivel},configuracion:{
+        ...f.configuracion,
+        ...(plantilla.imagen_url?{imagen_url:plantilla.imagen_url}:{}),
+        huella:normalizarHuella(plantilla.naturaleza_vinculo?.huella??f.configuracion.huella),
+        stats_base:{...(f.configuracion.stats_base||f.stats),...escaladas,nivel},
+       }};
+       if(plantilla.niveles_creacion)copia=prepararNivelMonstruo(copia,plantilla.niveles_creacion,nivel,fuentes as FuenteMonstruo[]);
+       if(conVariantes)copia=prepararVariante(copia,elegirVariante(config!,perfil),fuentes as FuenteMonstruo[]);
        next=agregar(next,copia,bando);
        // Generada desde una etapa evolutiva: la misma evolución del combate, sin vínculo con ninguna ficha real.
-       const etapa=lineaPlantilla&&etapasSeleccionadas[origenId]?lineaPlantilla.etapas.find(e=>e.id===etapasSeleccionadas[origenId]):undefined;
-       if(etapa&&etapa.id!==lineaPlantilla!.inicial){const nuevo=next.miembros[next.miembros.length-1];next=evolucionarEnCombate(next,nuevo.id,etapa,{action_id:crypto.randomUUID(),catalogo:fuentesEtapa!});next={...next,miembros:next.miembros.map(x=>x.id===nuevo.id?{...x,nombre:`${x.nombre} · ${etapa.nombre}`}:x)};}
+       if(etapa&&etapa.id!==lineaPlantilla!.inicial){const nuevo=next.miembros[next.miembros.length-1];next=evolucionarEnCombate(next,nuevo.id,etapa,{action_id:crypto.randomUUID(),catalogo:fuentes});next={...next,miembros:next.miembros.map(x=>x.id===nuevo.id?{...x,nombre:`${x.nombre} · ${etapa.nombre}`}:x)};}
       }
       await guardar(next);
       mostrarIniciativa(next.miembros[next.miembros.length - 1]);
+      setResumen(next.miembros.slice(c.miembros.length).map(m=>`${m.nombre} · Nv. ${m.nivel}`).join(', '));
     });
   }
   function soltar(e: React.DragEvent, bando: Bando) {
@@ -729,6 +736,7 @@ export default function CampoCombate() {
           <span className="battle-rank">INI {m.iniciativa}</span>
           <span className="battle-id">
             {m.bando === "jugador" ? "Jugador" : m.bando === "enemigo" ? "Enemigo" : "Aliado"}
+            {m.nivel!==undefined?` · Nivel ${m.nivel}`:null}
             {c.actual === m.id ? " · EN TURNO" : ""}
           </span>
           {c.fase === "preparacion" && (
@@ -1172,13 +1180,36 @@ export default function CampoCombate() {
                     <span>{p.clase}</span>
                   </div>
                   <p>
-                    {p.origen === "jugador" ? (p.clase === "Compañero NPC" ? "COMPAÑERO NPC" : "JUGADOR") : "LA CREACIÓN"} · Nv. {nivelesSeleccionados[p.id]??p.nivel??1} ·{" "}
+                    {p.origen === "jugador" ? (p.clase === "Compañero NPC" ? "COMPAÑERO NPC" : "JUGADOR") : "LA CREACIÓN"} · Nv. {nivelesSeleccionados[p.id]??p.nivel??1}{maximosSeleccionados[p.id]!==undefined?`–${maximosSeleccionados[p.id]}`:null} ·{" "}
                     {p.stats.vida ?? p.stats.hp ?? "Configurar"} vida ·{" "}
                     {p.stats.armadura || 0} ARM
                   </p>
-                  {p.origen==="forja"&&<label className="flex items-center gap-2 text-xs text-neutral-300">Nivel al entrar al combate<input type="number" min={1} max={p.nivel_maximo||100} step={1} value={nivelesSeleccionados[p.id]??p.nivel??1} onChange={e=>setNivelesSeleccionados(prev=>({...prev,[p.id]:Math.max(1,Math.min(p.nivel_maximo||100,Number(e.target.value)||1))}))} onClick={e=>e.stopPropagation()} className="w-20 rounded border border-neutral-700 bg-well p-1 text-white" /></label>}
+                  {p.origen==="forja"&&<div className="space-y-2 text-xs">
+                    {(p.es_grupo||!!p.configuracion_monstruo?.variantes?.length)&&<label className="block">Nivel del grupo
+                      <select className="w-full rounded border border-neutral-700 bg-well p-2" value={maximosSeleccionados[p.id]===undefined?'fijo':'rango'}
+                        onChange={e=>{const siguientes={...maximosSeleccionados};if(e.target.value==='fijo')delete siguientes[p.id];else siguientes[p.id]=nivelesSeleccionados[p.id]??p.nivel??1;setMaximosSeleccionados(siguientes);}}>
+                        <option value="fijo">Nivel fijo</option><option value="rango">Sortear un nivel por ejemplar</option>
+                      </select>
+                    </label>}
+                    <div className="flex flex-wrap gap-3">
+                      <label className="flex items-center gap-2">{maximosSeleccionados[p.id]===undefined?'Nivel':'Nivel mínimo'}
+                        <input type="number" min={1} max={p.nivel_maximo||100} value={nivelesSeleccionados[p.id]??p.nivel??1}
+                          onChange={e=>{const nivel=Math.max(1,Math.min(p.nivel_maximo||100,Math.floor(Number(e.target.value)||1)));setNivelesSeleccionados(prev=>({...prev,[p.id]:nivel}));setMaximosSeleccionados(prev=>prev[p.id]!==undefined&&prev[p.id]<nivel?{...prev,[p.id]:nivel}:prev);}}
+                          className="w-16 rounded border border-neutral-700 bg-well p-1"/>
+                      </label>
+                      {maximosSeleccionados[p.id]!==undefined&&<label className="flex items-center gap-2">Nivel máximo
+                        <input type="number" min={nivelesSeleccionados[p.id]??p.nivel??1} max={p.nivel_maximo||100} value={maximosSeleccionados[p.id]}
+                          onChange={e=>setMaximosSeleccionados(prev=>({...prev,[p.id]:Math.min(p.nivel_maximo||100,Math.max(nivelesSeleccionados[p.id]??p.nivel??1,Math.floor(Number(e.target.value)||1)))}))}
+                          className="w-16 rounded border border-neutral-700 bg-well p-1"/>
+                      </label>}
+                    </div>
+                  </div>}
                   {p.origen==='forja'&&lineas[p.id]&&<label className="block text-xs">Etapa evolutiva<select aria-label={`Etapa evolutiva de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={etapasSeleccionadas[p.id]||lineas[p.id].inicial} onChange={e=>setEtapasSeleccionadas({...etapasSeleccionadas,[p.id]:e.target.value})}>{lineas[p.id].etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}</option>)}</select></label>}
-                  {!!p.configuracion_monstruo?.variantes?.length&&<div className="space-y-2 text-xs"><label>Variante<select aria-label={`Variante de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={variantesSeleccionadas[p.id]||'aleatorio'} onChange={e=>setVariantesSeleccionadas({...variantesSeleccionadas,[p.id]:e.target.value})}><option value="aleatorio">Sortear variante por aparición</option><option value="una_de_cada">Una de cada variante</option>{p.configuracion_monstruo.variantes.map(v=><option key={v.id} value={v.id}>{v.nombre}</option>)}</select></label>{variantesSeleccionadas[p.id]!=='una_de_cada'&&<label>Cantidad<input type="number" min={1} max={20} value={cantidadesSeleccionadas[p.id]||1} onChange={e=>setCantidadesSeleccionadas({...cantidadesSeleccionadas,[p.id]:Math.max(1,Math.min(20,Math.floor(Number(e.target.value)||1)))})} className="ml-2 w-16 rounded bg-well p-1"/></label>}</div>}
+                  {!!p.configuracion_monstruo?.variantes?.length&&<label className="block text-xs">Variante<select aria-label={`Variante de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={variantesSeleccionadas[p.id]||'aleatorio'} onChange={e=>setVariantesSeleccionadas({...variantesSeleccionadas,[p.id]:e.target.value})}><option value="aleatorio">Sortear variante por aparición</option><option value="una_de_cada">Una de cada variante</option>{p.configuracion_monstruo.variantes.map(v=><option key={v.id} value={v.id}>{v.nombre}</option>)}</select></label>}
+                  {(p.es_grupo||!!p.configuracion_monstruo?.variantes?.length)&&variantesSeleccionadas[p.id]!=='una_de_cada'&&<label className="block text-xs">Cantidad
+                    <input type="number" min={1} max={20} value={cantidadesSeleccionadas[p.id]||1}
+                      onChange={e=>setCantidadesSeleccionadas({...cantidadesSeleccionadas,[p.id]:Math.max(1,Math.min(20,Math.floor(Number(e.target.value)||1)))})} className="ml-2 w-16 rounded bg-well p-1"/>
+                  </label>}
                   <div className="battle-source-actions">
                     <button
                       disabled={bloqueado || c.fase !== "preparacion"}

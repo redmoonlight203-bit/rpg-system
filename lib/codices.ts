@@ -10,7 +10,7 @@ export type Codice=typeof CODICES[number];
 
 export const CLAVES_SECCION=[
   'atributos','heraldica','acciones','dados','tirada','pasivas','ritual','reglas',
-  'grimorio','arsenal','talismanes','vinculos','variantes','artefacto',
+  'grimorio','arsenal','talismanes','vinculos','variantes','artefacto','niveles',
   'requisitos','naturaleza','invocacion','historia','portadores',
 ] as const;
 export type ClaveSeccion=typeof CLAVES_SECCION[number];
@@ -30,6 +30,7 @@ export const CATALOGO_SECCIONES:Record<ClaveSeccion,{titulo:string;ayuda:string}
   talismanes:{titulo:'Talismanes',ayuda:'Pasivas enlazadas, como sellos.'},
   vinculos:{titulo:'Vínculos',ayuda:'Todas las creaciones enlazadas: habilidades, pasivas y equipo.'},
   variantes:{titulo:'Variantes',ayuda:'Variantes de un monstruo; en el bestiario, una lámina por variante.'},
+  niveles:{titulo:'Progresión por nivel',ayuda:'Habilidades, acciones y otras capacidades agrupadas por nivel.'},
   artefacto:{titulo:'Despertar del artefacto',ayuda:'Niveles del artefacto y cómo se sube.'},
   requisitos:{titulo:'Requisitos',ayuda:'Requisitos de uso, requisitos narrativos y limitaciones.'},
   naturaleza:{titulo:'Vínculo de naturaleza',ayuda:'Bestia, sello y origen del vínculo.'},
@@ -69,7 +70,7 @@ export function configuracionBase():ConfiguracionCodices{
     porCreacion:{},
     codices:{
       bestiario:{nombre:'Bestiario',eyebrow:'Bestiario · {clasificacion}',secciones:[
-        ...secciones('atributos','vinculos','variantes','acciones','pasivas','reglas','requisitos','historia'),
+        ...secciones('atributos','niveles','vinculos','variantes','acciones','pasivas','reglas','requisitos','historia'),
       ].map(s=>s.clave==='atributos'?{...s,titulo:'Ficha de campo'}:s.clave==='vinculos'?{...s,titulo:'Anatomía'}:s.clave==='historia'?{...s,titulo:'Crónica'}:s)},
       expediente:{nombre:'Expediente de héroe',eyebrow:'Expediente · {clasificacion}',secciones:secciones('atributos','grimorio','arsenal','talismanes','acciones','pasivas','reglas','naturaleza','invocacion','requisitos','historia')},
       tarot:{nombre:'Carta de tarot',eyebrow:'Arcano {romano} · {clasificacion}',secciones:secciones('tirada','requisitos','reglas','vinculos','portadores','historia')},
@@ -133,6 +134,9 @@ export function normalizarConfiguracion(raw:unknown):{config:ConfiguracionCodice
         if(vistas.has(clave))continue;vistas.add(clave);
         ajustes.secciones.push({clave,visible:(s as Record<string,unknown>).visible!==false,titulo:texto((s as Record<string,unknown>).titulo,60)||CATALOGO_SECCIONES[clave].titulo});
       }
+    }
+    if(k==='bestiario'&&!ajustes.secciones.some(s=>s.clave==='niveles')){
+      ajustes.secciones.splice(Math.min(1,ajustes.secciones.length),0,...secciones('niveles'));
     }
     codices[k]=ajustes;
   }
