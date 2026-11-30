@@ -5,9 +5,10 @@ import {describirInmunidades} from './inmunidades';
 import {describirEstado} from './estados';
 import {describirElemento} from './elementos';
 import {disparadorDe,lineaCosteReaccion} from "./reacciones";
+import {etiquetaClave} from './etiquetas';
 export type AyudaClara={resumen:string;detalles:string[]};
 const elementos:Record<string,string>={fuego:'fuego',agua:'agua',hielo:'hielo',electricidad:'electricidad',luz_sagrada:'luz sagrada'};
-const atributo=(s:string)=>({vida:'vida máxima',hp:'vida máxima',vida_actual:'vida actual',ph:'PH',ph_actual:'PH actuales',fatiga:'Fatiga máxima',fatiga_actual:'Fatiga actual',armadura:'armadura',bono_impacto:'bonificación al ataque',salvacion:'bonificación de salvación'}[s]||s.replaceAll('_',' '));
+const atributo=(s:string)=>({vida:'vida máxima',hp:'vida máxima',vida_actual:'vida actual',ph:'PH',ph_actual:'PH actuales',fatiga:'Fatiga máxima',fatiga_actual:'Fatiga actual',armadura:'armadura',bono_impacto:'bonificación al ataque',salvacion:'bonificación de salvación',dano:'daño adicional',iniciativa:'iniciativa',movimiento:'movimiento'}[s]||etiquetaClave(s).toLowerCase());
 export function describirEfecto(e:Efecto,nombre=e.nombre):AyudaClara {
  const legacy=(e.tipo_dano||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const claveElemento=e.elemento||({electrico:'electricidad',frio:'hielo','luz sagrada':'luz_sagrada'}[legacy]||legacy);

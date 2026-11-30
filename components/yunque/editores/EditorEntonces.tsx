@@ -9,6 +9,7 @@ import {ICONO_EFECTO_REGLA,cambiarTipoEfecto} from '../../../lib/yunque-grimorio
 import {mensajeError} from '../../../lib/errores';
 import {leerRuta} from '../../../lib/yunque-grafo';
 import type {EditorNodoProps} from './EditorAccion';
+import {etiquetaClave} from '../../../lib/etiquetas';
 
 const TIPOS:Opcion<EfectoRegla['tipo']>[]=(Object.keys(EFECTOS_REGLA) as EfectoRegla['tipo'][]).map(t=>({valor:t,nombre:{atributo:'Atributo',transformar:'Transformar',estado:'Estado',quitar_estado:'Quitar estado',dano:'Daño',curar:'Curar',ph:'PH',fatiga:'Fatiga',perder_accion:'Perder acción',salvacion:'Salvación',condicional:'Si / si no',habilidad:'Acción temporal',mensaje:'Mensaje'}[t],icono:ICONO_EFECTO_REGLA[t],ayuda:EFECTOS_REGLA[t]}));
 const CORTOS:Record<DestinoRegla,string>={yo:'Portador',actor:'Autor',objetivo:'Objetivo',aliados:'Aliados',enemigos:'Enemigos',todos:'Todos'};
@@ -26,7 +27,7 @@ const coma=(n:number)=>String(n).replace('.',',');
 export function textoValor(v:ValorRegla|undefined):string{
  if(v===undefined)return '0';
  if(typeof v==='number')return String(v);
- const partes=[v.dados?`${v.dados}d${v.caras??6}`:'',v.bono?String(v.bono):'',v.atributo?`${v.atributo.replaceAll('_',' ')}${v.desde&&v.desde!=='yo'?` (${CORTOS[v.desde]})`:''}${v.escala!==undefined&&v.escala!==1?` × ${coma(v.escala)}`:''}`:'',v.evento?'cantidad del evento':''].filter(Boolean);
+ const partes=[v.dados?`${v.dados}d${v.caras??6}`:'',v.bono?String(v.bono):'',v.atributo?`${etiquetaClave(v.atributo)}${v.desde&&v.desde!=='yo'?` (${CORTOS[v.desde]})`:''}${v.escala!==undefined&&v.escala!==1?` × ${coma(v.escala)}`:''}`:'',v.evento?'cantidad del evento':''].filter(Boolean);
  return partes.join(' + ').replace('+ -','− ')||'0';
 }
 /** Valor de un efecto de regla: un número fijo o la fórmula «NdC + bono + atributo × escala». */
@@ -102,7 +103,7 @@ export default function EditorEntonces({b,nodo,operar,avisar}:EditorNodoProps&{a
    <SelectorRegla tipo="atributo" etiqueta="Bono para resistir" valor={e.atributo||'salvacion'} onChange={atributo=>patch({atributo})}/>
   </div>}
   {e.tipo==='condicional'&&<div className="yq-subcondicion">
-   <Fichas etiqueta="Condición" opciones={[{valor:'probabilidad',nombre:'Probabilidad',icono:'ojo'},{valor:'comparar',nombre:'Comparar',icono:'vida'},{valor:'estado',nombre:'Tiene estado',icono:'alma'},{valor:'elemento',nombre:'Elemento',icono:'fuego'}] as Opcion<string>[]} valor={e.condicion?.tipo} onChange={t=>patch({condicion:t==='probabilidad'?{tipo:'probabilidad',porcentaje:50}:t==='comparar'?{tipo:'comparar',sujeto:'yo',atributo:'vida_actual',operador:'<',valor:50,porcentaje:true}:t==='estado'?{tipo:'estado',sujeto:'yo',estado:'furia'}:{tipo:'elemento',elemento:'fuego'}})}/>
+   <Fichas etiqueta="Condición" opciones={[{valor:'probabilidad',nombre:'Probabilidad',icono:'ojo'},{valor:'comparar',nombre:'Comparar',icono:'vida'},{valor:'estado',nombre:'Tiene estado',icono:'alma'},{valor:'elemento',nombre:'Elemento',icono:'fuego'}] as Opcion<string>[]} valor={e.condicion?.tipo} onChange={t=>patch({condicion:t==='probabilidad'?{tipo:'probabilidad',porcentaje:50}:t==='comparar'?{tipo:'comparar',sujeto:'yo',atributo:'vida_actual',operador:'<',valor:50,porcentaje:true}:t==='estado'?{tipo:'estado',sujeto:'yo',estado:''}:{tipo:'elemento',elemento:'fuego'}})}/>
    {e.condicion&&<FormCondicion c={e.condicion} onChange={condicion=>patch({condicion})}/>}
   </div>}
   {(e.tipo==='salvacion'||e.tipo==='condicional')&&<p className="yq-nota">Lo que ocurre en cada caso cuelga de las salidas <b className="is-exito">Éxito</b> y <b className="is-fallo">Fallo</b>: arrastra efectos hasta ellas.</p>}

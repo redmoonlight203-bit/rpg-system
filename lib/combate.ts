@@ -545,12 +545,14 @@ export function salvacion(
   atributo = "salvacion",
   rng: RNG = dadoSeguro,
 ) {
+  // «voluntad» no es una estadística: los datos antiguos que la usaban tiran con la salvación.
+  if (atributo === "voluntad") atributo = "salvacion";
   const d = rng(20),
     bono = estadisticas(m)[atributo] || 0;
   let exito = d + bono >= cd;
   log(
     c,
-    `${m.nombre}: salvación d20 (${d}) + ${atributo} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`,
+    `${m.nombre}: salvación d20 (${d}) + ${atributo === "salvacion" ? "bono de salvación" : atributo.replace(/_/g, " ")} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`,
   );
   if (!exito && c.fase === "en_curso")
     for (const r of evaluarReacciones(c, m, "tras_fallar_prueba")) {
@@ -764,7 +766,7 @@ export function resistirVoz(c:Combate,id:string,rng:RNG=dadoSeguro){
     if(m.voz_resistida)throw Error('Ya repetiste la prueba: solo una vez por encuentro.');
     m.voz_resistida=true;
     const cfg=m.voz_config;
-    if(salvacion(n,m,cfg?.cd??14,cfg?.atributo??'voluntad',sinPreguntar(rng))){delete m.voz_artefacto;log(n,`${m.nombre} se impone a la voz.`);}
+    if(salvacion(n,m,cfg?.cd??14,cfg?.atributo??'salvacion',sinPreguntar(rng))){delete m.voz_artefacto;log(n,`${m.nombre} se impone a la voz.`);}
     else log(n,`La voz sigue negándole a ${m.nombre} su habilidad.`);
   });
 }
@@ -941,7 +943,7 @@ function entrar(c: Combate, m: Combatiente, rng: RNG) {
   aplicarTerreno(c,m,rng);
   if(m.espejo_mental){
     const e=m.espejo_mental;
-    if(salvacion(c,m,e.cd??14,e.atributo??'voluntad',rng)){delete m.espejo_mental;log(c,`${m.nombre}: su mente se aclara.`);}
+    if(salvacion(c,m,e.cd??14,e.atributo??'salvacion',rng)){delete m.espejo_mental;log(c,`${m.nombre}: su mente se aclara.`);}
     else m.espejo_mental={...e,aviso:false};
   }
   const percepcion=m.estados.flatMap(s=>primitivas(definicionDe(s),'percepcion_alterada'))[0];

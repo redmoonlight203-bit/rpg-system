@@ -847,7 +847,7 @@ function validarVoces(v) {
     }
     return null;
 }
-const vocesBase = () => ({ cd: 14, atributo: 'voluntad', duracion: 3, voces: [
+const vocesBase = () => ({ cd: 14, atributo: 'salvacion', duracion: 3, voces: [
         { id: 'hambre', tipo: 'pregunta', texto: '¿A quién devoramos primero?', opciones: ['Al más fuerte', 'Al más débil'] },
         { id: 'desprecio', tipo: 'comentario', texto: 'Tus manos tiemblan. Qué decepción.' },
     ] });
@@ -1170,6 +1170,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -1310,7 +1340,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -1567,6 +1597,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -1707,7 +1767,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -2173,6 +2233,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -2313,7 +2403,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -2547,6 +2637,47 @@ function esqueletoPorNombre(texto) {
 return { esqueletoBase };
 })();
 const { direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION } = (() => {
+/**
+ * Primitiva «Visión» del Yunque: habilidades oculares configurables.
+ *
+ * Una visión es un módulo de acción (`Efecto.vision`). Mientras está abierta, su portador
+ * ve el tablero a través del ojo: puntos débiles de los enemigos (atacar desde esa dirección
+ * da ventaja, daño o crítico), información revelada (vida, atributos, acciones, pasivas, estados,
+ * criaturas ocultas), amenazas de movimiento y una defensa por anticipación.
+ *
+ * Este archivo es puro y sin dependencias de ejecución: lo usa el motor (también en Deno),
+ * el Yunque y la interfaz del combate.
+ */
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const PATRONES_OJO = [
     { valor: 'anillos', nombre: 'Anillos' },
     { valor: 'aspas', nombre: 'Aspas' },
@@ -2717,7 +2848,7 @@ function describirVision(v) {
         v.puntos_debiles ? `Ve ${v.puntos_debiles.cantidad} punto${v.puntos_debiles.cantidad === 1 ? '' : 's'} débil${v.puntos_debiles.cantidad === 1 ? '' : 'es'} por enemigo (${v.puntos_debiles.cambia === 'ronda' ? 'cambian cada ronda' : 'fijos todo el combate'}); atacar desde esa dirección da ${describirRecompensa(v.puntos_debiles.recompensa)}.` : '',
         v.anticipar ? `Anticipa los golpes de quien ve: +${v.anticipar.armadura} de armadura.` : '',
         v.amenazas ? 'Muestra hasta dónde pueden llegar los enemigos en su turno.' : '',
-        v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${k.replaceAll('_', ' ')} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
+        v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${etiquetaClave(k)} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
     ].filter(Boolean);
     return { resumen: `${v.nombre}: ${detalles.slice(0, 2).join(' ')}`, detalles };
 }
@@ -3056,9 +3187,12 @@ function dados(c, n, caras, rng, nombre) {
     return total;
 }
 export function salvacion(c, m, cd = 12, atributo = "salvacion", rng = dadoSeguro) {
+    // «voluntad» no es una estadística: los datos antiguos que la usaban tiran con la salvación.
+    if (atributo === "voluntad")
+        atributo = "salvacion";
     const d = rng(20), bono = estadisticas(m)[atributo] || 0;
     let exito = d + bono >= cd;
-    log(c, `${m.nombre}: salvación d20 (${d}) + ${atributo} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
+    log(c, `${m.nombre}: salvación d20 (${d}) + ${atributo === "salvacion" ? "bono de salvación" : atributo.replace(/_/g, " ")} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
     if (!exito && c.fase === "en_curso")
         for (const r of evaluarReacciones(c, m, "tras_fallar_prueba")) {
             if (!ofrecer(c, m, r, rng, "tras_fallar_prueba"))
@@ -3285,7 +3419,7 @@ export function resistirVoz(c, id, rng = dadoSeguro) {
             throw Error('Ya repetiste la prueba: solo una vez por encuentro.');
         m.voz_resistida = true;
         const cfg = m.voz_config;
-        if (salvacion(n, m, cfg?.cd ?? 14, cfg?.atributo ?? 'voluntad', sinPreguntar(rng))) {
+        if (salvacion(n, m, cfg?.cd ?? 14, cfg?.atributo ?? 'salvacion', sinPreguntar(rng))) {
             delete m.voz_artefacto;
             log(n, `${m.nombre} se impone a la voz.`);
         }
@@ -3484,7 +3618,7 @@ function entrar(c, m, rng) {
     aplicarTerreno(c, m, rng);
     if (m.espejo_mental) {
         const e = m.espejo_mental;
-        if (salvacion(c, m, e.cd ?? 14, e.atributo ?? 'voluntad', rng)) {
+        if (salvacion(c, m, e.cd ?? 14, e.atributo ?? 'salvacion', rng)) {
             delete m.espejo_mental;
             log(c, `${m.nombre}: su mente se aclara.`);
         }
