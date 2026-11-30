@@ -18,9 +18,9 @@ export const NOMBRE_DISPARADOR:Record<DisparadorReaccion,string>={
   fin_de_turno:'Al terminar el turno de un enemigo cercano',
 };
 /** Claves que el motor resuelve para cada disparador. `salvacion` y `animacion` acompañan; el resto son resultados. */
-export type ClaveResultado='reducir'|'devolver'|'reservar'|'salvacion'|'animacion'|'repetir_tirada'|'contraatacar'|'interponerse'|'esquiva_opuesta'|'seguimiento';
+export type ClaveResultado='reducir'|'devolver'|'reservar'|'salvacion'|'animacion'|'repetir_tirada'|'contraatacar'|'interponerse'|'intercambiar'|'esquiva_opuesta'|'seguimiento';
 export const RESULTADOS_POR_DISPARADOR:Record<DisparadorReaccion,ClaveResultado[]>={
-  antes_ser_atacado:['reducir','contraatacar','salvacion','animacion'],
+  antes_ser_atacado:['reducir','contraatacar','intercambiar','salvacion','animacion'],
   despues_ser_atacado:['reducir','devolver','reservar','salvacion','animacion','contraatacar','esquiva_opuesta','seguimiento'],
   tras_fallar_ataque:['repetir_tirada'],
   tras_fallar_prueba:['repetir_tirada'],

@@ -10,6 +10,7 @@ import {areaDesde,validarTactica} from '../../../lib/combate';
 import {trazoPatron,patronEnV} from '../../../lib/patron-area';
 import {RADIO_TABLERO,alcanceDesdeVista,fraseAlcance,chebyshev,clave,franjaRecorrido,manhattan,moverDibujo,soltarLanzador,vistaDesdeAlcance,type Celda,type TipoMovimiento,type VistaAlcance} from '../../../lib/tablero-alcance';
 import {Fichas,Interruptor,Rueda,type Opcion} from '../Controles';
+import AlcanceRemoto,{ORIGENES_REMOTOS,esOrigenRemoto,tableroRemoto} from './AlcanceRemoto';
 
 const R=RADIO_TABLERO,LADO=R*2+1;
 const CELDAS=Array.from({length:LADO*LADO},(_,i)=>({x:i%LADO-R,y:Math.floor(i/LADO)-R}));
@@ -66,6 +67,7 @@ export default function TableroAlcance({efecto:e,onChange}:{efecto:Efecto;onChan
  const v=borrador??vista;
 
  if(!t)return <div className="yq-editor"><button type="button" className="yq-boton" onClick={()=>onChange({tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}})}>Colocar en el tablero</button></div>;
+ if(esOrigenRemoto(t))return <AlcanceRemoto efecto={e} onChange={onChange}/>;
 
  const guardar=(nv:VistaAlcance,extra:Partial<AlcanceHabilidad>={})=>{
   const tablero={...alcanceDesdeVista(nv,t,soloDesplazamiento),...extra};
@@ -235,6 +237,10 @@ export default function TableroAlcance({efecto:e,onChange}:{efecto:Efecto;onChan
      <button type="button" aria-pressed={d.cuando==='fallo_salvacion'} onClick={()=>fijar({desplazamiento:{...d,cuando:d.cuando==='siempre'?'fallo_salvacion':'siempre'}})}>{d.cuando==='siempre'?'Siempre':'Si falla la salvación'}</button>
      <button type="button" aria-label="Quitar empuje" title="Quitar empuje" onClick={()=>fijar({desplazamiento:undefined})}>✕</button>
     </span>:<span className="yq-nota">Usa ⇥ y arrastra desde el área para empujar o atraer.</span>}
+    <span/>
+   </div>
+   <Fichas etiqueta="Origen del área" opciones={ORIGENES_REMOTOS} valor="normal" onChange={o=>{if(o!=='normal')onChange({tablero:tableroRemoto(o,t)});}}/>
+   <div className="yq-alc-fila">
     <button type="button" className="yq-alc-chip" aria-pressed={!!t.derribo} title="Derribado: −2 al ataque y debe levantarse (mitad de su movimiento)"
      onClick={()=>fijar({derribo:t.derribo===undefined?'siempre':t.derribo==='siempre'?'fallo_salvacion':undefined})}>⤓ {t.derribo==='siempre'?'Derriba':t.derribo==='fallo_salvacion'?'Derriba si falla la salvación':'Sin derribo'}</button>
    </div>

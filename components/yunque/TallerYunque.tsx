@@ -71,13 +71,13 @@ const ANCHO_LISTA=1024;
 const suscribirAncho=(f:()=>void)=>{window.addEventListener('resize',f);return ()=>window.removeEventListener('resize',f);};
 const esEstrecha=()=>window.innerWidth<ANCHO_LISTA;
 const ICONO_EFECTO:Record<Efecto['efecto'],string>={invocar:'espectro',desplazamiento:'ojo',dano:'espada',curacion:'pocion',estado:'fuego',crear_arma:'arco',transformacion:'alma',recuperar_ph:'agua',reducir_fatiga:'vida'};
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona','manifestacion','remoto','cadena','conexion'];
 const NUCLEO_LLEVA:Record<string,TipoNodo[]>={personaje:['accion','cuando','pasiva','vinculo'],pasiva:['pasiva','cuando'],objeto:['accion','cuando','pasiva'],habilidad:['accion','invocacion','cuando'],titulo:['accion','cuando'],otro:['accion','cuando','pasiva']};
 /** Disposición guardada por creación; una pieza nueva creada dentro de un personaje no comparte la del personaje nuevo. */
 const prefijoPosicion='yunque:posiciones:';
 const mismaSesion=(desde:string,hasta:string)=>desde===hasta||
  (desde.startsWith(prefijoPosicion+'nuevo:')&&!hasta.startsWith(prefijoPosicion+'nuevo:'));
-const ICONO_SI:Record<CondicionRegla['tipo'],string>={siempre:'yugen',comparar:'vida',estado:'alma',elemento:'fuego',probabilidad:'ojo',estado_terminado:'libro',todas:'corona',alguna:'corona',no:'ojo'};
+const ICONO_SI:Record<CondicionRegla['tipo'],string>={distancia:'ojo',siempre:'yugen',comparar:'vida',estado:'alma',elemento:'fuego',probabilidad:'ojo',estado_terminado:'libro',todas:'corona',alguna:'corona',no:'ojo'};
 const leer=leerRuta;
 /** Pieza soltada en el vacío que aún no puede vivir en el borrador: solo existe en la interfaz hasta que se conecta. */
 export type Suelto={id:string;pieza:Pieza;p:Punto};
