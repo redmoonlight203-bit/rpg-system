@@ -68,12 +68,12 @@ export function patronDelLanzador(t:{forma?:string;origen_area?:string}|undefine
 
 /** Coloca un dibujo sobre un ancla distinta del lanzador (casilla apuntada, aterrizaje o final de un dash).
  *  «Apuntar» orienta el frente (→) según la dirección lanzador → ancla. */
-export function patronAnclado(p:PatronArea,desde:CasillaPatron,ancla:CasillaPatron,d:{columnas:number;filas:number}):CasillaPatron[]{
+export function patronEnCasilla(p:PatronArea,desde:CasillaPatron,ancla:CasillaPatron,d:{columnas:number;filas:number}):CasillaPatron[]{
  return patronDesde(p,ancla,{x:ancla.x+(ancla.x-desde.x),y:ancla.y+(ancla.y-desde.y)},d);
 }
 
 /** Reglas del dibujo libre según dónde se ancla. Compartida por la Forja y el motor. */
-export function validarAnclaPatron(t:{origen_area?:string;alcance:number;tamano:number;movimiento_lanzador?:unknown},e:{portal?:unknown;efecto?:string}):string|null{
+export function validarOrigenPatron(t:{origen_area?:string;alcance:number;tamano:number;movimiento_lanzador?:unknown},e:{portal?:unknown;efecto?:string}):string|null{
  if(t.tamano!==0||e.portal||e.efecto==='desplazamiento')return 'El área dibujada no admite tamaño, portales ni acciones de solo desplazamiento.';
  const origen=t.origen_area||'lanzador';
  if(origen==='lanzador'&&(t.alcance!==0||t.movimiento_lanzador))return 'Un dibujo que nace del lanzador no tiene alcance de lanzamiento ni lo mueve.';

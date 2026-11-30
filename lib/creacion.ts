@@ -1,5 +1,5 @@
 import type {OrigenPlantilla} from './yunque-origen';
-import {validarPatron,validarAnclaPatron,type PatronArea} from './patron-area';
+import {validarPatron,validarOrigenPatron,type PatronArea} from './patron-area';
 import {validarHuella} from './huellas-combate';
 import type {ConfiguracionVFX} from "./vfx";
 import {validarSecuenciaVFX} from "./secuencia-vfx";
@@ -415,7 +415,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
       if(!t||typeof t!=='object')return 'Configuración de tablero inválida.';
       if(t.forma==='personalizada'){
         const error=validarPatron(t.patron);if(error)return error;
-        const fallo=validarAnclaPatron(t,e);if(fallo)return fallo;
+        const fallo=validarOrigenPatron(t,e);if(fallo)return fallo;
       }
       const avance=t.movimiento_lanzador;
       if(t.origen_area&&!['objetivo','lanzador','aterrizaje','recorrido'].includes(t.origen_area))return 'Origen del efecto inválido.';

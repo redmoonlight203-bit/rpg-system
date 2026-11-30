@@ -1,4 +1,5 @@
 import type {Borrador} from "./yunque-borrador";
+import {fraseAlcance} from './tablero-alcance';
 import {EFECTOS_NOMBRE,SLOTS,validarEfectos,validarReaccion,type Efecto} from "./creacion";
 import {EVENTOS,EFECTOS_REGLA,validarReglas,type Regla,type EfectoRegla,type CondicionRegla} from "./reglas";
 import {describirEfecto,describirRegla,describirReaccion,condicionClara} from "./descripciones";
@@ -88,7 +89,7 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
    nodo(mid,tipo,sub?[...ruta,sub]:ruta,titulo,frase,err,[entrada(['accion'])]);cable(id,'modulos',mid);
    if(tipo==='vfx'&&e.solo_pasivo)nodos[nodos.length-1].pasivo=true;
   };
-  if(e.tablero)modulo('alcance','tablero','Alcance',`${e.tablero.forma}${e.tablero.tamano?` de ${e.tablero.tamano}`:''}, alcance ${e.tablero.alcance}, afecta a ${e.tablero.afecta}.`);
+  if(e.tablero)modulo('alcance','tablero','Alcance',fraseAlcance(e.tablero,e));
   if(e.salvacion)modulo('salvacion','salvacion','Salvación',`CD ${e.salvacion.cd} de ${e.salvacion.atributo}; si la supera: ${e.salvacion.exito}.`);
   if(e.efecto==='estado'&&!e.solo_pasivo){const d=e.estado_def||definicionBase(e.estado_tipo);const legado=!e.estado_def&&TIPOS_ESTADO_LEGADO.includes(e.estado_tipo||'narrativo');modulo('estado',null,'Estado',d?texto(()=>describirEstado(definicionAplicada(e.estado_def?d:{...d,nombre:e.estado||d.nombre.split(':')[0]},e.duracion,legado)),`Aplica ${e.estado}.`):e.estado?`${e.estado}: estado narrativo (solo bonos).`:'Estado sin nombre.');}
   const reaccion=(()=>{try{return reaccionDe(normalizarReaccion(e));}catch{return null;}})();

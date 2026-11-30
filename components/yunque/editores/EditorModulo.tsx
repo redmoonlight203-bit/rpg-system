@@ -2,7 +2,7 @@
 // Editor de los módulos de una acción (alcance, salvación, estado, reacción, transformación, recurso, animación,
 // tabla de armas) y de los nodos únicos de la creación (invocación y requisitos). Los editores clásicos de la Forja
 // se reutilizan dentro de `.yq-legado`, que los viste con la paleta del lienzo.
-import EditorAlcance from '../../EditorAlcance';
+import TableroAlcance from './TableroAlcance';
 import EditorReaccion from '../../EditorReaccion';
 import EditorInvocacion from '../../EditorInvocacion';
 import RequisitosYunque from '../../RequisitosYunque';
@@ -48,7 +48,7 @@ export default function EditorModulo({b,nodo,operar,ctx,avisar,onAnimacion}:Prop
  if(!e)return null;
  const patch=(p:Partial<Efecto>)=>operar({op:'fijar',ruta:['efectos',i],valor:limpio({...e,...p})});
  switch(nodo.tipo){
-  case 'alcance':return <div className="yq-editor yq-legado"><EditorAlcance efecto={e} onChange={patch}/></div>;
+  case 'alcance':return <TableroAlcance efecto={e} onChange={patch}/>;
   case 'salvacion':{
    const s=e.salvacion;if(!s)return null;
    const set=(p:Partial<typeof s>)=>patch({salvacion:{...s,...p}});

@@ -1,5 +1,5 @@
 // GENERADO por scripts/preparar-motor-edge.mjs. No editar directamente.
-const { patronDesde, validarPatron, validarAnclaPatron, patronDelLanzador, patronAnclado } = (() => {
+const { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla } = (() => {
 const MAX_RADIO_PATRON = 6;
 function validarPatron(v) {
     if (!v || typeof v !== 'object')
@@ -69,11 +69,11 @@ function patronDelLanzador(t) {
 }
 /** Coloca un dibujo sobre un ancla distinta del lanzador (casilla apuntada, aterrizaje o final de un dash).
  *  «Apuntar» orienta el frente (→) según la dirección lanzador → ancla. */
-function patronAnclado(p, desde, ancla, d) {
+function patronEnCasilla(p, desde, ancla, d) {
     return patronDesde(p, ancla, { x: ancla.x + (ancla.x - desde.x), y: ancla.y + (ancla.y - desde.y) }, d);
 }
 /** Reglas del dibujo libre según dónde se ancla. Compartida por la Forja y el motor. */
-function validarAnclaPatron(t, e) {
+function validarOrigenPatron(t, e) {
     if (t.tamano !== 0 || e.portal || e.efecto === 'desplazamiento')
         return 'El área dibujada no admite tamaño, portales ni acciones de solo desplazamiento.';
     const origen = t.origen_area || 'lanzador';
@@ -84,7 +84,7 @@ function validarAnclaPatron(t, e) {
     return null;
 }
 
-return { patronDesde, validarPatron, validarAnclaPatron, patronDelLanzador, patronAnclado };
+return { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla };
 })();
 const { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, validarHuella } = (() => {
 const MAX_HUELLA = 6;
@@ -4573,7 +4573,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, n.mapa))
         .sort((p, q) => distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
     const patron = patronDelLanzador(tactica);
-    const patronAncla = tactica?.forma === 'personalizada' && !patron;
+    const patronLejano = tactica?.forma === 'personalizada' && !patron;
     const apuntaPatron = patron && tactica?.patron?.orientacion === 'apuntar';
     const apuntado = apuntaPatron ? (centro || (t && t.id !== a.id ? posiciones[t.id] : undefined))
         : tactica?.origen_area === 'lanzador' ? origen : centro || objetivoEnAlcance || (t ? posiciones[t.id] : undefined);
@@ -4583,7 +4583,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
     let objetivos = t ? [t] : [];
     const geometria = e.vfx?.secuencia && origen ? {
-        origen, objetivo: apuntado ?? (t && posiciones[t.id]), patron: patron || patronAncla || tactica?.forma === 'linea',
+        origen, objetivo: apuntado ?? (t && posiciones[t.id]), patron: patron || patronLejano || tactica?.forma === 'linea',
         girar: apuntaPatron, tablero: dimensiones, impactos: [],
     } : undefined;
     if (geometria)
@@ -4614,7 +4614,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error('No hay un destino válido para el movimiento ofensivo.');
         const area = tactica.origen_area === 'recorrido' && plan
             ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : []),
-                ...(patronAncla && tactica.patron ? patronAnclado(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, n.mapa)) : [])]
+                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, n.mapa)) : [])]
             : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, n.mapa);
         if (geometria)
             geometria.area = area;
@@ -6244,7 +6244,7 @@ export function validarTactica(e) {
         const error = validarPatron(t.patron);
         if (error)
             return error;
-        const fallo = validarAnclaPatron(t, e);
+        const fallo = validarOrigenPatron(t, e);
         if (fallo)
             return fallo;
     }
@@ -6288,11 +6288,11 @@ export function alcanceDesdeFicha(m, origen, t, d) {
 }
 export function areaDesdeFicha(m, origen, centro, t, d, mapa, espejado = false) {
     if (t.forma === 'personalizada' && !patronDelLanzador(t)) {
-        // Dibujo anclado a la casilla apuntada (o al aterrizaje): el frente mira desde el lanzador hacia el ancla.
+        // Dibujo colocado en la casilla apuntada (o al aterrizar): el frente mira desde el lanzador hacia esa casilla.
         if (!t.patron)
             return [];
         const espejo = (p) => ({ x: d.columnas - 1 - p.x, y: p.y });
-        const celdas = espejado ? patronAnclado(t.patron, espejo(origen), espejo(centro), d).map(espejo) : patronAnclado(t.patron, origen, centro, d);
+        const celdas = espejado ? patronEnCasilla(t.patron, espejo(origen), espejo(centro), d).map(espejo) : patronEnCasilla(t.patron, origen, centro, d);
         return celdas.filter(p => lineaVisible(centro, p, mapa));
     }
     if (t.forma === 'personalizada') {

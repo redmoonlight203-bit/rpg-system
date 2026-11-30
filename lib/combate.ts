@@ -1,4 +1,4 @@
-import {patronDesde,validarPatron,validarAnclaPatron,patronDelLanzador,patronAnclado} from './patron-area';
+import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla} from './patron-area';
 import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
 import type {ConfiguracionVFX} from "./vfx";
 import type {GeometriaVFX} from "./secuencia-vfx";
@@ -1751,7 +1751,7 @@ function actuarBase(
     .filter(q=>alcanceVisibleEntreFichas(a,origen,{},q,tactica.alcance,n.mapa))
     .sort((p,q)=>distanciaEntreFichas(a,origen,{},p)-distanciaEntreFichas(a,origen,{},q))[0];
   const patron=patronDelLanzador(tactica);
-  const patronAncla=tactica?.forma==='personalizada'&&!patron;
+  const patronLejano=tactica?.forma==='personalizada'&&!patron;
   const apuntaPatron=patron&&tactica?.patron?.orientacion==='apuntar';
   const apuntado=apuntaPatron?(centro||(t&&t.id!==a.id?posiciones[t.id]:undefined))
     :tactica?.origen_area==='lanzador'?origen:centro || objetivoEnAlcance || (t?posiciones[t.id]:undefined);
@@ -1761,7 +1761,7 @@ function actuarBase(
   const punto=patron?origen:tactica?.origen_area==='aterrizaje'&&plan?plan.destino:apuntado;
   let objetivos=t?[t]:[];
   const geometria:GeometriaVFX|undefined=e.vfx?.secuencia&&origen?{
-    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||patronAncla||tactica?.forma==='linea',
+    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||patronLejano||tactica?.forma==='linea',
     girar:apuntaPatron,tablero:dimensiones,impactos:[],
   }:undefined;
   if(geometria)geometriaPendiente.set(n,geometria);
@@ -1784,7 +1784,7 @@ function actuarBase(
     if(!punto||requiereAreaMovil&&!plan)throw Error('No hay un destino válido para el movimiento ofensivo.');
     const area=tactica.origen_area==='recorrido'&&plan
       ?[...areaDeRecorrido(plan.trayecto.flatMap(p=>casillasHuella(a,p)),tactica.movimiento_lanzador?.ancho||0,dimensiones),...(distanciaCasillas(plan.trayecto[plan.trayecto.length-1],apuntado)<=(tactica.movimiento_lanzador?.alcance_golpe||0)?[apuntado]:[]),
-        ...(patronAncla&&tactica.patron?patronAnclado(tactica.patron,origen,plan.destino,dimensiones).filter(p=>lineaVisible(plan.destino,p,n.mapa)):[])]
+        ...(patronLejano&&tactica.patron?patronEnCasilla(tactica.patron,origen,plan.destino,dimensiones).filter(p=>lineaVisible(plan.destino,p,n.mapa)):[])]
       :areaDesdeFicha(a,origen,patron?apuntado:punto,tactica,dimensiones,n.mapa);
     if(geometria)geometria.area=area;
     const celdas=new Set(area.map(claveHuella));
@@ -3043,7 +3043,7 @@ export function validarTactica(e:Efecto):string|null {
  if(typeof t!=='object'||!Number.isInteger(t.alcance)||t.alcance<0||t.alcance>60||!Number.isInteger(t.tamano)||t.tamano<0||t.tamano>12||!['individual','personalizada'].includes(t.forma)&&t.tamano<1||!['individual','circulo','cuadrado','linea','cono','cruz','personalizada'].includes(t.forma)||!['enemigos','aliados','todos','yo'].includes(t.afecta)||e.efecto==='crear_arma')return 'Configuración de tablero inválida.';
  if(t.forma==='personalizada'){
   const error=validarPatron(t.patron);if(error)return error;
-  const fallo=validarAnclaPatron(t,e);if(fallo)return fallo;
+  const fallo=validarOrigenPatron(t,e);if(fallo)return fallo;
  }
  const avance=t.movimiento_lanzador;
  if(t.origen_area&&!['objetivo','lanzador','aterrizaje','recorrido'].includes(t.origen_area))return 'Origen del efecto inválido.';
@@ -3070,10 +3070,10 @@ export function alcanceDesdeFicha(m:FuenteHuella,origen:Posicion,t:AlcanceHabili
 }
 export function areaDesdeFicha(m:FuenteHuella,origen:Posicion,centro:Posicion,t:AlcanceHabilidad,d:{columnas:number;filas:number},mapa?:MapaCombate,espejado=false):Posicion[]{
  if(t.forma==='personalizada'&&!patronDelLanzador(t)){
-  // Dibujo anclado a la casilla apuntada (o al aterrizaje): el frente mira desde el lanzador hacia el ancla.
+  // Dibujo colocado en la casilla apuntada (o al aterrizar): el frente mira desde el lanzador hacia esa casilla.
   if(!t.patron)return [];
   const espejo=(p:Posicion)=>({x:d.columnas-1-p.x,y:p.y});
-  const celdas=espejado?patronAnclado(t.patron,espejo(origen),espejo(centro),d).map(espejo):patronAnclado(t.patron,origen,centro,d);
+  const celdas=espejado?patronEnCasilla(t.patron,espejo(origen),espejo(centro),d).map(espejo):patronEnCasilla(t.patron,origen,centro,d);
   return celdas.filter(p=>lineaVisible(centro,p,mapa));
  }
  if(t.forma==='personalizada'){
