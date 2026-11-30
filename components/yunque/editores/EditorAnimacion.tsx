@@ -15,6 +15,7 @@ import {DIRECCIONES_PATRON,MAX_RADIO_PATRON,patronDelLanzador} from '../../../li
 import {franjaRecorrido} from '../../../lib/tablero-alcance';
 import {buscarVFX,CATALOGO_VFX,clipsDeConfiguracion,separarVFX,orientarVFX,transformacionVFX,type AnimacionEtapa,type AnimacionRegla} from '../../../lib/vfx';
 import {casillaDeClip,casillaRelativaVFX,DISPARADORES_VFX,MAX_CLIPS_VFX,MAX_DURACION_VFX,MAX_INICIO_VFX,rutasVFX,type DisparadorVFX,type GeometriaVFX,type PasoVFX} from '../../../lib/secuencia-vfx';
+import {CRECIMIENTO_CAPA,ESCALA_CAPA,MOMENTOS_CAPA,type AnimacionPotenciador,type MomentoCapa} from '../../../lib/rasgos';
 import './editor-animacion.css';
 
 const radio=MAX_RADIO_PATRON;
@@ -397,15 +398,45 @@ export function EditorAnimacionEtapas({titulo,etapas,inicial,onChange,onRegla,on
  </MarcoAnimacion>;
 }
 
-export function EditorAnimacionPulso({titulo,valor,onChange,onCerrar,esReaccion=false}:{
+export function EditorAnimacionPulso({titulo,valor,onChange,onCerrar,esReaccion=false,momento}:{
  titulo:string;valor?:AnimacionRegla;onChange:(v:AnimacionRegla|undefined)=>void;onCerrar:()=>void;esReaccion?:boolean;
+ /** Cuándo se reproduce (p. ej. «Al aplicarse el estado»); por defecto, al activarse la regla. */
+ momento?:string;
 }){
  return <MarcoAnimacion titulo={titulo} onCerrar={onCerrar}>
-  <EditorVisualSimple nombre={esReaccion?'Al activar la reacción':'Al activarse la regla'} valor={valor?.id}
+  <EditorVisualSimple nombre={momento??(esReaccion?'Al activar la reacción':'Al activarse la regla')} valor={valor?.id}
    escala={valor?.escala??(esReaccion?2.8:1.5)}
    onElegir={id=>onChange(id?{id,escala:valor?.escala}:undefined)}
    onEscala={esReaccion?undefined:escala=>{if(valor)onChange({...valor,escala});}}
    onAutomatica={esReaccion||valor?.escala===undefined?undefined:()=>onChange({id:valor.id})}/>
+ </MarcoAnimacion>;
+}
+
+/** Capas de un potenciador: se suman a la animación de la técnica, al lanzar y en cada golpe, y crecen con el gasto. */
+export function EditorAnimacionPotenciador({titulo,valor,recurso,onChange,onCerrar}:{
+ titulo:string;valor?:AnimacionPotenciador;recurso?:{nombre:string;min:number;max:number};
+ onChange:(v:AnimacionPotenciador|undefined)=>void;onCerrar:()=>void;
+}){
+ const [momento,setMomento]=useState<MomentoCapa>('lanzar');
+ const actual=valor?.[momento];
+ const fijar=(a:AnimacionRegla|undefined)=>{
+  const siguiente={...valor,[momento]:a};
+  if(!a)delete siguiente[momento];
+  onChange(Object.keys(siguiente).length?siguiente:undefined);
+ };
+ const crece=recurso&&recurso.max>recurso.min;
+ return <MarcoAnimacion titulo={titulo} onCerrar={onCerrar}>
+  <EditorVisualSimple nombre={MOMENTOS_CAPA[momento]} valor={actual?.id} escala={actual?.escala??ESCALA_CAPA}
+   controles={<>
+    <div className="yq-animacion-acciones" role="group" aria-label="Momento de la capa">
+     {(Object.keys(MOMENTOS_CAPA) as MomentoCapa[]).map(m=><button key={m} type="button" className="yq-boton" aria-pressed={momento===m} onClick={()=>setMomento(m)}>
+      {MOMENTOS_CAPA[m]}{valor?.[m]?' ✦':''}</button>)}
+    </div>
+    <p className="yq-nota">{momento==='lanzar'?'Se reproduce sobre quien usa la técnica, encima de su animación.':'Se reproduce sobre cada criatura golpeada, cuando le llega la técnica.'}
+     {crece?` Crece con ${recurso.nombre}: con ${recurso.min} se ve a este tamaño y con ${recurso.max}, hasta un ${Math.round(CRECIMIENTO_CAPA*100)} % más grande.`:''}</p>
+   </>}
+   onElegir={id=>fijar(id?{id,...(actual?.escala!==undefined?{escala:actual.escala}:{})}:undefined)}
+   onEscala={escala=>{if(actual)fijar({...actual,escala});}}/>
  </MarcoAnimacion>;
 }
 

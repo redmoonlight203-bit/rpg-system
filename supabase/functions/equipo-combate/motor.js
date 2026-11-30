@@ -1350,6 +1350,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -1372,6 +1381,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -1781,6 +1792,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -1803,6 +1823,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -2021,6 +2043,14 @@ return { validarRecurso };
 /** Lista cerrada de etiquetas de técnica (el editor no admite texto libre). */
 const ETIQUETAS = ['ataque', 'area', 'proyectil', 'cuerpo_a_cuerpo', 'distancia', 'fisica', 'magica', 'natural', 'fuego', 'agua', 'electricidad', 'hielo', 'luz_sagrada', 'curacion', 'estado'];
 const NOMBRE_ETIQUETA = { ataque: 'Ataque', area: 'Área', proyectil: 'Proyectil', cuerpo_a_cuerpo: 'Cuerpo a cuerpo', distancia: 'Distancia', fisica: 'Física', magica: 'Mágica', natural: 'Natural', fuego: 'Fuego', agua: 'Agua', electricidad: 'Rayo', hielo: 'Hielo', luz_sagrada: 'Luz sagrada', curacion: 'Curación', estado: 'Estado' };
+const MOMENTOS_CAPA = { lanzar: 'Al lanzar', impacto: 'En cada golpe' };
+/** Tamaño de la capa con el gasto mínimo; con el máximo crece hasta un 60 % más (tope: 4 casillas). */
+const ESCALA_CAPA = 1.5, CRECIMIENTO_CAPA = .6;
+function escalaCapa(base, unidades, recurso) {
+    const b = base ?? ESCALA_CAPA;
+    const t = recurso && recurso.max > recurso.min ? Math.max(0, Math.min(1, (unidades - recurso.min) / (recurso.max - recurso.min))) : 0;
+    return Math.min(4, Math.round(b * (1 + CRECIMIENTO_CAPA * t) * 100) / 100);
+}
 const MAX_COMPONENTES = 3;
 const ELEMENTOS_VALIDOS = ['ninguno', 'fuego', 'agua', 'electricidad', 'hielo', 'luz_sagrada'];
 const NOMBRE_ELEMENTO = { ninguno: 'físico', fuego: 'fuego', agua: 'agua', electricidad: 'electricidad', hielo: 'hielo', luz_sagrada: 'luz sagrada' };
@@ -2085,6 +2115,13 @@ function validarPotenciador(p, recursos = []) {
         return 'Los dados por unidad necesitan un coste de recurso.';
     if (p.limite_por_uso !== 1)
         return 'Un potenciador se aplica una vez por ejecución.';
+    if (p.animacion !== undefined) {
+        if (!p.animacion || typeof p.animacion !== 'object' || Array.isArray(p.animacion) || Object.keys(p.animacion).some(k => !(k in MOMENTOS_CAPA)))
+            return 'Animación del potenciador inválida.';
+        for (const a of Object.values(p.animacion))
+            if (a !== undefined && (!a || typeof a.id !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(a.id) || a.escala !== undefined && (typeof a.escala !== 'number' || !Number.isFinite(a.escala) || a.escala < .5 || a.escala > 4)))
+                return 'Animación del potenciador inválida (tamaño de 0.5 a 4 casillas).';
+    }
     return null;
 }
 function validarRasgo(r) {
@@ -2124,7 +2161,7 @@ function potenciadoresPara(rasgos, e) {
 function potenciar(e, rasgos, elecciones) {
     if (!Array.isArray(elecciones) || elecciones.length > 4)
         throw Error('Elige hasta 4 potenciadores.');
-    const usados = new Set(), coste = { ph: 0, fatiga: 0, recursos: [] }, estados = [];
+    const usados = new Set(), coste = { ph: 0, fatiga: 0, recursos: [] }, estados = [], capas = [];
     const comps = (e.componentes?.length ? e.componentes : [{ id: 'base', elemento: elementoBase(e), cantidad: e.cantidad, caras: e.caras, origen: 'base' }]).map(c => ({ ...c }));
     for (const el of elecciones) {
         const r = rasgos.find(x => x.id === el.rasgo), p = r?.potenciadores.find(x => x.id === el.potenciador);
@@ -2160,10 +2197,15 @@ function potenciar(e, rasgos, elecciones) {
         }
         if (p.efectos_extra?.estado)
             estados.push(p.efectos_extra.estado);
+        for (const momento of Object.keys(MOMENTOS_CAPA)) {
+            const a = p.animacion?.[momento];
+            if (a?.id)
+                capas.push({ id: a.id, escala: escalaCapa(a.escala, unidades, k), momento });
+        }
     }
     if (comps.length > MAX_COMPONENTES)
         throw Error(`Una técnica combina como máximo ${MAX_COMPONENTES} componentes.`);
-    return { efecto: { ...e, componentes: comps }, coste, estados };
+    return { efecto: { ...e, componentes: comps }, coste, estados, capas };
 }
 const sigla = (nombre) => nombre.split(/\s+/).filter(p => p.length > 2).map(p => p[0].toUpperCase()).join('') || nombre.slice(0, 3);
 const formula = (c) => `${c.cantidad}d${c.caras} ${NOMBRE_ELEMENTO[c.elemento] || c.elemento}`;
@@ -2421,6 +2463,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -2443,6 +2494,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -2709,6 +2762,9 @@ function validarZona(z) {
     }
     if (z.descripcion !== undefined && (typeof z.descripcion !== 'string' || z.descripcion.length > 300))
         return 'Descripción de zona demasiado larga.';
+    const a = z.animacion;
+    if (a !== undefined && (!a || typeof a !== 'object' || typeof a.id !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(a.id) || a.escala !== undefined && (typeof a.escala !== 'number' || !Number.isFinite(a.escala) || a.escala < 0.5 || a.escala > 4)))
+        return 'Animación de la zona inválida.';
     return null;
 }
 const firma = (n) => n > 0 ? `+${n}` : `${n}`;
@@ -2791,6 +2847,16 @@ function validarManifestacion(m) {
         return 'Elige cuándo vuelve al portador.';
     if (!['portador', 'manifestacion'].includes(m.paga))
         return 'Elige quién paga sus técnicas.';
+    if (m.lanzamiento) {
+        const f = validarDano(m.lanzamiento, 'Lanzamiento');
+        if (f)
+            return f;
+        if (!AFECTA.includes(m.lanzamiento.afecta))
+            return 'Lanzamiento: elige a quién daña.';
+        const s = m.lanzamiento.salvacion;
+        if (s && (!entero(s.cd, 1, 40) || typeof s.atributo !== 'string' || !s.atributo))
+            return 'Lanzamiento: salvación inválida.';
+    }
     if (m.atravesar) {
         const f = validarDano(m.atravesar, 'Daño al atravesar');
         if (f)
@@ -2891,6 +2957,8 @@ function describirManifestacion(m) {
         m.paga === 'portador' ? 'sus técnicas las paga el portador' : 'paga sus técnicas con sus propios PH',
         m.retorno === 'al_ser_atacado' ? 'vuelve al portador si la atacan' : m.retorno === 'al_ser_impactado' ? 'vuelve al portador si la impactan' : 'solo vuelve por contacto o habilidad',
         'se une al entrar en la casilla del portador (o al revés)'];
+    if (m.lanzamiento)
+        p.push(`al separarse sale disparado en línea recta: ${formula(m.lanzamiento)} a ${quien(m.lanzamiento.afecta)} a su paso${m.lanzamiento.salvacion ? ` (salvación CD ${m.lanzamiento.salvacion.cd} para la mitad)` : ''} y aparece al final`);
     if (m.atravesar)
         p.push(`atraviesa criaturas: ${formula(m.atravesar)} a ${quien(m.atravesar.afecta)} (una vez por objetivo y turno)`);
     if (m.reservar_manos)
@@ -3869,6 +3937,7 @@ function aplicarDefinicion(c, t, d, fuente, duracion, extras = {}, e) {
         log(c, `${t.nombre} resiste ${d.nombre}: dura ${turnos} turno(s).`);
     }
     estado(t, d.id, d.nombre, turnos, bonosDefinicion(d), { ...(definicionBase(d.id) === d ? {} : { def: d }), ...(fuente ? { fuente } : {}), ...(d.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}), ...extras });
+    encolarActivacion(c, d.animacion, t);
     return true;
 }
 function estado(m, tipo, nombre, duracion = 0, bonos = {}, extras = {}) {
@@ -3914,6 +3983,7 @@ function reactivas(m, e, evento) {
 function activarReglas(c, a, t, rs, rng) {
     for (const r of rs) {
         log(c, `${t.nombre}: ${r.nombre} (${r.evento}).`);
+        encolarActivacion(c, r.animacion, t);
         recuperar(t, r);
         progresoReglaPasiva(c, t, r, 'activar_regla');
         if (a.id !== t.id && (r.represalia_dados || 0) > 0) {
@@ -4318,6 +4388,7 @@ function entrar(c, m, rng) {
     mantenerVisiones(c, m);
     for (const r of reglas(m))
         if (r.evento === "inicio_turno" && cumple(m, r)) {
+            encolarActivacion(c, r.animacion, m);
             recuperar(m, r);
             progresoReglaPasiva(c, m, r, 'activar_regla');
             log(c, `${m.nombre}: ${r.nombre} al iniciar turno.`);
@@ -4449,6 +4520,28 @@ function iniciarInterno(c, rng) {
 // En cola solo durante la resolución. Nunca copiamos una animación del turno anterior.
 const activacionesPendientes = new WeakMap();
 const geometriaPendiente = new WeakMap();
+/** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
+function encolarActivacion(c, animacion, donde, golpe = false) {
+    if (!animacion || typeof animacion.id !== 'string' || !/^[a-z0-9_-]{1,120}$/.test(animacion.id) || !donde)
+        return;
+    let posicion, tamano = 1;
+    if ('id' in donde) {
+        const p = posicionesTablero(c)[donde.id], h = huellaDe(donde);
+        if (p) {
+            posicion = { x: p.x + (h.ancho - 1) / 2, y: p.y + (h.alto - 1) / 2 };
+            tamano = Math.max(h.ancho, h.alto);
+        }
+    }
+    else
+        posicion = donde;
+    const activaciones = activacionesPendientes.get(c) || [];
+    if (!posicion || activaciones.length >= 24)
+        return;
+    const escala = animacion.escala;
+    activaciones.push({ id: String(activaciones.length), animacion: animacion.id, posicion,
+        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1), ...(golpe ? { golpe } : {}) });
+    activacionesPendientes.set(c, activaciones);
+}
 function siguienteInterno(c, rng) {
     if (c.fase !== "en_curso")
         throw Error("Inicia el combate.");
@@ -5422,8 +5515,11 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         if (e.efecto !== "dano")
             throw Error("Solo las técnicas de daño aceptan potenciadores.");
         const r = potenciar(e, rasgosDe(a), potenciadores);
-        e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}) };
+        e = { ...r.efecto, ...(r.estados.length ? { estados_potenciador: r.estados } : {}), ...(r.capas.length ? { capas_potenciador: r.capas } : {}) };
         extra = r.coste;
+        for (const capa of r.capas)
+            if (capa.momento === 'lanzar')
+                encolarActivacion(n, capa, a);
         for (const p of extra.recursos) {
             const d = recursosDe(a).find(x => x.id === p.id);
             if (!d || saldoRecurso(a, d) < p.cantidad)
@@ -5830,6 +5926,8 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 fuente: a.id,
                 ...(defEstado?.duracion.tipo === "hasta_su_turno" ? { inicio: true } : {}),
             });
+            if (!legado)
+                encolarActivacion(n, defEstado?.animacion, t);
             if (defEstado && primitivas(defEstado, "cesion_control").length)
                 log(n, `${t.nombre} pierde el control: ${primitivas(defEstado, "cesion_control")[0].controlador === "gm" ? "el GM decide sus actos" : `${a.nombre} decide sus actos`}.`);
         }
@@ -6076,6 +6174,9 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
         if (blanco)
             geometria.impactos.push(casillasHuella(t, blanco));
     }
+    for (const capa of e.capas_potenciador || [])
+        if (capa.momento === 'impacto')
+            encolarActivacion(n, capa, t, true);
     emitirMotor(n, 'impactar', a, a, t, rng, e);
     const permiteEstados = !(supera && e.salvacion?.exito === "solo_estado");
     let total = 0, combo = false, tipoVulnerable = "";
@@ -6531,16 +6632,7 @@ function ejecutarRegla(c, yo, clave, r, actor, objetivo, rng, efecto, cantidad =
         m.proximos[clave] = yo.turnos;
     log(c, `${yo.nombre} · ${r.nombre}`);
     // Tras comprobar y pagar la regla, antes de que sus efectos cambien la posición o la forma.
-    if (typeof r.animacion?.id === 'string' && /^[a-z0-9_-]{1,120}$/.test(r.animacion.id)) {
-        const p = posicionesTablero(c)[yo.id], h = huellaDe(yo);
-        const activaciones = activacionesPendientes.get(c) || [];
-        if (p && activaciones.length < 24) {
-            const escala = r.animacion.escala;
-            activaciones.push({ id: String(activaciones.length), animacion: r.animacion.id, posicion: { x: p.x + (h.ancho - 1) / 2, y: p.y + (h.alto - 1) / 2 },
-                escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, h.ancho, h.alto) + 1) });
-            activacionesPendientes.set(c, activaciones);
-        }
-    }
+    encolarActivacion(c, r.animacion, yo);
     efectosMotor(r.efectos, ctx, clave);
     const [origen, id] = clave.split(':');
     if (id && ['pasiva', 'hab', 'equipo'].includes(origen))
@@ -6562,6 +6654,7 @@ function aplicarEstadoRegla(ctx, t, e, clave) {
     }
     estado(t, def.id, nombre, turnos, bonosDefinicion(def), { ...(e.estado_def ? { def: e.estado_def } : {}), cd: 12, atributo: 'salvacion', fuente: ctx.yo.id, ...(def.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}) });
     log(ctx.c, `${t.nombre} sufre ${nombre}.`);
+    encolarActivacion(ctx.c, def.animacion, t);
     return true;
 }
 function efectosMotor(efectos, ctx, origen) {
@@ -7053,10 +7146,32 @@ function separarManifestacion(n, a, act, centro, rng) {
     const pos = posicionesTablero(n), desde = pos[a.id];
     if (!desde || distanciaEntreFichas(a, desde, {}, centro) > def.alcance_separar)
         throw Error(`Debe aparecer a ${def.alcance_separar} casillas o menos.`);
-    if (!cabeHuella({}, centro, dimensionesTablero(n), q => n.mapa?.celdas[claveHuella(q)] === 'muro' || casillasOtras(n.miembros, pos, '').some(o => o.x === q.x && o.y === q.y)))
-        throw Error('La casilla está ocupada o fuera del tablero.');
+    const dims = dimensionesTablero(n), ocupadas = new Set(casillasOtras(n.miembros, pos, '').map(claveHuella));
+    const muro = (q) => q.x < 0 || q.y < 0 || q.x >= dims.columnas || q.y >= dims.filas || n.mapa?.celdas[claveHuella(q)] === 'muro';
     if (!lineaEntreFichas(a, desde, {}, centro, n.mapa))
         throw Error('Un muro bloquea la trayectoria.');
+    // Lanzamiento: recorre la línea hasta la casilla elegida y, si está ocupada, sigue hasta la siguiente libre.
+    let destino = { ...centro };
+    const recorrido = def.lanzamiento ? [...casillasSegmento(desde, centro), { ...centro }] : [];
+    if (def.lanzamiento && !muro(centro) && ocupadas.has(claveHuella(centro))) {
+        const paso = { x: Math.sign(centro.x - desde.x), y: Math.sign(centro.y - desde.y) };
+        let q = { ...centro }, libre = false;
+        for (let i = 0; i < 60 && (paso.x || paso.y); i++) {
+            q = { x: q.x + paso.x, y: q.y + paso.y };
+            if (muro(q))
+                break;
+            recorrido.push({ ...q });
+            if (!ocupadas.has(claveHuella(q))) {
+                libre = true;
+                break;
+            }
+        }
+        if (!libre)
+            throw Error('No hay una casilla libre al final de la trayectoria.');
+        destino = q;
+    }
+    if (muro(destino) || ocupadas.has(claveHuella(destino)))
+        throw Error('La casilla está ocupada o fuera del tablero.');
     const coste = act.efecto.coste_ph || 0, fatiga = act.efecto.coste_fatiga || 0;
     if (phDisponibles(a) < coste)
         throw Error('PH insuficientes.');
@@ -7073,7 +7188,7 @@ function separarManifestacion(n, a, act, centro, rng) {
         configuracion: { tipo_creacion: 'personaje', imagen_url: pieza.imagen_url, habilidades: [{ id: pieza.id || slot, nombre: pieza.nombre, stats: {}, efectos: copia(efectosDeManifestacion(pieza)), imagen_url: pieza.imagen_url }] } }, a.bando, rng);
     r.fase = n.fase;
     const m = r.miembros.find(x => x.id === id);
-    m.posicion = { ...centro };
+    m.posicion = { ...destino };
     m.invocacion = { invocador: a.id, habilidad: `manifestacion:${slot}`, restantes: 0 };
     m.manifestacion = { portador: a.id, slot, objeto_id: pieza.id, def: copia(def) };
     const portador = r.miembros.find(x => x.id === a.id);
@@ -7085,8 +7200,12 @@ function separarManifestacion(n, a, act, centro, rng) {
     if (geo)
         geometriaPendiente.set(r, geo);
     n = r;
-    anotarTrayecto(n, id, [desde, centro]);
-    log(n, `${portador.nombre} separa ${pieza.nombre}: aparece en (${centro.x + 1}, ${centro.y + 1}) con iniciativa ${m.iniciativa}.`);
+    anotarTrayecto(n, id, [desde, ...recorrido.length ? recorrido : [destino]]);
+    if (def.lanzamiento)
+        n.evento_visual = { ...(n.evento_visual || { id: crypto.randomUUID(), nombre: pieza.nombre, dados: [] }), movimientos: [...(n.evento_visual?.movimientos || []), { id, desde, hasta: destino, tipo: 'dash' }] };
+    log(n, `${portador.nombre} ${def.lanzamiento ? 'lanza' : 'separa'} ${pieza.nombre}: aparece en (${destino.x + 1}, ${destino.y + 1}) con iniciativa ${m.iniciativa}.`);
+    if (def.lanzamiento)
+        danarAlLanzar(n, m, portador, recorrido, def.lanzamiento, rng);
     emitirMotor(n, 'separarse', portador, portador, m, rng);
     return n;
 }
@@ -7262,6 +7381,24 @@ function danarAlAtravesar(n, m, camino, rng) {
             log(n, `${m.nombre} atraviesa a ${t.nombre}: ${v}.`);
             recibir(n, m, t, dano, v, [], rng);
         }
+    }
+}
+/** Daño del lanzamiento al separarse: cada criatura de la trayectoria una sola vez, salvación a la mitad.
+ *  No se anota como «atravesada»: en su primer turno la manifestación puede volver a dañarla. */
+function danarAlLanzar(n, m, portador, camino, l, rng) {
+    const pos = posicionesTablero(n), celdas = new Set(camino.map(claveHuella));
+    const dano = { ...basico(), id: 'lanzamiento', nombre: `${m.nombre} · lanzamiento`, efecto: 'dano', tipo_dano: l.tipo_dano || 'cortante', ...(l.elemento ? { elemento: l.elemento } : {}) };
+    const golpeados = n.miembros.filter(t => t.id !== m.id && t.id !== portador.id && combatienteActivo(t) && !!pos[t.id]
+        && !(l.afecta === 'enemigos' && t.bando === portador.bando || l.afecta === 'aliados' && t.bando !== portador.bando)
+        && casillasHuella(t, pos[t.id]).some(q => celdas.has(claveHuella(q))));
+    for (const t of golpeados) {
+        let v = Math.max(0, dados(n, l.cantidad, l.caras, rng, dano.nombre) + (l.modificador || 0));
+        if (l.salvacion && salvacion(n, t, l.salvacion.cd, l.salvacion.atributo, rng)) {
+            v = Math.floor(v / 2);
+            log(n, `${t.nombre} esquiva en parte el lanzamiento.`);
+        }
+        log(n, `${m.nombre} golpea a ${t.nombre} al pasar: ${v}.`);
+        recibir(n, m, t, dano, v, [], rng);
     }
 }
 /** Mueve una manifestación con su política de recorrido. */
@@ -7595,6 +7732,9 @@ function disiparZona(n, z, rng, motivo) {
     if (!n.zonas.length)
         delete n.zonas;
     log(n, `${z.def.nombre} se disipa (${motivo}).`);
+    const celdas = z.celdas.map(k => k.split(',').map(Number)).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+    if (celdas.length)
+        encolarActivacion(n, z.def.animacion, { x: celdas.reduce((s, [x]) => s + x, 0) / celdas.length, y: celdas.reduce((s, [, y]) => s + y, 0) / celdas.length });
     const d = z.def.al_disiparse;
     if (!d)
         return;

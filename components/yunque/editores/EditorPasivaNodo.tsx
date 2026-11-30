@@ -4,6 +4,7 @@ import {Fichas,Rueda,Texto,type Opcion} from '../Controles';
 import {OPCIONES_ELEMENTO,cortoAtributo} from '../../../lib/catalogos';
 import {CONDICIONES_PASIVA,EVENTOS_PASIVA,type ReglaPasiva} from '../../../lib/pasivas';
 import type {EditorNodoProps} from './EditorAccion';
+import {BotonAnimacionRegla} from './BotonesAnimacion';
 
 const ICONO_EVENTO:Record<ReglaPasiva['evento'],string>={permanente:'corona',inicio_turno:'ojo',recibir_ataque:'escudo',recibir_impacto:'espada',recibir_dano:'vida'};
 const EVENTOS:Opcion<ReglaPasiva['evento']>[]=(Object.keys(EVENTOS_PASIVA) as ReglaPasiva['evento'][]).map(k=>({valor:k,nombre:EVENTOS_PASIVA[k],icono:ICONO_EVENTO[k]}));
@@ -42,6 +43,8 @@ export default function EditorPasivaNodo({b,nodo,operar}:EditorNodoProps){
      </span></label>
     </fieldset>
    </>}
+   <BotonAnimacionRegla titulo={`Pasiva · ${p.nombre||'sin nombre'}`} texto="Animación al activarse" momento="Al activarse la pasiva"
+    valor={p.animacion} onChange={animacion=>patch({animacion})}/>
   </>}
  </div>;
 }

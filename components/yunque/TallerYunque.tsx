@@ -26,7 +26,8 @@ import EditorSi from './editores/EditorSi';
 import EditorEntonces from './editores/EditorEntonces';
 import EditorPasivaNodo from './editores/EditorPasivaNodo';
 import EditorModulo from './editores/EditorModulo';
-import EditorAnimacion,{EditorAnimacionEtapas,EditorAnimacionPulso} from './editores/EditorAnimacion';
+import EditorAnimacion,{EditorAnimacionEtapas,EditorAnimacionPotenciador,EditorAnimacionPulso} from './editores/EditorAnimacion';
+import {recursoDe} from './editores/EditorRasgo';
 import type {EtapaTransformacion} from '../../lib/transformaciones';
 import {ID_REALIDAD} from '../../lib/transformaciones-grafo';
 import {grafoADefinicion,migrarTransformacion} from '../../lib/transformaciones-migracion';
@@ -38,6 +39,8 @@ import LaboratorioInventario from './LaboratorioInventario';
 import {activas,atributosVisibles,enlazables,esMonstruoB,faltantesDe,type ContextoTaller,type Creable} from './contexto';
 import {imagenDeRaza} from '../../lib/estadisticas';
 import {TIPOS,type Efecto} from '../../lib/creacion';
+import {definicionBase} from '../../lib/estados';
+import {animarEstado} from './editores/EditorEstadoAccion';
 import type {CondicionRegla,EfectoRegla} from '../../lib/reglas';
 import {ICONO_EFECTO_REGLA,ICONO_EVENTO,enlazableDe,piezasVinculo,planSoltar,probarSoltar,tipoPermitido,type Destino,type Pieza} from '../../lib/yunque-grimorio';
 import {nombreHueco,planEnlazar,type Enlazable} from '../../lib/yunque-vinculos';
@@ -603,6 +606,16 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   operar({op:'fijar',ruta:['efectos',indice,'transformacion'],valor:{...normal,etapas:normal.etapas.map(e=>e.id===id?patch(e):e)}});
  }
  const reaccionContexto=efectoContexto&&contextoAnimacion?.animacionContexto==='reaccion'?reaccionDe(normalizarReaccion(efectoContexto)):undefined;
+ const pasivaContexto=contextoAnimacion?.animacionContexto==='pasiva'?b.reglas_pasivas[contextoAnimacion.ruta[1] as number]:undefined;
+ const estadoContexto=efectoContexto&&contextoAnimacion?.animacionContexto==='estado'?efectoContexto.estado_def||definicionBase(efectoContexto.estado_tipo):undefined;
+ const zonaContexto=contextoAnimacion?.animacionContexto==='zona'?efectoContexto?.zona:undefined;
+ const potenciadorContexto=contextoAnimacion?.animacionContexto==='potenciador'&&efectoContexto?.rasgo?efectoContexto.rasgo.potenciadores[contextoAnimacion.ruta[4] as number]:undefined;
+ /** Fija un campo de la acción del contexto leyendo siempre el borrador vigente (el editor sigue abierto entre cambios). */
+ const editarEfectoContextual=(cambio:(e:Efecto)=>Partial<Efecto>|null)=>{
+  const indice=bRef.current.efectos.findIndex(e=>e.id===efectoContexto?.id),e=bRef.current.efectos[indice];
+  const p=e?cambio(e):null;
+  if(p&&Object.keys(p).length)operar({op:'fijar',ruta:['efectos',indice],valor:Object.fromEntries(Object.entries({...e,...p}).filter(([,v])=>v!==undefined))});
+ };
  const cerrarAnimacion=()=>setAnimacion(null);
  const editorAbierto=animacion?.documento===documento&&!animacion.contexto&&(animacion.accion===null||!!efectoAnimacion?.vfx);
  return <CatalogoReglas atributos={ctx.atributos} fuentes={fuentesColeccion}><CatalogoReglas fuentes={fuentesBorrador}><div className={`yq-taller is-${vista}`} data-creacion={b.id||'nueva'}>
@@ -644,6 +657,16 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
     const r=e?reaccionDe(normalizarReaccion(e)):undefined;
     if(r?.principal)operar({op:'fijar',ruta:['efectos',indice],valor:{...e,reaccion:{...r,principal:{...r.principal,animacion:valor?.id}},defensa:undefined}});
    }}/>}
+  {pasivaContexto&&<EditorAnimacionPulso key={contextoAnimacion!.id} titulo={pasivaContexto.nombre||'Animación de pasiva'} momento="Al activarse la pasiva"
+   valor={pasivaContexto.animacion} onCerrar={cerrarAnimacion}
+   onChange={valor=>{const indice=bRef.current.reglas_pasivas.findIndex(p=>p.id===pasivaContexto.id);if(indice>=0)operar({op:'fijar',ruta:['reglas_pasivas',indice,'animacion'],valor});}}/>}
+  {estadoContexto&&<EditorAnimacionPulso key={contextoAnimacion!.id} titulo={`Estado · ${estadoContexto.nombre.split(':')[0]}`} momento="Al aplicarse el estado"
+   valor={estadoContexto.animacion} onCerrar={cerrarAnimacion} onChange={valor=>editarEfectoContextual(e=>animarEstado(e,valor))}/>}
+  {zonaContexto&&<EditorAnimacionPulso key={contextoAnimacion!.id} titulo={`Zona · ${zonaContexto.nombre}`} momento="Al disiparse la zona"
+   valor={zonaContexto.animacion} onCerrar={cerrarAnimacion} onChange={valor=>editarEfectoContextual(e=>e.zona?{zona:Object.fromEntries(Object.entries({...e.zona,animacion:valor}).filter(([,v])=>v!==undefined)) as typeof e.zona}:null)}/>}
+  {potenciadorContexto&&efectoContexto?.rasgo&&<EditorAnimacionPotenciador key={contextoAnimacion!.id} titulo={`Potenciador · ${potenciadorContexto.nombre}`}
+   valor={potenciadorContexto.animacion} recurso={recursoDe(efectoContexto.rasgo,potenciadorContexto)} onCerrar={cerrarAnimacion}
+   onChange={animacion=>editarEfectoContextual(e=>e.rasgo?{rasgo:{...e.rasgo,potenciadores:e.rasgo.potenciadores.map(p=>p.id===potenciadorContexto.id?{...p,animacion}:p)}}:null)}/>}
   {editorAbierto&&<EditorAnimacion key={efectoAnimacion?.id??'elegir'} efecto={efectoAnimacion} acciones={b.efectos}
    onElegir={abrirAnimacion} onCerrar={()=>setAnimacion(null)} onChange={cambio=>{
     const indice=bRef.current.efectos.findIndex(e=>e.id===efectoAnimacion?.id);
