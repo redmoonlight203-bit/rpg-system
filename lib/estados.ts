@@ -7,6 +7,7 @@
 import type {Inmunidad} from './inmunidades';
 import {validarInmunidades} from './inmunidades';
 import {etiquetaClave} from './etiquetas';
+import type {AnimacionRegla} from './vfx';
 export type CategoriaEstado='mental'|'fisico'|'elemental'|'narrativo';
 export type TiradaSalvacion={cd:number;atributo:string};
 export type ReaccionElemental={elemento:string;nombre:string;
@@ -57,6 +58,8 @@ export type DefinicionEstado={id:string;nombre:string;icono?:string;categoria:Ca
  origen?:string;
  /** Fin anticipado: al recibir daño y/o con una salvación al inicio de su turno. */
  despertar?:{recibir_dano?:boolean;salvacion?:TiradaSalvacion};
+ /** Efecto visual que se reproduce sobre la criatura al aplicarse el estado. */
+ animacion?:AnimacionRegla;
  descripcion?:string};
 export const NOMBRE_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'Perder turno',movimiento_forzado:'Movimiento forzado',cesion_control:'Cesión de control',percepcion_alterada:'Percepción alterada',dano_periodico:'Daño periódico',curacion_periodica:'Curación periódica',modificador_movimiento:'Modificador de movimiento',vulnerabilidad_elemental:'Vulnerabilidad elemental',bonos:'Bonos y penalizaciones',inmunidad:'Inmunidad temporal',capa:'Capa del tablero'};
 export const ICONO_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'alma',movimiento_forzado:'ojo',cesion_control:'alma',percepcion_alterada:'ojo',dano_periodico:'fuego',curacion_periodica:'vida',modificador_movimiento:'escudo',vulnerabilidad_elemental:'agua',bonos:'escudo',inmunidad:'escudo',capa:'ala'};
@@ -95,6 +98,13 @@ export function definicionDe(inst:{tipo?:string;id?:string;def?:DefinicionEstado
 export const primitivas=<T extends TipoPrimitiva>(d:DefinicionEstado|undefined,tipo:T):Extract<Primitiva,{tipo:T}>[]=>(d?.efectos||[]).filter((p):p is Extract<Primitiva,{tipo:T}>=>p.tipo===tipo);
 const entero=(v:unknown,min:number,max:number)=>Number.isInteger(v)&&(v as number)>=min&&(v as number)<=max;
 const salvValida=(s:TiradaSalvacion|undefined)=>!s||(entero(s.cd,1,100)&&/^[a-z_][a-z0-9_]*$/.test(s.atributo||''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+export function animacionSueltaValida(a:unknown):boolean{
+ if(a===undefined)return true;
+ if(!a||typeof a!=='object'||Array.isArray(a))return false;
+ const {id,escala}=a as {id?:unknown;escala?:unknown};
+ return typeof id==='string'&&/^[a-z0-9_-]{1,100}$/.test(id)&&(escala===undefined||typeof escala==='number'&&Number.isFinite(escala)&&escala>=0.5&&escala<=4);
+}
 export function validarDefinicionEstado(d:DefinicionEstado|undefined):string|null{
  if(!d||typeof d!=='object')return 'Estado sin definir.';
  if(!/^[a-z_][a-z0-9_]{0,63}$/.test(d.id||''))return 'El estado necesita un identificador (letras minúsculas y guiones bajos).';
@@ -107,6 +117,7 @@ export function validarDefinicionEstado(d:DefinicionEstado|undefined):string|nul
  if(!Array.isArray(d.efectos)||d.efectos.length>8)return 'Hasta 8 primitivas por estado.';
  if(d.despertar&&!salvValida(d.despertar.salvacion))return 'Salvación de despertar inválida.';
  if(d.origen!==undefined&&!/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))return 'Origen inválido.';
+ if(!animacionSueltaValida(d.animacion))return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
  for(const p of d.efectos){
   if(!p||!(p.tipo in NOMBRE_PRIMITIVA))return 'Primitiva desconocida.';
   if(p.tipo==='movimiento_forzado'&&(!['alejar','acercar'].includes(p.sentido)||!entero(p.min,0,12)||!entero(p.max,1,12)||p.min>p.max))return 'Movimiento forzado: de 0 a 12 casillas (mínimo ≤ máximo).';

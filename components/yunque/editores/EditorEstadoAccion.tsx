@@ -8,6 +8,9 @@ import {CATALOGO_ESTADOS,TIPOS_ESTADO_LEGADO,definicionBase,estadoVacio,iconoEst
 import {cortoAtributo} from '../../../lib/catalogos';
 import {claveNueva} from '../../../lib/claves';
 import type {Efecto} from '../../../lib/creacion';
+import type {AnimacionRegla} from '../../../lib/vfx';
+import {estadoAnimable} from '../../../lib/yunque-grafo';
+import {BotonAnimacionRegla} from './BotonesAnimacion';
 
 /** Estados del catálogo que una acción puede aplicar (los internos del motor no se ofrecen) y «propio». */
 const ESTADOS:Opcion<string>[]=[
@@ -27,6 +30,15 @@ export function convertirNarrativo(e:Pick<Efecto,'estado'|'duracion'|'bonos_esta
   efectos:Object.keys(bonos).length?[{tipo:'bonos',bonos}]:[]};
 }
 
+/** Cambio que fija la animación del estado. Un estado del catálogo pasa a ser una copia propia para guardarla. */
+export function animarEstado(e:Efecto,animacion:AnimacionRegla|undefined):Partial<Efecto>|null{
+ if(e.estado_def)return {estado_def:{...e.estado_def,animacion}};
+ const base=definicionBase(e.estado_tipo);
+ if(!base||!estadoAnimable(e))return null;
+ if(!animacion)return {};
+ return {estado_tipo:'narrativo',estado_def:{...structuredClone(base),animacion},estado:e.estado||base.nombre.split(':')[0]};
+}
+
 export default function EditorEstadoAccion({e,patch}:{e:Efecto;patch:(p:Partial<Efecto>)=>void}){
  const tipo=e.estado_def?'propio':e.estado_tipo||'narrativo';
  const narrativo=!e.estado_def&&tipo==='narrativo';
@@ -40,6 +52,8 @@ export default function EditorEstadoAccion({e,patch}:{e:Efecto;patch:(p:Partial<
   <Fichas etiqueta="Qué estado aplica" opciones={ESTADOS} valor={tipo} onChange={elegir} tono="arcano" columnas={3}/>
   <FichasGrimorio actual={e.estado_def} onElegir={estado_def=>patch({estado_tipo:'narrativo',duracion:0,estado_def,estado:estado_def.nombre,categoria:estado_def.categoria==='mental'?'mental':e.categoria,subcategoria:estado_def.categoria==='mental'?estado_def.subcategoria:e.subcategoria})}/>
   {e.estado_def&&<EditorEstados valor={e.estado_def} onChange={estado_def=>patch({estado_def,estado:estado_def.nombre})}/>}
+  {!e.estado_def&&estadoAnimable(e)&&<BotonAnimacionRegla titulo={`Estado · ${e.estado||definicionBase(e.estado_tipo)?.nombre||''}`} texto="Animación al aplicarse"
+   momento="Al aplicarse el estado" onChange={v=>{const p=animarEstado(e,v);if(p)patch(p);}}/>}
   {narrativo&&<div className="yq-nota" role="note">
    <p>Estado narrativo antiguo «{e.estado||'sin nombre'}»: solo aplica sus bonos y no tiene icono propio.</p>
    <button type="button" className="yq-boton-suave" onClick={()=>elegir('propio')}>Convertirlo en estado propio</button>

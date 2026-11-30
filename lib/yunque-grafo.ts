@@ -14,6 +14,8 @@ import {normalizarReaccion,lineaCosteReaccion} from "./reacciones";
 import {leerOrigen,MENSAJE_ORIGEN} from "./yunque-origen";
 import {plantillaPorId} from "./yunque-plantillas";
 import {definicionBase,definicionAplicada,describirEstado,TIPOS_ESTADO_LEGADO} from "./estados";
+/** Un estado admite animación si tiene definición propia o es uno del catálogo con duración propia (no los antiguos con dados de la acción). */
+export const estadoAnimable=(e:Pick<Efecto,'estado_def'|'estado_tipo'>):boolean=>!!e.estado_def||!!definicionBase(e.estado_tipo)&&!TIPOS_ESTADO_LEGADO.includes(e.estado_tipo||'narrativo');
 /**
  * Grafo DERIVADO del Borrador (solo lectura): `aGrafo` nunca modifica `b`.
  * El Borrador es la única fuente de verdad; las ediciones son operaciones puras sobre él.
@@ -29,7 +31,7 @@ export type Nodo={id:string;tipo:TipoNodo;ruta:Ruta;titulo:string;frase:string;e
  /** Línea corta siempre visible bajo la frase (coste y usos de una reacción). */
  insignia?:string;
  /** Un editor contextual conserva su nodo mientras exista el dueño de los datos. */
- animacionContexto?:'etapas'|'regla'|'reaccion';
+ animacionContexto?:'etapas'|'regla'|'reaccion'|'pasiva'|'estado'|'zona';
  /** Solo en acciones, reglas y pasivas desplegadas desde una plantilla. */
  plantilla?:SelloPlantilla;
  /** Acción «siempre activa» (defensas, rasgos, conceptos): se muestra y se agrupa como pasiva. */
@@ -122,11 +124,13 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   }
   if(e.transformacion)animacionContextual(`transformacion:${e.id}`,'transformacion',[...ruta,'transformacion'],'Animaciones de transformación','Entrada y aura por etapa.','etapas');
   if(reaccion?.principal&&!reaccion.esquiva_opuesta)animacionContextual(`reaccion:${e.id}`,'reaccion',ruta,'Animación de reacción','Efecto al activar la reacción.','reaccion');
+  if(e.efecto==='estado'&&!e.solo_pasivo&&estadoAnimable(e)){const a=(e.estado_def||definicionBase(e.estado_tipo))?.animacion;animacionContextual(`estado:${e.id}`,'estado',ruta,'Animación del estado',a?'Efecto al aplicarse el estado.':'Sin efecto: pulsa para elegir uno.','estado');}
   if(e.recurso)modulo('recurso','recurso','Recurso',`${e.recurso.nombre}: inicia en ${e.recurso.inicial}, cambia ${e.recurso.cambio}.`);
   if(e.vfx)modulo('vfx','vfx','Animación','Animación configurada.');
   if(e.tabla_armas)modulo('tabla_armas','tabla_armas','Tabla de armas',`d${e.tabla_armas.caras}: un arma por cara.`);
   if(e.vision)modulo('vision','vision','Visión',texto(()=>describirVision(e.vision!).resumen,'Ojo sin describir.'),fallo(()=>validarVision(e.vision)));
   if(e.zona)modulo('zona','zona','Zona',texto(()=>describirZona(e.zona!,id=>definicionBase(id)?.nombre||id),'Zona sin describir.'),fallo(()=>validarZona(e.zona)));
+  if(e.zona)animacionContextual(`zona:${e.id}`,'zona',[...ruta,'zona'],'Animación de la zona',e.zona.animacion?'Efecto al disiparse la zona.':'Sin efecto: pulsa para elegir uno.','zona');
  });
  // Reglas: cuando → si (→ si anidados) → entonces (→ ramas éxito/fallo)
  b.reglas.forEach((r:Regla,i)=>{
@@ -171,6 +175,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   nodo(id,'pasiva',['reglas_pasivas',i],p.nombre||'Pasiva',`${EVENTOS_PASIVA[p.evento]??p.evento}, ${CONDICIONES_PASIVA[p.condicion]??p.condicion}.`,fallo(()=>validarPasivas([p])),[entrada(['nucleo'])]);
   sellar(id,p);
   cable('nucleo','pasivas',id);
+  // Una pasiva permanente no «se activa»: solo las que reaccionan a un momento tienen animación.
+  if(p.evento!=='permanente'){animacionContextual(id,'pasiva',['reglas_pasivas',i],'Animación de pasiva',p.animacion?'Efecto al activarse la pasiva.':'Sin efecto: pulsa para elegir uno.','pasiva');nodos[nodos.length-1].pasivo=true;}
  });
  // Vínculos con otras creaciones
  const vincular=(grupo:string,creacionId:string,ruta:Ruta,etiqueta:string)=>{

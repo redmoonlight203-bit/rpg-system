@@ -397,11 +397,13 @@ export function EditorAnimacionEtapas({titulo,etapas,inicial,onChange,onRegla,on
  </MarcoAnimacion>;
 }
 
-export function EditorAnimacionPulso({titulo,valor,onChange,onCerrar,esReaccion=false}:{
+export function EditorAnimacionPulso({titulo,valor,onChange,onCerrar,esReaccion=false,momento}:{
  titulo:string;valor?:AnimacionRegla;onChange:(v:AnimacionRegla|undefined)=>void;onCerrar:()=>void;esReaccion?:boolean;
+ /** Cuándo se reproduce (p. ej. «Al aplicarse el estado»); por defecto, al activarse la regla. */
+ momento?:string;
 }){
  return <MarcoAnimacion titulo={titulo} onCerrar={onCerrar}>
-  <EditorVisualSimple nombre={esReaccion?'Al activar la reacción':'Al activarse la regla'} valor={valor?.id}
+  <EditorVisualSimple nombre={momento??(esReaccion?'Al activar la reacción':'Al activarse la regla')} valor={valor?.id}
    escala={valor?.escala??(esReaccion?2.8:1.5)}
    onElegir={id=>onChange(id?{id,escala:valor?.escala}:undefined)}
    onEscala={esReaccion?undefined:escala=>{if(valor)onChange({...valor,escala});}}

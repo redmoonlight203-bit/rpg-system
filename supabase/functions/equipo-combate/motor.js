@@ -1337,6 +1337,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -1359,6 +1368,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -1764,6 +1775,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -1786,6 +1806,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -2400,6 +2422,15 @@ function definicionDe(inst) {
 const primitivas = (d, tipo) => (d?.efectos || []).filter((p) => p.tipo === tipo);
 const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const salvValida = (s) => !s || (entero(s.cd, 1, 100) && /^[a-z_][a-z0-9_]*$/.test(s.atributo || ''));
+/** Forma de un efecto visual suelto sin consultar el catálogo (este módulo lo incrusta el motor Edge). */
+function animacionSueltaValida(a) {
+    if (a === undefined)
+        return true;
+    if (!a || typeof a !== 'object' || Array.isArray(a))
+        return false;
+    const { id, escala } = a;
+    return typeof id === 'string' && /^[a-z0-9_-]{1,100}$/.test(id) && (escala === undefined || typeof escala === 'number' && Number.isFinite(escala) && escala >= 0.5 && escala <= 4);
+}
 function validarDefinicionEstado(d) {
     if (!d || typeof d !== 'object')
         return 'Estado sin definir.';
@@ -2422,6 +2453,8 @@ function validarDefinicionEstado(d) {
         return 'Salvación de despertar inválida.';
     if (d.origen !== undefined && !/^[a-z_][a-z0-9_]{0,63}$/.test(d.origen))
         return 'Origen inválido.';
+    if (!animacionSueltaValida(d.animacion))
+        return `${d.nombre}: animación inválida (tamaño de 0.5 a 4 casillas).`;
     for (const p of d.efectos) {
         if (!p || !(p.tipo in NOMBRE_PRIMITIVA))
             return 'Primitiva desconocida.';
@@ -2684,6 +2717,9 @@ function validarZona(z) {
     }
     if (z.descripcion !== undefined && (typeof z.descripcion !== 'string' || z.descripcion.length > 300))
         return 'Descripción de zona demasiado larga.';
+    const a = z.animacion;
+    if (a !== undefined && (!a || typeof a !== 'object' || typeof a.id !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(a.id) || a.escala !== undefined && (typeof a.escala !== 'number' || !Number.isFinite(a.escala) || a.escala < 0.5 || a.escala > 4)))
+        return 'Animación de la zona inválida.';
     return null;
 }
 const firma = (n) => n > 0 ? `+${n}` : `${n}`;
@@ -3579,6 +3615,7 @@ function aplicarDefinicion(c, t, d, fuente, duracion, extras = {}, e) {
         log(c, `${t.nombre} resiste ${d.nombre}: dura ${turnos} turno(s).`);
     }
     estado(t, d.id, d.nombre, turnos, bonosDefinicion(d), { ...(definicionBase(d.id) === d ? {} : { def: d }), ...(fuente ? { fuente } : {}), ...(d.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}), ...extras });
+    encolarActivacion(c, d.animacion, t);
     return true;
 }
 function estado(m, tipo, nombre, duracion = 0, bonos = {}, extras = {}) {
@@ -3624,6 +3661,7 @@ function reactivas(m, e, evento) {
 function activarReglas(c, a, t, rs, rng) {
     for (const r of rs) {
         log(c, `${t.nombre}: ${r.nombre} (${r.evento}).`);
+        encolarActivacion(c, r.animacion, t);
         recuperar(t, r);
         progresoReglaPasiva(c, t, r, 'activar_regla');
         if (a.id !== t.id && (r.represalia_dados || 0) > 0) {
@@ -4026,6 +4064,7 @@ function entrar(c, m, rng) {
     mantenerVisiones(c, m);
     for (const r of reglas(m))
         if (r.evento === "inicio_turno" && cumple(m, r)) {
+            encolarActivacion(c, r.animacion, m);
             recuperar(m, r);
             progresoReglaPasiva(c, m, r, 'activar_regla');
             log(c, `${m.nombre}: ${r.nombre} al iniciar turno.`);
@@ -4156,6 +4195,28 @@ function iniciarInterno(c, rng) {
 // En cola solo durante la resolución. Nunca copiamos una animación del turno anterior.
 const activacionesPendientes = new WeakMap();
 const geometriaPendiente = new WeakMap();
+/** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
+function encolarActivacion(c, animacion, donde) {
+    if (!animacion || typeof animacion.id !== 'string' || !/^[a-z0-9_-]{1,120}$/.test(animacion.id) || !donde)
+        return;
+    let posicion, tamano = 1;
+    if ('id' in donde) {
+        const p = posicionesTablero(c)[donde.id], h = huellaDe(donde);
+        if (p) {
+            posicion = { x: p.x + (h.ancho - 1) / 2, y: p.y + (h.alto - 1) / 2 };
+            tamano = Math.max(h.ancho, h.alto);
+        }
+    }
+    else
+        posicion = donde;
+    const activaciones = activacionesPendientes.get(c) || [];
+    if (!posicion || activaciones.length >= 24)
+        return;
+    const escala = animacion.escala;
+    activaciones.push({ id: String(activaciones.length), animacion: animacion.id, posicion,
+        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1) });
+    activacionesPendientes.set(c, activaciones);
+}
 function siguienteInterno(c, rng) {
     if (c.fase !== "en_curso")
         throw Error("Inicia el combate.");
@@ -5376,6 +5437,8 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 fuente: a.id,
                 ...(defEstado?.duracion.tipo === "hasta_su_turno" ? { inicio: true } : {}),
             });
+            if (!legado)
+                encolarActivacion(n, defEstado?.animacion, t);
             if (defEstado && primitivas(defEstado, "cesion_control").length)
                 log(n, `${t.nombre} pierde el control: ${primitivas(defEstado, "cesion_control")[0].controlador === "gm" ? "el GM decide sus actos" : `${a.nombre} decide sus actos`}.`);
         }
@@ -5997,16 +6060,7 @@ function ejecutarRegla(c, yo, clave, r, actor, objetivo, rng, efecto, cantidad =
         m.proximos[clave] = yo.turnos;
     log(c, `${yo.nombre} · ${r.nombre}`);
     // Tras comprobar y pagar la regla, antes de que sus efectos cambien la posición o la forma.
-    if (typeof r.animacion?.id === 'string' && /^[a-z0-9_-]{1,120}$/.test(r.animacion.id)) {
-        const p = posicionesTablero(c)[yo.id], h = huellaDe(yo);
-        const activaciones = activacionesPendientes.get(c) || [];
-        if (p && activaciones.length < 24) {
-            const escala = r.animacion.escala;
-            activaciones.push({ id: String(activaciones.length), animacion: r.animacion.id, posicion: { x: p.x + (h.ancho - 1) / 2, y: p.y + (h.alto - 1) / 2 },
-                escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, h.ancho, h.alto) + 1) });
-            activacionesPendientes.set(c, activaciones);
-        }
-    }
+    encolarActivacion(c, r.animacion, yo);
     efectosMotor(r.efectos, ctx, clave);
     const [origen, id] = clave.split(':');
     if (id && ['pasiva', 'hab', 'equipo'].includes(origen))
@@ -6028,6 +6082,7 @@ function aplicarEstadoRegla(ctx, t, e, clave) {
     }
     estado(t, def.id, nombre, turnos, bonosDefinicion(def), { ...(e.estado_def ? { def: e.estado_def } : {}), cd: 12, atributo: 'salvacion', fuente: ctx.yo.id, ...(def.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}) });
     log(ctx.c, `${t.nombre} sufre ${nombre}.`);
+    encolarActivacion(ctx.c, def.animacion, t);
     return true;
 }
 function efectosMotor(efectos, ctx, origen) {
@@ -6476,6 +6531,9 @@ function disiparZona(n, z, rng, motivo) {
     if (!n.zonas.length)
         delete n.zonas;
     log(n, `${z.def.nombre} se disipa (${motivo}).`);
+    const celdas = z.celdas.map(k => k.split(',').map(Number)).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+    if (celdas.length)
+        encolarActivacion(n, z.def.animacion, { x: celdas.reduce((s, [x]) => s + x, 0) / celdas.length, y: celdas.reduce((s, [, y]) => s + y, 0) / celdas.length });
     const d = z.def.al_disiparse;
     if (!d)
         return;

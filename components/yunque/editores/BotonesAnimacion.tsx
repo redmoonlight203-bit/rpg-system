@@ -28,8 +28,10 @@ export function BotonAnimacionEtapa({etapa,titulo,onChange,onRegla}:{
   onChange={(_,v)=>onChange(v)} onRegla={onRegla?(_,id,v)=>onRegla(id,v):undefined} onCerrar={onCerrar}/>}/>;
 }
 
-export function BotonAnimacionRegla({titulo,valor,onChange}:{
+export function BotonAnimacionRegla({titulo,valor,onChange,texto='Editar animación de la regla',momento}:{
  titulo:string;valor?:AnimacionRegla;onChange:(v:AnimacionRegla|undefined)=>void;
+ /** Texto del botón y momento en que se reproduce (pasivas, estados, zonas…). */
+ texto?:string;momento?:string;
 }){
- return <Boton texto="Editar animación de la regla" editor={onCerrar=><Pulso titulo={titulo} valor={valor} onChange={onChange} onCerrar={onCerrar}/>}/>;
+ return <Boton texto={valor?`${texto} ✦`:texto} editor={onCerrar=><Pulso titulo={titulo} valor={valor} momento={momento} onChange={onChange} onCerrar={onCerrar}/>}/>;
 }
