@@ -270,3 +270,34 @@ test('enlazar un poder o equipo de una variante modifica solo su propia rama',()
  assert.equal(v.habilidades.length,0);
  assert.deepEqual(v.equipamiento,{});
 });
+
+test('ocultar Ficha retira solo su rama del lienzo y no cambia el borrador',()=>{
+ const {ocultarRamaFicha}=cargarDependencia('yunque-grafo');
+ const b=clon(F.personaje),g=aGrafo(b,ctx),visible=ocultarRamaFicha(g);
+ assert.ok(por(g,'ficha'));
+ assert.ok(!por(visible,'ficha'));
+ assert.ok(!visible.nodos.some(n=>n.id.startsWith('ficha:')));
+ assert.ok(!visible.cables.some(c=>c.desde.nodo.startsWith('ficha')||c.hasta.nodo.startsWith('ficha')));
+ assert.ok(!por(visible,'nucleo').puertos.some(p=>p.id==='ficha'));
+ assert.deepEqual(visible.nodos.filter(n=>n.id!=='nucleo').map(n=>n.id),
+  g.nodos.filter(n=>n.id!=='nucleo'&&!n.id.startsWith('ficha')).map(n=>n.id));
+});
+
+test('crear un poder desde una rama lo asigna al destino exacto',()=>{
+ const {asignarPoderCreado}=cargarDependencia('yunque-ficha');
+ const b={...clon(F.personaje),monstruo:{probabilidades_equipo:{casco:25},
+  variantes:[{id:'v1',habilidades:[],pasivas:[]},{id:'v2',habilidades:[],pasivas:[]}]},
+  niveles:{niveles:[{nivel:1},{nivel:3,evoluciones:[{id:'rama',nombre:'Guardián'}]}]},
+  linea:{etapas:[{id:'cria',habilidades:[]},{id:'adulta',habilidades:[]}]}};
+ const variante=asignarPoderCreado(b,'pasiva','p',{tipo:'variante',id:'v2'});
+ assert.deepEqual(json(variante.monstruo.variantes[1].pasivas),['p']);
+ assert.deepEqual(json(variante.monstruo.variantes[0].pasivas),[]);
+ assert.equal(variante.monstruo.probabilidades_equipo.casco,25);
+ const nivel=asignarPoderCreado(b,'habilidad','h',{tipo:'nivel',nivel:3,campo:'ensena',rama:'rama'});
+ assert.deepEqual(json(nivel.niveles.niveles[1].evoluciones[0].ensena),['h']);
+ assert.equal(nivel.niveles.niveles[1].ensena,undefined);
+ const etapa=asignarPoderCreado(b,'habilidad','m',{tipo:'etapa',id:'adulta',campo:'magia'});
+ assert.deepEqual(json(etapa.linea.etapas[1].magia),['m']);
+ assert.equal(etapa.linea.etapas[0].magia,undefined);
+ assert.deepEqual(b.monstruo.variantes[1].pasivas,[]);
+});

@@ -160,5 +160,14 @@
 .yq-texto-poder > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .yq-texto-poder b { color: var(--color-text); font: 600 13px var(--font-serif); }
 
-.yq-variante-mini { display:grid;place-items:center;flex:none;width:34px;height:34px;overflow:hidden;border:1px solid var(--color-line) }
-.yq-ficha-cartas .yq-variante-mini :is(.foto-encuadrada,.foto-encuadrada-ventana) { display:block;width:100%;height:100% }
+
+.yq-selector-cab { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap }
+.yq-gestionar-variantes { display:grid;gap:7px }
+.yq-gestionar-variantes > button { justify-self:start }
+.yq-gestionar-variantes ul { display:grid;gap:5px;margin:0;padding:0;list-style:none;max-height:235px;overflow-y:auto;overscroll-behavior:contain }
+.yq-gestionar-variantes li { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px }
+.yq-gestionar-variantes .yq-editar-variante { display:grid;gap:2px;text-align:left;min-width:0;padding:6px 8px;border:1px solid var(--color-line);background:var(--color-well);color:var(--color-gold-soft);cursor:pointer;overflow-wrap:anywhere }
+.yq-editar-variante:is(:hover,:focus-visible) { border-color:var(--color-gold) }
+.yq-editar-variante b { font:600 12px var(--font-display) }
+.yq-editar-variante small { color:var(--color-text-muted);font-size:11px }
+.yq-variante-retrato > summary { color:var(--color-gold-soft);cursor:pointer }

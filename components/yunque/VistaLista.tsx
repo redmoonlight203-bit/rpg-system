@@ -43,7 +43,7 @@ export default function VistaLista({grafo,seleccion,onSeleccionar,contenido,oper
  const operarBloque=useCallback((o:Operacion)=>ultimos.current.operar(o),[]);
  // Al elegir un nodo (índice, nodo recién creado), el bloque se trae a la vista.
  // Al montar no se desplaza (en un móvil la barra superior debe seguir a la vista): solo al cambiar la elección o crear nodos.
- const previa=useRef(seleccion);
+ const previa=useRef(seleccion==='nucleo'?seleccion:null);
  useEffect(()=>{
   const cambio=previa.current!==seleccion||!!nuevos?.size;previa.current=seleccion;
   if(!cambio||!seleccion)return;

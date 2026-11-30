@@ -34,7 +34,7 @@ export function enlaceDeVariante(variante: VarianteMonstruo, nodo: string, item:
   if (actual?.modo === 'generado') return null;
   const opciones = [...new Set([...actual?.opciones || [], item.id])];
   if (opciones.length > 100) return null;
-  return {equipamiento: {...variante.equipamiento, [espacio.clave]: {modo: 'catalogo', opciones}}};
+  return {equipamiento: {...variante.equipamiento, [espacio.clave]: {...actual, modo: 'catalogo', opciones}}};
 }
 
 export type TextoVinculado = {clave: string; nombre: string; descripcion: string; tipo: 'Habilidad' | 'Pasiva'};
@@ -60,4 +60,36 @@ export function textosVinculados(b: Borrador, creaciones: Creacion[]): {nombre: 
     )})),
     ...(b.monstruo?.variantes||[]).map(v => ({nombre: v.nombre, entradas: entradas(v.habilidades, v.pasivas, `variante:${v.id}:`)})),
   ].filter(g => g.entradas.length);
+}
+
+export type DestinoPoder =
+  | {tipo:'variante';id:string}
+  | {tipo:'nivel';nivel:number;campo:'habilidades'|'pasivas'|'ensena';rama?:string}
+  | {tipo:'etapa';id:string;campo:'habilidades'|'habilidades_naturales'|'magia'|'pasivas'|'transformaciones'};
+
+export function nodoDeDestinoPoder(destino:DestinoPoder){
+  if(destino.tipo==='nivel')return 'ficha:niveles';
+  if(destino.tipo==='etapa')return 'ficha:legado';
+  return idNodoVariante(destino.id)+':poderes';
+}
+
+export function asignarPoderCreado(b:Borrador,tipo:'habilidad'|'pasiva',id:string,destino?:DestinoPoder):Borrador {
+  const campo=tipo==='habilidad'?'habilidades':'pasivas';
+  const agregar=(ids:string[]|undefined)=>[...new Set([...ids||[],id])];
+  if(!destino)return {...b,[campo]:agregar(b[campo])};
+  if(destino.tipo==='variante'&&b.monstruo)return {...b,monstruo:{...b.monstruo,
+    variantes:b.monstruo.variantes.map(v=>v.id===destino.id?{...v,[campo]:agregar(v[campo])}:v),
+  }};
+  if(destino.tipo==='etapa'&&b.linea)return {...b,linea:{...b.linea,
+    etapas:b.linea.etapas.map(e=>e.id===destino.id?{...e,[destino.campo]:agregar(e[destino.campo])}:e),
+  }};
+  if(destino.tipo==='nivel'&&b.niveles){
+    const {campo,nivel,rama}=destino;
+    return {...b,niveles:{...b.niveles,niveles:b.niveles.niveles.map(n=>{
+      if(n.nivel!==nivel)return n;
+      if(rama===undefined)return {...n,[campo]:agregar(n[campo])};
+      return {...n,evoluciones:n.evoluciones?.map(r=>r.id===rama?{...r,[campo]:agregar(r[campo])}:r)};
+    })}};
+  }
+  return b;
 }

@@ -1,14 +1,12 @@
 'use client';
 
-import type {ReactNode} from 'react';
 import {Plus} from 'lucide-react';
-import FotoEncuadrada from '../../FotoEncuadrada';
 import PortadaYunque from '../../PortadaYunque';
 import SelectorCreacionVisual from '../../SelectorCreacionVisual';
 import {SLOTS} from '../../../lib/creacion';
-import type {VarianteMonstruo, EquipoMonstruo} from '../../../lib/monstruos';
+import ProbabilidadEquipo from './ProbabilidadEquipo';
+import {probabilidadEquipo,type VarianteMonstruo,type EquipoMonstruo} from '../../../lib/monstruos';
 import type {Creacion} from '../../../lib/yunque-borrador';
-import {idNodoVariante} from '../../../lib/yunque-ficha';
 import IconoYugen from '../../IconoYugen';
 import type {AtributoForja} from '../contexto';
 
@@ -25,13 +23,16 @@ export function IdentidadVariante({v,patch,pesoTotal,onQuitar,onProcesando}:Prop
   pesoTotal:number;onQuitar:()=>void;onProcesando?:(v:boolean)=>void;
 }) {
   return <div className="yq-editor yq-variante-identidad">
-    <PortadaYunque nombre={v.nombre} imagen={v.imagen_url||''} icono="bestia"
-      titulo="Retrato en combate" emblema={false} onChange={p=>patch({imagen_url:p.imagen||undefined})} onProcesando={onProcesando}/>
     <div className="yq-ficha-campos">
       <label className="yq-campo"><span>Nombre</span><input maxLength={100} value={v.nombre} onChange={e=>patch({nombre:e.target.value})}/></label>
       <label className="yq-campo"><span>Peso de aparición</span><input type="number" min={1} max={1000} value={v.peso} onChange={e=>patch({peso:Number(e.target.value)})}/></label>
     </div>
     <p className="yq-nota">{pesoTotal>0?`${Math.round(1000*v.peso/pesoTotal)/10} % de probabilidad al sortear la variante.`:'Asigna un peso para incluirla en el sorteo.'}</p>
+    <details className="yq-variante-retrato">
+      <summary>Editar retrato</summary>
+      <PortadaYunque nombre={v.nombre} imagen={v.imagen_url||''} icono="bestia" titulo="Retrato en combate"
+        emblema={false} onChange={p=>patch({imagen_url:p.imagen||undefined})} onProcesando={onProcesando}/>
+    </details>
     <button className="yq-boton is-peligro" type="button" onClick={onQuitar}>Eliminar variante</button>
   </div>;
 }
@@ -58,12 +59,13 @@ export function AtributosVariante({v,patch,atributos,base}:PropsBase&{atributos:
   </div>;
 }
 
-export function PoderesVariante({v,patch,catalogo}:PropsBase&{catalogo:Creacion[]}) {
+export function PoderesVariante({v,patch,catalogo,crear}:PropsBase&{catalogo:Creacion[];crear?:(tipo:'habilidad'|'pasiva')=>void}) {
   return <div className="yq-editor yq-ficha-campos">
     {(['habilidades','pasivas'] as const).map(grupo=><SelectorCreacionVisual key={grupo}
       nombre={grupo==='habilidades'?'Habilidades adicionales':'Pasivas adicionales'} value={v[grupo]}
       items={catalogo.filter(c=>c.tipo_creacion===(grupo==='habilidades'?'habilidad':'pasiva'))}
-      maximo={20} onChange={ids=>patch({[grupo]:ids})}/>)}
+      maximo={20} onCrear={crear?()=>crear(grupo==='habilidades'?'habilidad':'pasiva'):undefined}
+      textoCrear={grupo==='habilidades'?'Crear habilidad':'Crear pasiva'} onChange={ids=>patch({[grupo]:ids})}/>)}
   </div>;
 }
 
@@ -89,7 +91,7 @@ export function FiguraVariante({v,catalogo,onAbrir}: {v:VarianteMonstruo;catalog
     return <button type="button" className="yq-variante-hueco" key={clave}
       data-lleno={!!pieza} data-salida={`hueco:${clave}`} onClick={()=>onAbrir(clave)}>
       {pieza?<IconoYugen id={clave.startsWith('mano')?'espada':'escudo'} size={17}/>:<Plus size={14}/>}
-      <span>{slot.nombre}<small>{subtitulo||'Vacío'}</small></span>
+      <span>{slot.nombre}<small>{subtitulo||'Vacío'}{pieza?` · ${probabilidadEquipo(pieza.probabilidad)} %`:''}</small></span>
     </button>;
   }
   return <div className="yq-editor yq-variante-equipo">
@@ -114,10 +116,11 @@ export function PiezaVariante({v,patch,slot,catalogo}:PropsBase&{slot:string;cat
   return <div className="yq-editor">
     <h4 className="yq-titulo-editor">{s.nombre}</h4>
     <div className="yq-ficha-cartas" role="group" aria-label="Origen de la pieza">
-      {modos.map(m=><button key={m.id} type="button" aria-pressed={e?.modo===m.id} onClick={()=>{if(e?.modo!==m.id)poner(piezaInicial(m.id,slot));}}>
+      {modos.map(m=><button key={m.id} type="button" aria-pressed={e?.modo===m.id} onClick={()=>{if(e?.modo!==m.id)poner({...piezaInicial(m.id,slot),probabilidad:e?.probabilidad});}}>
         <IconoYugen id={m.icono} size={22}/><span>{m.nombre}</span>
       </button>)}
     </div>
+    {e&&<ProbabilidadEquipo valor={e.probabilidad} onChange={probabilidad=>poner({...e,probabilidad})}/>}
     {e?.modo==='catalogo'&&<SelectorCreacionVisual nombre={`Opciones de ${s.nombre}`}
       items={catalogo.filter(c=>c.tipo_creacion==='objeto'&&s.tipos.includes(c.slot_tipo))}
       value={e.opciones} maximo={100} onChange={opciones=>poner({...e,opciones})}/>}
@@ -147,11 +150,4 @@ export function PiezaVariante({v,patch,slot,catalogo}:PropsBase&{slot:string;cat
     </>}
     {e&&<button type="button" className="yq-boton is-peligro" onClick={()=>poner(null)}>Vaciar espacio</button>}
   </div>;
-}
-
-export function CartaVariante({v,onClick,children}: {v:VarianteMonstruo;onClick:(id:string)=>void;children:ReactNode}) {
-  return <button type="button" onClick={()=>onClick(idNodoVariante(v.id))}>
-    <div className="yq-variante-mini"><FotoEncuadrada src={v.imagen_url} enfoque="cara" fallback={<IconoYugen id="bestia" size={22}/>}/></div>
-    <span><b>{v.nombre||'Sin nombre'}</b><small>{children}</small></span>
-  </button>;
 }

@@ -15,7 +15,8 @@ import {ConfigurarCiclo,ResumenEncuentro} from "../../../components/CicloEncuent
 import {useSincronizacionCombate} from "../../../lib/useSincronizacionCombate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {elegirVariante,prepararVariante,prepararNivelMonstruo,type ConfiguracionMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
+import EquipoAparicion from '../../../components/combate/EquipoAparicion';
+import {EQUIPO_BASE,elegirVariante,prepararEquipoOriginal,prepararVariante,prepararNivelMonstruo,type ConfiguracionMonstruo,type EquipoForzado,type FuenteMonstruo} from "../../../lib/monstruos";
 import VentanaInvocacion,{cargarCatalogoInvocacion,disenaEnCombate,materializarInvocacion} from "../../../components/InvocarCombate";
 import type {InvocacionEditor} from "../../../components/EditorInvocacion";
 import {
@@ -38,7 +39,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import {sortearNivel,type NivelesCreacion} from '../../../lib/niveles-creaciones';
-import {escalarMalla,type RangoNivel} from "../../../lib/progresion";
+import {esMonstruo,escalarMalla,type RangoNivel} from "../../../lib/progresion";
 import {
   nuevoCombate,
   posicionesTablero, dimensionesTablero, casillasAlcanzables, movimientoRestante, desplazar, levantarse, phDisponibles, registrarCambiosVida,
@@ -94,6 +95,9 @@ import MenuReaccion,{EsperandoReaccion} from "../../../components/MenuReaccion";
 import ControlArtefactoGM,{type ArtefactoGM} from "../../../components/ControlArtefactoGM";
 import {normalizarHuella} from "../../../lib/huellas-combate";
 type Personaje = {
+  monstruo?:boolean;
+  equipamiento?:Record<string,string>;
+
   naturaleza_vinculo?:{huella?:unknown}|null;
   balance_ipe?:number|null;
   imagen_url?:string;
@@ -146,6 +150,8 @@ export default function CampoCombate() {
     [error, setError] = useState(""),
     [ocupado, setOcupado] = useState(false),
     [cargando, setCargando] = useState(true);
+  const [nombresEquipo,setNombresEquipo]=useState<Record<string,string>>({});
+  const [equipoAparicion,setEquipoAparicion]=useState<Record<string,Record<string,EquipoForzado>>>({});
   const [variantesSeleccionadas,setVariantesSeleccionadas]=useState<Record<string,string>>({});
   // Líneas evolutivas de las plantillas (consulta aparte: si la columna aún no existe, el combate sigue igual).
   const [lineas,setLineas]=useState<Record<string,LineaEvolutiva>>({});
@@ -440,7 +446,7 @@ export default function CampoCombate() {
     });
   }
   async function cargarPerfilesEncuentro(){
-    const campos="id,nombre,imagen_url,clase,stats,es_grupo,stats_rango,nivel_maximo,nivel,configuracion_monstruo,naturaleza_vinculo" as const;
+    const campos="id,nombre,imagen_url,clase,stats,es_grupo,stats_rango,nivel_maximo,nivel,configuracion_monstruo,naturaleza_vinculo,tipo,equipamiento" as const;
     const consulta=<T extends string>(seleccion:T)=>supabase.from("forja_maestra").select(seleccion)
       .eq("tipo_creacion","personaje").eq("estado","aprobado").order("nombre");
     const perfiles=await consulta(`${campos},balance_ipe,niveles_creacion` as const);
@@ -449,7 +455,7 @@ export default function CampoCombate() {
   }
   async function cargar(inicial = false) {
     try {
-      const [p, b, j] = await Promise.all([
+      const [p, b, j, categorias, equipo] = await Promise.all([
         cargarPerfilesEncuentro(),
         supabase
           .from("combates_yugen")
@@ -463,9 +469,12 @@ export default function CampoCombate() {
           .eq("estado_vida", "vivo")
           .or("es_companero.eq.false,party_activo.eq.true")
           .order("nombre"),
+        supabase.from('categorias_forja').select('id,clave,parent_id'),
+        supabase.from('forja_maestra').select('id,nombre').eq('estado','aprobado').in('tipo_creacion',['objeto','titulo']),
       ]);
-      if (p.error || b.error || j.error)
-        throw Error(p.error?.message || b.error?.message || j.error?.message);
+      if (p.error || b.error || j.error || categorias.error || equipo.error)
+        throw Error(p.error?.message || b.error?.message || j.error?.message || categorias.error?.message || equipo.error?.message);
+      setNombresEquipo(Object.fromEntries((equipo.data||[]).map(x=>[x.id,x.nombre])));
       setCatalogo([
         ...(j.data || []).map((x) => ({
           id: String(x.id),
@@ -475,7 +484,7 @@ export default function CampoCombate() {
           stats: x.atributos || {},
           origen: "jugador" as const,
         })),
-        ...(p.data || []).map((x) => ({ ...x, origen: "forja" as const })),
+        ...(p.data || []).map((x) => ({...x,monstruo:esMonstruo(categorias.data||[],x.tipo),origen:"forja" as const})),
       ]);
       setPartidas(b.data || []);
       if (inicial && b.data?.length) await abrir(b.data[0] as Guardado);
@@ -617,7 +626,7 @@ export default function CampoCombate() {
       if(c.miembros.length+perfiles.length>100)throw Error('Máximo cien participantes.');
       const lineaPlantilla=lineas[origenId];
       const etapa=lineaPlantilla?.etapas.find(e=>e.id===etapasSeleccionadas[origenId])||etapaVigenteLore(lineaPlantilla);
-      const necesitaCatalogo=conVariantes||!!plantilla.niveles_creacion||!!etapa;
+      const necesitaCatalogo=(conVariantes&&seleccion!==EQUIPO_BASE)||!!plantilla.niveles_creacion||!!etapa;
       const fuentes=necesitaCatalogo?await catalogoFuentes():[];
       let next=c;
       for(const perfil of perfiles){
@@ -633,8 +642,10 @@ export default function CampoCombate() {
        }};
        const baseDelNivel=copia.configuracion.stats_base!;
        if(plantilla.niveles_creacion)copia=prepararNivelMonstruo(copia,plantilla.niveles_creacion,nivel,fuentes as FuenteMonstruo[]);
-       const variante=conVariantes?elegirVariante(config!,perfil):undefined;
-       if(variante)copia=prepararVariante(copia,variante,fuentes as FuenteMonstruo[]);
+       const variante=conVariantes&&perfil!==EQUIPO_BASE?elegirVariante(config!,perfil):undefined;
+       const forzado=equipoAparicion[origenId]?.[variante?.id||EQUIPO_BASE];
+       if(variante)copia=prepararVariante(copia,variante,fuentes as FuenteMonstruo[],Math.random,forzado);
+       else if(plantilla.monstruo)copia=prepararEquipoOriginal(copia,config?.probabilidades_equipo,forzado);
        next=agregar(next,copia,bando);
        if(etapa&&(etapa.id!==lineaPlantilla?.inicial||!!lineaPlantilla.actual_lore)){
         const nuevo=next.miembros[next.miembros.length-1];
@@ -647,6 +658,10 @@ export default function CampoCombate() {
        }
       }
       await guardar(next);
+      setEquipoAparicion(prev=>{
+        if(!prev[origenId])return prev;
+        const siguientes={...prev};delete siguientes[origenId];return siguientes;
+      });
       mostrarIniciativa(next.miembros[next.miembros.length - 1]);
       setResumen(next.miembros.slice(c.miembros.length).map(m=>`${m.nombre} · Nv. ${m.nivel}`).join(', '));
     });
@@ -1214,11 +1229,14 @@ export default function CampoCombate() {
                     </div>
                   </div>}
                   {p.origen==='forja'&&lineas[p.id]&&<label className="block text-xs">Etapa evolutiva<select aria-label={`Etapa evolutiva de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={etapasSeleccionadas[p.id]||etapaVigenteLore(lineas[p.id])?.id||lineas[p.id].inicial} onChange={e=>setEtapasSeleccionadas({...etapasSeleccionadas,[p.id]:e.target.value})}>{lineas[p.id].etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}{e.id===etapaVigenteLore(lineas[p.id])?.id?' · Lore actual':''}</option>)}</select></label>}
-                  {!!p.configuracion_monstruo?.variantes?.length&&<label className="block text-xs">Variante<select aria-label={`Variante de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={variantesSeleccionadas[p.id]||'aleatorio'} onChange={e=>setVariantesSeleccionadas({...variantesSeleccionadas,[p.id]:e.target.value})}><option value="aleatorio">Sortear variante por aparición</option><option value="una_de_cada">Una de cada variante</option>{p.configuracion_monstruo.variantes.map(v=><option key={v.id} value={v.id}>{v.nombre}</option>)}</select></label>}
+                  {!!p.configuracion_monstruo?.variantes?.length&&<label className="block text-xs">Variante<select aria-label={`Variante de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={variantesSeleccionadas[p.id]||'aleatorio'} onChange={e=>setVariantesSeleccionadas({...variantesSeleccionadas,[p.id]:e.target.value})}><option value="aleatorio">Sortear variante por aparición</option><option value="una_de_cada">Una de cada variante</option><option value={EQUIPO_BASE}>Especie base</option>{p.configuracion_monstruo.variantes.map(v=><option key={v.id} value={v.id}>{v.nombre}</option>)}</select></label>}
                   {(p.es_grupo||!!p.configuracion_monstruo?.variantes?.length)&&variantesSeleccionadas[p.id]!=='una_de_cada'&&<label className="block text-xs">Cantidad
                     <input type="number" min={1} max={20} value={cantidadesSeleccionadas[p.id]||1}
                       onChange={e=>setCantidadesSeleccionadas({...cantidadesSeleccionadas,[p.id]:Math.max(1,Math.min(20,Math.floor(Number(e.target.value)||1)))})} className="ml-2 w-16 rounded bg-well p-1"/>
                   </label>}
+                  {p.monstruo&&<EquipoAparicion nombre={p.nombre} original={p.equipamiento} config={p.configuracion_monstruo}
+                    variante={variantesSeleccionadas[p.id]||'aleatorio'} nombres={nombresEquipo} seleccion={equipoAparicion[p.id]||{}}
+                    onChange={(perfil,piezas)=>setEquipoAparicion(prev=>({...prev,[p.id]:{...prev[p.id],[perfil]:piezas}}))}/>}
                   <div className="battle-source-actions">
                     <button
                       disabled={bloqueado || c.fase !== "preparacion"}

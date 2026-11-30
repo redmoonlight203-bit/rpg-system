@@ -1,20 +1,21 @@
 'use client';
 
 import {useState} from 'react';
-import {ArrowUpRight, Plus} from 'lucide-react';
+import {ArrowUpRight, Plus, Trash2} from 'lucide-react';
 import IconoYugen from '../IconoYugen';
 import FotoEncuadrada from '../FotoEncuadrada';
 import EvolucionLegado, {type OpcionCatalogo} from '../EvolucionLegado';
 import ClaseEtapa from './ClaseEtapa';
 import EditorNiveles from './EditorNiveles';
 import TableroTamano from './editores/TableroTamano';
-import {AtributosVariante,CartaVariante,FiguraVariante,IdentidadVariante,PiezaVariante,PoderesVariante} from './editores/EditorVariante';
+import {AtributosVariante,FiguraVariante,IdentidadVariante,PiezaVariante,PoderesVariante} from './editores/EditorVariante';
 import {activas,atributosVisibles,esMonstruoB,valoresBorrador,type ContextoTaller} from './contexto';
 import {ICONO_TIPO} from './NodoYunque';
 import type {Nodo} from '../../lib/yunque-grafo';
 import type {Borrador} from '../../lib/yunque-borrador';
 import type {VarianteMonstruo} from '../../lib/monstruos';
-import {idNodoVariante,varianteDeNodo,varianteVacia} from '../../lib/yunque-ficha';
+import {useDialogo} from '../Dialogo';
+import {idNodoVariante,varianteDeNodo,varianteVacia,type DestinoPoder} from '../../lib/yunque-ficha';
 
 export function RutasFicha({nodos,abrir}: {nodos:Nodo[];abrir:(id:string)=>void}) {
   return <nav className="yq-ficha-cartas" aria-label="Nodos conectados">
@@ -40,10 +41,41 @@ function EquipoVariante({v,ctx,patch,abrir}:{
   </>;
 }
 
-type Props={b:Borrador;nodo:Nodo;hijos:Nodo[];ctx:ContextoTaller;patch:(p:Partial<Borrador>)=>void;
-  abrir:(id:string)=>void;editarCreacion:(id:string)=>void;editarVariante:(id:string,cambios:Partial<VarianteMonstruo>)=>void};
+type Gestion={b:Borrador;patch:(p:Partial<Borrador>)=>void;abrir:(id:string)=>void};
+function quitarVariante(b:Borrador,id:string,patch:Gestion['patch']){
+  const textosPoderes=Object.fromEntries(Object.entries(b.textosPoderes||{}).filter(([k])=>!k.startsWith(`variante:${id}:`)));
+  patch({monstruo:{...b.monstruo,variantes:(b.monstruo?.variantes||[]).filter(v=>v.id!==id)},textosPoderes});
+}
 
-export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCreacion,editarVariante}:Props) {
+export function GestionVariantes({b,patch,abrir}:Gestion){
+  const {confirmar}=useDialogo();
+  const variantes=b.monstruo?.variantes||[];
+  const peso=variantes.reduce((n,v)=>n+v.peso,0);
+  return <div className="yq-gestionar-variantes">
+    <button type="button" className="yq-boton is-primario" disabled={variantes.length>=30} onClick={()=>{
+      const v=varianteVacia();
+      patch({monstruo:{...b.monstruo,variantes:[...variantes,v]}});
+      abrir(idNodoVariante(v.id));
+    }}><Plus size={15}/> Añadir variante</button>
+    {variantes.length>0&&<ul className="yq-desplazable" aria-label="Variantes de la especie">
+      {variantes.map(v=><li key={v.id}>
+        <button type="button" className="yq-editar-variante" onClick={()=>abrir(idNodoVariante(v.id))}>
+          <b>{v.nombre||'Sin nombre'}</b><small>{peso>0?`${Math.round(v.peso/peso*1000)/10} % · Editar`:'Editar'}</small>
+        </button>
+        <button type="button" className="yq-boton is-peligro" aria-label={`Quitar variante ${v.nombre}`} onClick={async()=>{
+          if(await confirmar({titulo:'Quitar variante',mensaje:`Quitar «${v.nombre}» de la especie.`,aceptar:'Quitar',peligro:true}))
+            quitarVariante(b,v.id,patch);
+        }}><Trash2 size={14}/></button>
+      </li>)}
+    </ul>}
+  </div>;
+}
+
+type Props={b:Borrador;nodo:Nodo;hijos:Nodo[];ctx:ContextoTaller;patch:(p:Partial<Borrador>)=>void;
+  abrir:(id:string)=>void;editarCreacion:(id:string)=>void;editarVariante:(id:string,cambios:Partial<VarianteMonstruo>)=>void;
+  regreso?:DestinoPoder|null;crearPoder?:(tipo:'habilidad'|'pasiva',destino:DestinoPoder)=>void};
+
+export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCreacion,editarVariante,regreso,crearPoder}:Props) {
   const v=varianteDeNodo(b,nodo.id);
   const catalogo=activas(ctx);
   const vPatch=(cambios:Partial<VarianteMonstruo>)=>{
@@ -54,6 +86,8 @@ export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCrea
   if(nodo.tipo==='ficha')return rutas;
   if(nodo.tipo==='legado')return <EvolucionLegado linea={b.linea??null} nombre={b.nombre} formasAntiguas={b.formas}
     onChange={linea=>patch({linea})} catalogo={catalogo as OpcionCatalogo[]} atributos={atributosVisibles(b,ctx)}
+    etapaSeleccionada={regreso?.tipo==='etapa'?regreso.id:undefined}
+    onCrearPoder={crearPoder?(id,campo)=>crearPoder(campo==='pasivas'?'pasiva':'habilidad',{tipo:'etapa',id,campo}):undefined}
     statsBase={valoresBorrador(b,ctx)} claseEtapa={(etapa,registrar)=><ClaseEtapa b={b} ctx={ctx} etapa={etapa} registrar={registrar}/>}/>;
   if(nodo.tipo==='tamano')return <TableroTamano valor={v?v.huella:b.huella} heredada={v?b.huella||{ancho:1,alto:1}:undefined}
     imagen={v?.imagen_url||b.imagen} onChange={huella=>v?vPatch({huella}):patch({huella})}/>;
@@ -81,34 +115,22 @@ export default function EditorNodoFicha({b,nodo,hijos,ctx,patch,abrir,editarCrea
     </div>;
   }
   if(nodo.tipo==='niveles')return <EditorNiveles b={b} monstruo={esMonstruoB(b,ctx)} catalogo={catalogo}
-    atributos={atributosVisibles(b,ctx)} onChange={niveles=>patch({niveles})}/>;
-  if(nodo.tipo==='variantes'){
-    const total=variantes.reduce((p,x)=>p+x.peso,0);
-    return <div className="yq-editor">
-      <button type="button" className="yq-boton is-primario" disabled={variantes.length>=30} onClick={()=>{
-        const nueva=varianteVacia();
-        patch({monstruo:{variantes:[...variantes,nueva]}});
-        abrir(idNodoVariante(nueva.id));
-      }}><Plus size={16}/> Añadir variante</button>
-      {variantes.length>0&&<nav className="yq-ficha-cartas" aria-label="Variantes de la especie">
-        {variantes.map(x=><CartaVariante key={x.id} v={x} onClick={abrir}>{total>0?`${Math.round(x.peso/total*1000)/10} % de aparición`:''}</CartaVariante>)}
-      </nav>}
-    </div>;
-  }
+    atributos={atributosVisibles(b,ctx)} onChange={niveles=>patch({niveles})}
+    regreso={regreso?.tipo==='nivel'?regreso:undefined}
+    crearPoder={crearPoder?(nivel,campo,rama)=>crearPoder(campo==='pasivas'?'pasiva':'habilidad',{tipo:'nivel',nivel,campo,rama}):undefined}/>;
   if(!v)return null;
   if(nodo.tipo==='variante')return <>
     {rutas}
     <IdentidadVariante v={v} patch={vPatch} pesoTotal={variantes.reduce((p,x)=>p+x.peso,0)}
       onProcesando={ctx.onProcesandoImagen} onQuitar={()=>{
-        const textosPoderes=Object.fromEntries(Object.entries(b.textosPoderes||{}).filter(([id])=>!id.startsWith(`variante:${v.id}:`)));
-        patch({monstruo:{variantes:variantes.filter(x=>x.id!==v.id)},textosPoderes});
+        quitarVariante(b,v.id,patch);
         abrir('ficha:variantes');
       }}/>
   </>;
   if(nodo.tipo==='atributos_variante')return <AtributosVariante v={v} patch={vPatch} atributos={atributosVisibles(b,ctx)} base={valoresBorrador(b,ctx)}/>;
   if(nodo.tipo==='equipo_variante')return <EquipoVariante key={v.id} v={v} ctx={ctx} patch={vPatch} abrir={abrir}/>;
   if(nodo.tipo==='pieza_variante')return <PiezaVariante v={v} patch={vPatch} slot={String(nodo.ruta[4])} catalogo={catalogo}/>;
-  if(nodo.tipo==='poderes_variante')return <PoderesVariante v={v} patch={vPatch} catalogo={catalogo}/>;
+  if(nodo.tipo==='poderes_variante')return <PoderesVariante v={v} patch={vPatch} catalogo={catalogo} crear={crearPoder?tipo=>crearPoder(tipo,{tipo:'variante',id:v.id}):undefined}/>;
   if(nodo.tipo==='poder_variante'){
     const grupo=nodo.ruta[3]==='habilidades'?'habilidades':'pasivas',id=v[grupo][Number(nodo.ruta[4])];
     const c=catalogo.find(x=>x.id===id);

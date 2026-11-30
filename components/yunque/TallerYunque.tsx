@@ -3,7 +3,7 @@
 // de verdad; cada gesto es una Operacion pura (`aplicar`) y sus errores se muestran como aviso, nunca rompen.
 import {CatalogoReglas} from '../SelectorRegla';
 import {memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type Dispatch,type SetStateAction} from 'react';
-import {BookOpen,Hammer,LayoutList,PenLine,Redo2,Undo2,Workflow} from 'lucide-react';
+import {BookOpen,Eye,EyeOff,Hammer,LayoutList,PenLine,Redo2,Undo2,Workflow} from 'lucide-react';
 import IconoYugen from '../IconoYugen';
 import {Runa,Sello} from '../ui/Juego';
 import Lienzo,{type ContenidoNodo,type GuiaPieza,type LienzoAPI} from './Lienzo';
@@ -12,8 +12,8 @@ import ArenaDolls from './ArenaDolls';
 import VistaLista from './VistaLista';
 import ResumenPlantillas from './ResumenPlantillas';
 import type {CambioPlantilla} from '../../lib/yunque-plantillas-vivas';
-import EditorNodoFicha from './EditorNodoFicha';
-import {enlaceDeVariante,esNodoFicha,idNodoVariante,varianteDeNodo} from '../../lib/yunque-ficha';
+import EditorNodoFicha,{GestionVariantes} from './EditorNodoFicha';
+import {enlaceDeVariante,esNodoFicha,idNodoVariante,varianteDeNodo,type DestinoPoder} from '../../lib/yunque-ficha';
 import CajonFicha from './CajonFicha';
 import {useBalanceBorrador} from './PruebaBalance';
 import {claveDe as claveHistorial,useHistorial} from './useHistorial';
@@ -42,7 +42,7 @@ import type {CondicionRegla,EfectoRegla} from '../../lib/reglas';
 import {ICONO_EFECTO_REGLA,ICONO_EVENTO,enlazableDe,piezasVinculo,planSoltar,probarSoltar,tipoPermitido,type Destino,type Pieza} from '../../lib/yunque-grimorio';
 import {nombreHueco,planEnlazar,type Enlazable} from '../../lib/yunque-vinculos';
 import {mensajeError} from '../../lib/errores';
-import {aGrafo,estabilizar,leerRuta,type Grafo,type Nodo,type TipoNodo} from '../../lib/yunque-grafo';
+import {aGrafo,estabilizar,leerRuta,ocultarRamaFicha,type Grafo,type Nodo,type TipoNodo} from '../../lib/yunque-grafo';
 import {aplicar,copiar,type Fragmento,type Operacion} from '../../lib/yunque-operaciones';
 import {NODO,disponer,guardarPosiciones,leerPosiciones,type Punto} from '../../lib/yunque-disposicion';
 import type {VarianteMonstruo} from '../../lib/monstruos';
@@ -56,7 +56,8 @@ type Props={b:Borrador;setB:Dispatch<SetStateAction<Borrador>>;ctx:ContextoTalle
  documento:string;mesa:Map<string,Suelto[]>;navegacion:React.ReactNode;onNuevo:()=>void;onEditarVinculo:(id:string)=>void;
  onGuardar:()=>Promise<boolean>|boolean;
  /** Crear una pieza nueva dentro del personaje (flujo `padre` de la Forja). */
- crearDentro?:(tipo:Creable,slot?:string)=>void;
+ crearDentro?:(tipo:Creable,slot?:string,destino?:DestinoPoder)=>void;
+ regreso?:DestinoPoder|null;nodoInicial?:string;
  /** El borrador es una pieza nueva creada dentro de un personaje (flujo `padre`): disposición propia y sin «Monstruos». */
  hijo?:boolean;
  /** Avisa a la Forja de que empieza otro borrador (p. ej. «Monstruos»): un guardado en curso ya no le da su `id`. */
@@ -91,7 +92,7 @@ const escribiendo=(t:EventTarget|null)=>{
 };
 const PASO_FLECHA=20;
 
-export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNuevo,onEditarVinculo,onGuardar,guardando,error,crearDentro,hijo=false,onNuevaSesion,faltantes:faltantesProp,cambiosPlantilla,onCerrarCambios}:Props){
+export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNuevo,onEditarVinculo,onGuardar,guardando,error,crearDentro,regreso,nodoInicial,hijo=false,onNuevaSesion,faltantes:faltantesProp,cambiosPlantilla,onCerrarCambios}:Props){
  // Lista por defecto en pantallas estrechas (sigue al ancho hasta que el GM elige una vista).
  const estrecha=useSyncExternalStore(suscribirAncho,esEstrecha,()=>false);
  const [vistaElegida,setVista]=useState<Vista|null>(null);
@@ -108,11 +109,13 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  const contextoGrafo=useMemo(()=>({creaciones:activas(ctx),monstruo,naturalezas:ctx.naturalezas}),[ctx,monstruo]);
  // El grafo conserva los nodos que no cambiaron (misma identidad): los nodos memorizados del lienzo no se repintan.
  const [derivado,setDerivado]=useState<{b:Borrador;ctx:typeof contextoGrafo;grafo:Grafo}>(()=>({b,ctx:contextoGrafo,grafo:aGrafo(b,contextoGrafo)}));
- let grafo=derivado.grafo;
+ let grafoCompleto=derivado.grafo;
  if(derivado.b!==b||derivado.ctx!==contextoGrafo){
-  grafo=estabilizar(derivado.grafo,aGrafo(b,contextoGrafo));
-  setDerivado({b,ctx:contextoGrafo,grafo});
+  grafoCompleto=estabilizar(derivado.grafo,aGrafo(b,contextoGrafo));
+  setDerivado({b,ctx:contextoGrafo,grafo:grafoCompleto});
  }
+ const [fichaOculta,setFichaOculta]=useState(false);
+ const grafo=useMemo(()=>fichaOculta?ocultarRamaFicha(grafoCompleto):grafoCompleto,[fichaOculta,grafoCompleto]);
  const clave=prefijoPosicion+(b.id||'nuevo:'+documento+(hijo?':hijo':''));
  // `persistir`: la disposición cambió y se escribe en localStorage (en un efecto, nunca dentro de un actualizador).
  const [guardadas,setGuardadas]=useState(()=>({clave,p:leerPosiciones(clave),persistir:false}));
@@ -127,7 +130,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  const [tamanos,setTamanos]=useState<Record<string,{w:number;h:number}>>({});
  const posiciones=useMemo(()=>disponer(grafo,guardadas.p,tamanos),[grafo,guardadas.p,tamanos]);
  const historial=useHistorial(b,setB,onNuevaSesion);
- const [eleccion,setSeleccion]=useState<string|null>('nucleo');
+ const [eleccion,setSeleccion]=useState<string|null>(nodoInicial||'nucleo');
  const [animacion,setAnimacion]=useState<{documento:string;accion:string|null;contexto?:string;etapa?:string}|null>(null);
  // Las piezas sin conectar se conservan al navegar dentro de la misma página.
  const [sueltosDe,setSueltosDe]=useState<{clave:string;lista:Suelto[]}>(()=>({clave,lista:hijo?[]:mesa.get(b.id||documento)||[]}));
@@ -272,7 +275,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   const variante=destinoVariante(bRef.current,item,destino);
   if(variante){
    if(!variante.cambios){avisar('Elige un espacio compatible o el nodo de poderes de la variante.');return;}
-   ejecutar([{op:'fijar',ruta:['monstruo'],valor:{variantes:bRef.current.monstruo!.variantes.map(v=>v.id===variante.id?{...v,...variante.cambios}:v)}}],
+   ejecutar([{op:'fijar',ruta:['monstruo'],valor:{...bRef.current.monstruo!,variantes:bRef.current.monstruo!.variantes.map(v=>v.id===variante.id?{...v,...variante.cambios}:v)}}],
     undefined,`«${item.nombre}» se enlaza a la variante.`,destino!.nodo);
    return;
   }
@@ -285,8 +288,9 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
   const hueco=Object.entries((ops[0] as {valor:unknown}).valor as Record<string,string>).find(([,v])=>v===item.id)?.[0];
   ejecutar(ops,undefined,item.tipo==='habilidad'||item.tipo==='pasiva'?`«${item.nombre}» se suma a sus ${item.tipo==='habilidad'?'habilidades':'pasivas'}.`:`«${item.nombre}» equipada en ${nombreHueco(hueco??'')}.`,'nucleo');
  }
- function crear(tipo:Creable,slot?:string){
-  if(crearDentro)crearDentro(tipo,slot);
+ function crear(tipo:Creable,slot?:string,destino?:DestinoPoder){
+  if(crearDentro&&!hijo)crearDentro(tipo,slot,destino);
+  else if(hijo)avisar('Termina esta creación para continuar con el personaje.','info');
   else avisar('Crear una pieza dentro del personaje solo funciona desde La Forja.','info');
  }
  /** La lista también recibe piezas arrastradas: el bloque (o hueco) bajo el cursor es el destino. */
@@ -344,6 +348,7 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  }
  /** Lleva la vista y el foco a un nodo (en el lienzo o en la lista) en cuanto se pinta elegido. */
  function enfocarNodo(id:string){
+  if(esNodoFicha(id))setFichaOculta(false);
   setSeleccion(id);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const el=vista==='lista'
@@ -470,11 +475,11 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  function editarVariante(id:string,cambios:Partial<VarianteMonstruo>){
   const variantes=bRef.current.monstruo?.variantes;
   if(!variantes?.some(v=>v.id===id))return;
-  patchFicha({monstruo:{variantes:variantes.map(v=>v.id===id?{...v,...cambios}:v)}});
+  patchFicha({monstruo:{...bRef.current.monstruo!,variantes:variantes.map(v=>v.id===id?{...v,...cambios}:v)}});
  }
  const patchFicha=(p:Partial<Borrador>)=>{ejecutar(Object.entries(p).map(([k,v])=>({op:'fijar',ruta:[k],valor:v})));};
  const piezasColeccion=useMemo(()=>b.tipo==='personaje'?piezasVinculo(piezasEnlace,{id:b.id,nombre:b.nombre},ctx.creaciones):[],[b.tipo,b.id,b.nombre,piezasEnlace,ctx.creaciones]);
- const errores=grafo.nodos.filter(n=>n.error);
+ const errores=grafoCompleto.nodos.filter(n=>n.error);
  const lleva:TipoNodo[]=b.tipo==='objeto'?[...(NUCLEO_LLEVA[b.tipo]||[]),'artefacto']:(NUCLEO_LLEVA[b.tipo]||[]);
  const agregar=(tipo:TipoNodo)=>operar({op:'agregar',tipo,padre:'nucleo'});
  const marco=useRef(0);
@@ -537,10 +542,11 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
  /** Icono, pie y editor de un nodo. El editor solo se crea para el nodo elegido (el único que lo muestra). */
  const contenidoBase=(n:Nodo):ContenidoNodo=>{
   const conEditor=n.id===seleccion;
+  if(n.tipo==='variantes')return {pie:<GestionVariantes b={b} patch={patchFicha} abrir={enfocarNodo}/>};
   if(esNodoFicha(n.id)){
    if(!conEditor)return {};
    const hijos=grafo.cables.filter(c=>c.desde.nodo===n.id).flatMap(c=>grafo.nodos.find(x=>x.id===c.hasta.nodo)||[]);
-   return {editor:<EditorNodoFicha key={n.id} b={b} nodo={n} hijos={hijos} ctx={ctx} patch={patchFicha} editarVariante={editarVariante} abrir={enfocarNodo} editarCreacion={onEditarVinculo}/>};
+   return {editor:<EditorNodoFicha key={n.id} b={b} nodo={n} hijos={hijos} ctx={ctx} patch={patchFicha} editarVariante={editarVariante} abrir={enfocarNodo} editarCreacion={onEditarVinculo} regreso={regreso} crearPoder={crearDentro&&!hijo?(tipo,destino)=>crear(tipo,undefined,destino):undefined}/>};
   }
   if(n.tipo==='artefacto')return {editor:conEditor?<><EditorArtefacto valor={b.artefacto} onChange={artefacto=>patchFicha({artefacto})} atributos={atributosVisibles(b,ctx)} pestanas={pestanasArtefacto(b.id)}/>{b.artefacto&&<LaboratorioInventario key={b.id||'borrador'} configurar={artefacto=>patchFicha({artefacto})} ctx={ctx} fuente={b.id} config={b.artefacto}/>}</>:undefined};
   if(n.tipo==='nucleo')return {
@@ -615,6 +621,10 @@ export default function TallerYunque({b,setB,ctx,documento,mesa,navegacion,onNue
     <button type="button" aria-pressed={vista==='lista'} onClick={()=>setVista('lista')}><LayoutList size={15} aria-hidden="true"/>Lista</button>
    </div>
    <button type="button" className="yq-barra-ficha" onClick={()=>enfocarNodo('ficha')}><BookOpen size={15} aria-hidden="true"/>Ficha</button>
+   <button type="button" className="yq-barra-ficha" aria-label={fichaOculta?'Mostrar nodos de Ficha':'Ocultar nodos de Ficha'}
+    aria-expanded={!fichaOculta} onClick={()=>setFichaOculta(v=>!v)} title={fichaOculta?'Mostrar nodos de Ficha':'Ocultar nodos de Ficha'}>
+    {fichaOculta?<Eye size={16}/>:<EyeOff size={16}/>}
+   </button>
    <button ref={botonFicha} type="button" className="yq-barra-ficha" aria-expanded={ficha} aria-controls="yq-ficha" onClick={()=>ficha?cerrarCajon():abrirFicha()}><PenLine size={15} aria-hidden="true"/>Textos</button>
    {navegacion}
    <button type="button" className="yq-barra-ficha" disabled={guardando} onClick={()=>void forjar()}>{guardando?'Guardando…':'Guardar'}</button>

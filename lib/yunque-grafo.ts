@@ -1,4 +1,5 @@
-import {idNodoVariante} from './yunque-ficha';
+import {esNodoFicha,idNodoVariante} from './yunque-ficha';
+import {probabilidadEquipo} from './monstruos';
 import {etapaVigenteLore} from './evolucion';
 import type {Borrador} from "./yunque-borrador";
 import {fraseAlcance} from './tablero-alcance';
@@ -34,6 +35,12 @@ export type Nodo={id:string;tipo:TipoNodo;ruta:Ruta;titulo:string;frase:string;e
  pasivo?:boolean};
 export type Cable={id:string;desde:{nodo:string;puerto:string};hasta:{nodo:string;puerto:string}};
 export type Grafo={nodos:Nodo[];cables:Cable[]};
+export function ocultarRamaFicha(grafo:Grafo):Grafo{
+ return {
+  nodos:grafo.nodos.filter(n=>!esNodoFicha(n.id)).map(n=>n.id==='nucleo'?{...n,puertos:n.puertos.filter(p=>p.id!=='ficha')}:n),
+  cables:grafo.cables.filter(c=>!esNodoFicha(c.desde.nodo)&&!esNodoFicha(c.hasta.nodo)),
+ };
+}
 /** `estado`: solo las creaciones aprobadas (o sin estado, p. ej. en pruebas) cuentan como presentes en La Creación. */
 export type ContextoGrafo={creaciones:{id:string;nombre:string;tipo_creacion?:string;estado?:string}[];monstruo?:boolean;naturalezas?:{id:string;nombre:string}[]};
 /** Una creación archivada o pendiente ya no está en La Creación: sus vínculos se marcan como rotos. */
@@ -68,6 +75,7 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   nodos[nodos.length-1].animacionContexto=contexto;
   cable(padre,puerto.id,id);
  };
+ const monstruo=ctx.monstruo??b.ramaMonstruo;
  const ofertaRequisitos=b.tipo!=='personaje'||Object.keys(b.requisitos_uso||{}).length>0;
  // Núcleo
  nodo('nucleo','nucleo',[],String(b.nombre??'').trim()||'Sin nombre',`${b.tipo}${b.clasificacion?' · '+b.clasificacion:''}`,null,[
@@ -171,7 +179,8 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
  };
  b.habilidades.forEach((id,i)=>vincular('habilidad',id,['habilidades',i],'Habilidad'));
  b.pasivas.forEach((id,i)=>vincular('pasiva',id,['pasivas',i],'Pasiva'));
- for(const [slot,id] of Object.entries(b.equipamiento))if(id)vincular(slot,id,['equipamiento',slot],`Equipo · ${SLOTS.find(x=>x.clave===slot)?.nombre??slot}`);
+ for(const [slot,id] of Object.entries(b.equipamiento))if(id)vincular(slot,id,['equipamiento',slot],
+  `Equipo · ${SLOTS.find(x=>x.clave===slot)?.nombre??slot}${monstruo?` · ${probabilidadEquipo(b.monstruo?.probabilidades_equipo?.[slot])} % de aparición`:''}`);
  // Invocación y requisitos
  if(b.invocacion){
   nodo('invocacion','invocacion',['invocacion'],'Invocación',`Modo ${b.invocacion.modo}, hasta clase ${b.invocacion.claseMaxima}, ${b.invocacion.duracionTurnos} turnos.`,null,[entrada(['nucleo','accion'])]);
@@ -205,7 +214,6 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   const naturaleza=ctx.naturalezas?.find(x=>x.id===b.naturalezaVinculo?.naturaleza_id);
   ficha(f,'ficha:naturaleza','naturaleza',['naturalezaVinculo'],'Naturaleza adquirida',naturaleza?.nombre||'Ninguna naturaleza.','Naturaleza');
  }
- const monstruo=ctx.monstruo??b.ramaMonstruo;
  if(monstruo||['habilidad','pasiva','objeto'].includes(b.tipo)){
   const cantidad=b.niveles?.niveles.length;
   ficha(f,'ficha:niveles','niveles',['niveles'],'Progresión por nivel',cantidad?`${cantidad} ${cantidad===1?'nivel configurado':'niveles configurados'}.`:'Define los desbloqueos.','Progresión');
@@ -228,7 +236,7 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
    for(const [slot,pieza] of Object.entries(v.equipamiento)){
     const nombre=SLOTS.find(x=>x.clave===slot)?.nombre||slot;
     const resumen=pieza.modo==='generado'?pieza.nombre||'Equipo generado':pieza.opciones.map(id=>ctx.creaciones.find(c=>c.id===id)?.nombre||'Objeto no disponible').join(' / ');
-    ficha(eq,id+':pieza:'+slot,'pieza_variante',[...ruta,'equipamiento',slot],nombre,resumen||'Selecciona un objeto.','Espacios');
+    ficha(eq,id+':pieza:'+slot,'pieza_variante',[...ruta,'equipamiento',slot],nombre,resumen?`${resumen} · ${probabilidadEquipo(pieza.probabilidad)} % de aparición`:'Selecciona un objeto.','Espacios');
    }
    const poderes=ficha(vNode,id+':poderes','poderes_variante',ruta,'Habilidades y pasivas',
     `${v.habilidades.length} habilidades · ${v.pasivas.length} pasivas.`,'Poderes');

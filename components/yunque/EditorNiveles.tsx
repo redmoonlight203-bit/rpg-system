@@ -3,6 +3,7 @@
 import {useState} from 'react';
 import {Plus} from 'lucide-react';
 import IconoYugen from '../IconoYugen';
+import type {DestinoPoder} from '../../lib/yunque-ficha';
 import type {Borrador, Creacion} from '../../lib/yunque-borrador';
 import {CAMPOS_VINCULOS, EVENTOS_NIVEL, type DesbloqueosNivel, type EventoNivel, type NivelCreacion, type NivelesCreacion} from '../../lib/niveles-creaciones';
 
@@ -13,11 +14,13 @@ type Props = {
   catalogo: Creacion[];
   atributos: {clave: string; etiqueta: string}[];
   onChange: (niveles: NivelesCreacion | null) => void;
+  regreso?:Extract<DestinoPoder,{tipo:'nivel'}>;
+  crearPoder?:(nivel:number,campo:typeof CAMPOS_VINCULOS[number],rama?:string)=>void;
 };
 
-export default function EditorNiveles({b, monstruo, catalogo, atributos, onChange}: Props) {
+export default function EditorNiveles({b, monstruo, catalogo, atributos, onChange,regreso,crearPoder}: Props) {
   const config = b.niveles;
-  const [elegido,setElegido]=useState(0);
+  const [elegido,setElegido]=useState(()=>Math.max(0,config?.niveles.findIndex(n=>n.nivel===regreso?.nivel)??0));
   const seleccion=Math.min(elegido,(config?.niveles.length||1)-1);
   const maximo = monstruo ? b.nivelMaximo : 100;
   const inicial: NivelCreacion = {nivel: 1, ...(monstruo ? {} : {meta: 0})};
@@ -25,7 +28,7 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
   const stats = [...new Map([...atributos, {clave: 'dano', etiqueta: 'Daño adicional'}].map(a => [a.clave, a])).values()]
     .filter(a => !['nivel', 'exp_total', 'experiencia'].includes(a.clave));
   const actualizar = (i: number, fila: NivelCreacion) => config && onChange({...config, niveles: config.niveles.map((n, j) => i === j ? fila : n)});
-  function recompensas(valor: DesbloqueosNivel, cambiar: (v: DesbloqueosNivel) => void) {
+  function recompensas(valor: DesbloqueosNivel, cambiar: (v: DesbloqueosNivel) => void,nivel:number,rama?:string) {
     const eliminadas=(valor.acciones||[]).filter(id=>!b.efectos.some(e=>e.id===id));
     return <div className="space-y-3">
       {(b.efectos.length > 0 || eliminadas.length > 0) && <details>
@@ -41,7 +44,11 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
         const lista = valor[campo] || [];
         const tipo = campo === 'pasivas' ? 'pasiva' : 'habilidad';
         return <div key={campo}>
-          <p className="text-sm">{TITULOS[campo]}</p>
+          <div className="yq-selector-cab">
+            <p className="text-sm">{TITULOS[campo]}</p>
+            {crearPoder&&<button type="button" className="yq-boton" disabled={lista.length>=20}
+              onClick={()=>crearPoder(nivel,campo,rama)}><Plus size={14}/>Crear {tipo}</button>}
+          </div>
           {lista.map(id => <div key={id} className="flex items-center justify-between gap-2">
             <span>{opciones.find(c => c.id === id)?.nombre || 'Creación no disponible'}</span>
             <button type="button" className="yq-boton" onClick={() => cambiar({...valor, [campo]: lista.filter(x => x !== id)})}>Quitar</button>
@@ -103,12 +110,12 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
             {!monstruo && <label className="yq-campo"><span>Meta acumulada</span><input type="number" min={1} max={100000}
               value={fila.meta ?? ''} onChange={e => actualizar(i, {...fila, meta: Number(e.target.value)})}/></label>}
           </div>}
-          {recompensas(fila, d => actualizar(i, {...fila, ...d}))}
+          {recompensas(fila, d => actualizar(i, {...fila, ...d}),fila.nivel)}
           {(fila.evoluciones || []).map(rama => <fieldset key={rama.id} className="space-y-2 rounded border border-neutral-700 p-2">
             <legend>Evolución</legend>
             <label className="yq-campo"><span>Nombre</span><input maxLength={100} value={rama.nombre}
               onChange={e => actualizar(i, {...fila, evoluciones: fila.evoluciones?.map(r => r.id === rama.id ? {...r, nombre: e.target.value} : r)})}/></label>
-            {recompensas(rama, d => actualizar(i, {...fila, evoluciones: fila.evoluciones?.map(r => r.id === rama.id ? {...r, ...d} : r)}))}
+            {recompensas(rama, d => actualizar(i, {...fila, evoluciones: fila.evoluciones?.map(r => r.id === rama.id ? {...r, ...d} : r)}),fila.nivel,rama.id)}
             <button type="button" className="yq-boton" onClick={() => actualizar(i, {...fila, evoluciones: fila.evoluciones?.filter(r => r.id !== rama.id)})}>Quitar evolución</button>
           </fieldset>)}
           {!monstruo && (fila.evoluciones?.length || 0) < 6 && <button type="button" className="yq-boton"
