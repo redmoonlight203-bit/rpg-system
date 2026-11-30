@@ -6,6 +6,7 @@ import {describirEfecto,describirRegla,describirReaccion,condicionClara} from ".
 import {validarPasivas,EVENTOS_PASIVA,CONDICIONES_PASIVA} from "./pasivas";
 import {reaccionDe,validarTactica,validarRequisitos,presupuestoDeStats} from "./combate";
 import {describirVision,validarVision} from "./vision";
+import {describirZona,validarZona} from "./zonas";
 import {normalizarReaccion,lineaCosteReaccion} from "./reacciones";
 import {leerOrigen,MENSAJE_ORIGEN} from "./yunque-origen";
 import {plantillaPorId} from "./yunque-plantillas";
@@ -14,7 +15,7 @@ import {definicionBase,definicionAplicada,describirEstado,TIPOS_ESTADO_LEGADO} f
  * Grafo DERIVADO del Borrador (solo lectura): `aGrafo` nunca modifica `b`.
  * El Borrador es la única fuente de verdad; las ediciones son operaciones puras sobre él.
  */
-export type TipoNodo='artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
+export type TipoNodo='artefacto'|'nucleo'|'accion'|'alcance'|'salvacion'|'estado'|'reaccion'|'transformacion'|'recurso'|'vfx'|'tabla_armas'|'vision'|'zona'|'cuando'|'si'|'entonces'|'pasiva'|'vinculo'|'invocacion'|'requisitos';
 export type Ruta=(string|number)[];
 export type Puerto={id:string;lado:'entrada'|'salida';acepta:TipoNodo[];etiqueta?:string};
 /** Vínculo del nodo con su plantilla viva; `huerfana`: la plantilla ya no existe en el catálogo. */
@@ -34,7 +35,7 @@ export type Grafo={nodos:Nodo[];cables:Cable[]};
 export type ContextoGrafo={creaciones:{id:string;nombre:string;tipo_creacion?:string;estado?:string}[]};
 /** Una creación archivada o pendiente ya no está en La Creación: sus vínculos se marcan como rotos. */
 export const vigente=(c:{estado?:string}):boolean=>!c.estado||c.estado==='aprobado';
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
 const entrada=(acepta:TipoNodo[],etiqueta?:string):Puerto=>({id:'entrada',lado:'entrada',acepta,...(etiqueta?{etiqueta}:{})});
 const salida=(id:string,acepta:TipoNodo[],etiqueta?:string):Puerto=>({id,lado:'salida',acepta,...(etiqueta?{etiqueta}:{})});
 const SIEMPRE:CondicionRegla={tipo:'siempre'};
@@ -113,6 +114,7 @@ export function aGrafo(b:Borrador,ctx:ContextoGrafo):Grafo{
   if(e.vfx)modulo('vfx','vfx','Animación','Animación configurada.');
   if(e.tabla_armas)modulo('tabla_armas','tabla_armas','Tabla de armas',`d${e.tabla_armas.caras}: un arma por cara.`);
   if(e.vision)modulo('vision','vision','Visión',texto(()=>describirVision(e.vision!).resumen,'Ojo sin describir.'),fallo(()=>validarVision(e.vision)));
+  if(e.zona)modulo('zona','zona','Zona',texto(()=>describirZona(e.zona!,id=>definicionBase(id)?.nombre||id),'Zona sin describir.'),fallo(()=>validarZona(e.zona)));
  });
  // Reglas: cuando → si (→ si anidados) → entonces (→ ramas éxito/fallo)
  b.reglas.forEach((r:Regla,i)=>{

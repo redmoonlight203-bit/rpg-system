@@ -4,6 +4,7 @@ import {agruparPorAmbito} from './creaciones-personales';
 import {nuevoEfecto,type Efecto} from "./creacion";
 import {DESARMADO_BASE,GUARDIA_BASE} from "./conceptos-basicos";
 import {nuevaVision} from "./vision";
+import {nuevaZona,PLANTILLAS_ZONA} from "./zonas";
 import {EVENTOS,EFECTOS_REGLA,nuevaRegla,type Regla,type EfectoRegla,type CondicionRegla,type EventoRegla} from "./reglas";
 import type {ReglaPasiva} from "./pasivas";
 import {aGrafo,leerRuta,type Nodo,type Ruta,type TipoNodo} from "./yunque-grafo";
@@ -31,7 +32,7 @@ export type Pieza={clave:string;familia:FamiliaGrimorio;tipo:TipoNodo;nombre:str
  grupo?:string;
  /** Id de plantilla en las piezas de la familia 'plantillas'. */
  plantilla?:string};
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
 const falla=(m:string):never=>{throw new Error(m);};
 const clon=<T,>(x:T):T=>structuredClone(x);
 const una=(clave:string,familia:FamiliaGrimorio,tipo:TipoNodo,nombre:string,ayuda:string,icono:string,datos:unknown):Pieza=>({clave,familia,tipo,nombre,ayuda,icono,fragmentos:[{tipo,datos}]});
@@ -63,6 +64,8 @@ const MODULOS_PIEZAS:Pieza[]=[
  una('modulo:vision','modulos','vision','Visión ocular','Un ojo: puntos débiles, revelar…','ojo',nuevaVision()),
  una('modulo:vision-analitica','modulos','vision','Ojo analítico','Revela vida, acciones y pasivas','ojo',{...nuevaVision(),nombre:'Ojo analítico',duracion:0,mantenimiento_ph:1,alcance:0,apariencia:{color:'#3a8fd6',secundario:'#0a1a2a',patron:'rejilla',marcas:4,velo:1},revelar:{vida:true,atributos:true,acciones:true,pasivas:true,estados:true},puntos_debiles:undefined}),
  una('modulo:vision-cazadora','modulos','vision','Ojo cazador','Puntos débiles con crítico','ojo',{...nuevaVision(),nombre:'Ojo cazador',modo:'con_accion',duracion:2,apariencia:{color:'#e0a21a',secundario:'#2a1400',patron:'rendija',marcas:1,velo:2},revelar:{vida:true},puntos_debiles:{cantidad:2,cambia:'ronda',recompensa:{critico:true}}}),
+ una('modulo:zona','modulos','zona','Zona','Un área que queda en el tablero','agua',nuevaZona()),
+ ...PLANTILLAS_ZONA.map(p=>una('modulo:zona-'+p.id,'modulos','zona',p.nombre,p.ayuda,'agua',p.zona)),
  una('accion:invocacion','acciones','invocacion','Invocación','Traer a una criatura','espectro',{claseMaxima:'C',maxHabilidades:1,modo:'jugador_en_combate',duracionTurnos:3}),
 ];
 // ---- Eventos: una regla nueva con ese evento ----

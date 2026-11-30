@@ -42,3 +42,9 @@ main.arena-ampliada{position:fixed!important;inset:0!important;z-index:9999;over
 .tactical-cell .tactical-token-name{padding:1px 2px;background:linear-gradient(transparent,#0c0a13dd);font-size:clamp(9px,1vw,13px);line-height:1.2}
 @media(max-width:560px){.arena-modos{grid-template-columns:1fr}.arena-preparar .battle-primary{margin-left:0}.arena-full{font-size:.85rem}}
 .tactical-board.arena-vista-completa{min-width:0;width:100%;padding:5px}.arena-vista-completa .tactical-cell{min-height:0;min-width:0;padding:1px}.arena-vista-completa .tactical-token{inset:1px}
+/* Primitiva «Zona» (lib/zonas.ts): nubes, niebla y campos que quedan en el tablero. Solo fondo: no tapa fichas ni marcas. */
+.tactical-cell.zona-celda{--zona:#c9d3de;background-image:radial-gradient(circle at 30% 35%,color-mix(in srgb,var(--zona) 55%,transparent) 0 22%,transparent 46%),radial-gradient(circle at 70% 65%,color-mix(in srgb,var(--zona) 45%,transparent) 0 26%,transparent 52%),linear-gradient(color-mix(in srgb,var(--zona) 22%,transparent),color-mix(in srgb,var(--zona) 22%,transparent));background-size:140% 140%,150% 150%,100% 100%;animation:zona-deriva 9s ease-in-out infinite alternate}
+.tactical-cell.zona-azul{--zona:#7fb4e6}.tactical-cell.zona-gris{--zona:#b8c0c8}.tactical-cell.zona-blanco{--zona:#eef2f6}.tactical-cell.zona-violeta{--zona:#a88bd8}.tactical-cell.zona-dorado{--zona:#e2c46d}.tactical-cell.zona-rojo{--zona:#d9787a}.tactical-cell.zona-verde{--zona:#86c99a}
+@keyframes zona-deriva{from{background-position:0% 0%,100% 100%,0 0}to{background-position:100% 40%,0% 60%,0 0}}
+@media(prefers-reduced-motion:reduce){.tactical-cell.zona-celda{animation:none}}
+.campo-info-zona strong{color:#dfe8f2}

@@ -2528,6 +2528,111 @@ function describirConcepto(c) {
 
 return { DESARMADO_BASE, GUARDIA_BASE, describirConcepto };
 })();
+const { bonosEnZona, claveEstadoZona, zonaContiene, zonasSobrantes, zonasParaTablero } = (() => {
+const COLORES_ZONA = ['azul', 'gris', 'blanco', 'violeta', 'dorado', 'rojo', 'verde'];
+/** Atributos que una zona puede modificar (los mismos que usan los estados y el combate). */
+const ATRIBUTOS_ZONA = ['salvacion', 'bono_impacto', 'armadura', 'dano', 'movimiento', 'iniciativa'];
+const NOMBRE_ATRIBUTO_ZONA = { salvacion: 'Salvación', bono_impacto: 'Impacto', armadura: 'ARM', dano: 'Daño', movimiento: 'Movimiento', iniciativa: 'Iniciativa' };
+const ID = /^[a-z_][a-z0-9_]{0,40}$/;
+const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+function validarBonos(b, quien) {
+    if (b === undefined)
+        return null;
+    if (!b || typeof b !== 'object' || Array.isArray(b))
+        return `Bonos de ${quien} inválidos.`;
+    const lista = Object.entries(b);
+    if (lista.length > 4)
+        return `Hasta 4 bonos para ${quien}.`;
+    for (const [k, v] of lista) {
+        if (!ATRIBUTOS_ZONA.includes(k))
+            return `Atributo de zona desconocido: ${k}.`;
+        if (!entero(v, -10, 10) || v === 0)
+            return `Cada bono de ${quien} va de −10 a +10 (distinto de 0).`;
+    }
+    return null;
+}
+function validarZona(z) {
+    if (!z || typeof z !== 'object')
+        return 'Zona sin definir.';
+    if (!ID.test(z.id || ''))
+        return 'La zona necesita una clave (minúsculas y guiones bajos).';
+    if (typeof z.nombre !== 'string' || !z.nombre.trim() || z.nombre.length > 60)
+        return 'La zona necesita un nombre.';
+    if (z.color !== undefined && !COLORES_ZONA.includes(z.color))
+        return 'Color de zona inválido.';
+    if (!entero(z.duracion, 1, 20))
+        return 'La zona dura de 1 a 20 turnos.';
+    if (z.mantenimiento_ph !== undefined && !entero(z.mantenimiento_ph, 0, 20))
+        return 'Mantenimiento de 0 a 20 PH por turno.';
+    if (z.max_activas !== undefined && !entero(z.max_activas, 1, 6))
+        return 'De 1 a 6 zonas activas a la vez.';
+    const ea = validarBonos(z.aliados, 'aliados');
+    if (ea)
+        return ea;
+    const ee = validarBonos(z.enemigos, 'enemigos');
+    if (ee)
+        return ee;
+    const d = z.al_disiparse;
+    if (d !== undefined) {
+        if (!d || !['enemigos', 'aliados', 'todos'].includes(d.afecta))
+            return 'Al disiparse: elige a quién afecta.';
+        if (typeof d.estado !== 'string' || !d.estado.trim())
+            return 'Al disiparse: elige el estado.';
+        if (d.duracion !== undefined && !entero(d.duracion, 0, 10))
+            return 'Al disiparse: duración de 0 a 10 turnos.';
+        if (d.salvacion && (!entero(d.salvacion.cd, 1, 40) || typeof d.salvacion.atributo !== 'string' || !d.salvacion.atributo))
+            return 'Al disiparse: salvación inválida.';
+    }
+    if (z.descripcion !== undefined && (typeof z.descripcion !== 'string' || z.descripcion.length > 300))
+        return 'Descripción de zona demasiado larga.';
+    return null;
+}
+const firma = (n) => n > 0 ? `+${n}` : `${n}`;
+const bonos = (b) => Object.entries(b || {}).map(([k, v]) => `${firma(v)} ${NOMBRE_ATRIBUTO_ZONA[k] || k}`).join(', ');
+/** Frase en vivo del editor y de la carta. */
+function describirZona(z, nombreEstado = id => id) {
+    const partes = [`Deja «${z.nombre}» durante ${z.duracion} ${z.duracion === 1 ? 'turno' : 'turnos'}`];
+    if (z.mantenimiento_ph)
+        partes.push(`cuesta ${z.mantenimiento_ph} PH por turno mantenerla`);
+    if (z.aliados && Object.keys(z.aliados).length)
+        partes.push(`dentro, los aliados tienen ${bonos(z.aliados)}`);
+    if (z.enemigos && Object.keys(z.enemigos).length)
+        partes.push(`los enemigos, ${bonos(z.enemigos)}`);
+    if (z.max_activas)
+        partes.push(`máximo ${z.max_activas} a la vez`);
+    const d = z.al_disiparse;
+    if (d)
+        partes.push(`al disiparse, ${d.afecta === 'enemigos' ? 'los enemigos' : d.afecta === 'aliados' ? 'los aliados' : 'todos'} dentro${d.salvacion ? ` que fallen una salvación CD ${d.salvacion.cd}` : ''} quedan con ${nombreEstado(d.estado)}`);
+    return partes.join('; ') + '.';
+}
+const claveEstadoZona = (z) => `zona:${z.id}`;
+/** Bonos que corresponden a un miembro dentro de la zona (sin bonos: no se marca). Nunca afecta a otro bando que no sea el suyo o el contrario. */
+function bonosEnZona(z, bandoMiembro) {
+    return { ...(bandoMiembro === z.bando ? z.def.aliados : z.def.enemigos) || {} };
+}
+const zonaContiene = (z, casillas) => casillas.some(k => z.celdas.includes(k));
+/** Zonas de una misma clave y creador que sobran al añadir una nueva (las más antiguas primero). */
+function zonasSobrantes(zonas, nueva) {
+    const max = nueva.def.max_activas;
+    if (!max)
+        return [];
+    const mismas = zonas.filter(z => z.creador === nueva.creador && z.def.id === nueva.def.id);
+    return mismas.slice(0, Math.max(0, mismas.length - (max - 1)));
+}
+/** Zona nueva del Yunque: dos turnos, sin bonos. */
+const nuevaZona = () => ({ id: 'zona', nombre: 'Zona', color: 'gris', duracion: 2 });
+/** Plantillas del grimorio: punto de partida editable, nunca casos especiales del motor. */
+const PLANTILLAS_ZONA = [
+    { id: 'nube', nombre: 'Nube protectora', ayuda: '+2 salvación a los tuyos, −2 impacto al rival', zona: { id: 'nube', nombre: 'Nube', color: 'blanco', duracion: 3, max_activas: 2, aliados: { salvacion: 2 }, enemigos: { bono_impacto: -2 } } },
+    { id: 'niebla', nombre: 'Niebla cegadora', ayuda: 'Al disiparse, ciega a quien falle', zona: { id: 'niebla', nombre: 'Niebla', color: 'gris', duracion: 2, enemigos: { bono_impacto: -2 }, al_disiparse: { afecta: 'enemigos', estado: 'ciego', salvacion: { cd: 12, atributo: 'salvacion' } } } },
+    { id: 'campo', nombre: 'Campo sostenido', ayuda: 'Cuesta PH cada turno; protege mientras pagues', zona: { id: 'campo', nombre: 'Campo', color: 'violeta', duracion: 5, mantenimiento_ph: 1, aliados: { armadura: 2 } } },
+];
+function zonasParaTablero(zonas) {
+    return (zonas || []).map(z => ({ uid: z.uid, nombre: z.def.nombre, color: z.def.color || 'gris', bando: z.bando, celdas: z.celdas, restantes: z.restantes, frase: describirZona(z.def) }));
+}
+
+return { bonosEnZona, claveEstadoZona, zonaContiene, zonasSobrantes, zonasParaTablero };
+})();
 export { describirConcepto };
 const { tipoAnimacionArma } = (() => {
 const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -3851,6 +3956,7 @@ function siguienteInterno(c, rng) {
             return true;
         });
         normalizar(a);
+        avanzarZonas(n, a, rng);
         if (a.invocacion) {
             a.invocacion.restantes--;
             if (a.invocacion.restantes <= 0) {
@@ -3913,6 +4019,8 @@ function registrar(c, fn, rng = dadoSeguro, autor = c.actual) {
     }
     if (n.fase === 'en_curso')
         retirarInvocaciones(n);
+    if (n.fase === 'en_curso')
+        sincronizarZonas(n, rng);
     n.historial = n.fase === 'finalizado' ? [] : [...(c.historial || []), previo].slice(-10);
     return registrarCambiosVida(c, n);
 }
@@ -3980,7 +4088,7 @@ export function cambiarSituacion(c, id, situacion) {
         throw Error('Participante no encontrado.'); m.situacion = situacion; if (situacion === 'muerto')
         m.vida = 0; log(n, `${m.nombre}: ${situacion}.`); return n; });
 }
-function limpiarFinal(n) { n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
+function limpiarFinal(n) { delete n.zonas; n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
     if (m.transformacion)
         Object.assign(m, terminarTransformacion(m));
     m.transformaciones_usadas = [];
@@ -4668,6 +4776,8 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         return n;
     }
     let e = act.efecto;
+    if (e.requiere_zona && !continua && !(n.zonas || []).some(z => z.creador === a.id && z.def.id === e.requiere_zona))
+        throw Error(`${act.nombre} necesita una zona activa: ${e.requiere_zona.replace(/_/g, ' ')}.`);
     const disparos = disparosRafaga(e);
     if (e.rafaga && !disparos)
         throw Error("El ataque múltiple solo es para acciones de daño.");
@@ -4716,6 +4826,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador, tactica.origen_area === 'recorrido') : undefined;
     const punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
     let objetivos = t ? [t] : [];
+    let areaZona;
     const geometria = e.vfx?.secuencia && origen ? {
         origen, objetivo: apuntado ?? (t && posiciones[t.id]), patron: patron || tactica?.forma === 'linea' || tactica?.origen_area === 'recorrido',
         girar: apuntaPatron, tablero: dimensiones, impactos: [],
@@ -4758,7 +4869,12 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             return !(e.suelo && tiene(m, 'vuelo')) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
                 && objetivoDelArea(a, m, e) && casillasHuella(m, p).some(q => celdas.has(claveHuella(q)));
         });
-        if (!objetivos.length)
+        if (e.zona) {
+            areaZona = area;
+            if (e.zona.solo_zona)
+                objetivos = [];
+        }
+        if (!objetivos.length && !e.zona)
             throw Error('No hay objetivos válidos en el área.');
         for (const m of n.miembros)
             m.posicion = posiciones[m.id];
@@ -4797,11 +4913,13 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             e = { ...e, modificador: e.modificador + previo };
             log(n, 'Descarga de ' + previo + ' puntos de ' + nombre + '.');
         }
-        const saldo = e.recurso?.descargar ? 0 : previo + cambio;
+        // Si un rasgo define un recurso con esta misma clave, comparte su saldo y no supera su tope.
+        const definido = recursosDe(a).find(d => d.id === nombre);
+        const saldo = e.recurso?.descargar ? 0 : definido && cambio > 0 ? Math.min(topeRecurso(definido, s), previo + cambio) : previo + cambio;
         if (saldo < 0)
-            throw Error(nombre + ': saldo insuficiente.');
+            throw Error((definido?.nombre || nombre) + ': saldo insuficiente.');
         a.recursos_especiales = { ...recursos, [nombre]: saldo };
-        log(n, nombre + ': ' + saldo);
+        log(n, (definido?.nombre || nombre) + ': ' + saldo + (definido ? '/' + topeRecurso(definido, s) : ''));
     }
     for (const p of extra.recursos) {
         const d = recursosDe(a).find(x => x.id === p.id);
@@ -4929,6 +5047,8 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         normalizar(a);
         return n;
     }
+    if (e.zona && areaZona && !continua)
+        crearZona(n, a, e.zona, areaZona, rng);
     if (punto && tactica && tactica.forma !== 'individual')
         for (const objetivo of objetivos)
             if (objetivo.id !== a.id)
@@ -6055,7 +6175,98 @@ export function incorporarInvocacion(c, actorId, habilidad, preparado, duracion,
 }
 /** Tablero inicial sin editor de mapas. Las posiciones se guardan en el encuentro. */
 export function dimensionesTablero(c) {
-    return c.mapa ? { columnas: c.mapa.columnas, filas: c.mapa.filas } : { columnas: 12, filas: Math.max(8, Math.ceil(c.miembros.length / 8) + 2) };
+    const zonas = c.zonas?.length ? { zonas: zonasParaTablero(c.zonas) } : {};
+    return c.mapa ? { columnas: c.mapa.columnas, filas: c.mapa.filas, ...zonas } : { columnas: 12, filas: Math.max(8, Math.ceil(c.miembros.length / 8) + 2), ...zonas };
+}
+// ── Primitiva «Zona» (lib/zonas.ts): áreas que quedan en el tablero. ──
+/** Crea la zona en las casillas del área. Si el creador supera su máximo de zonas de esa clave, se disipa la más antigua. */
+function crearZona(n, a, def, area, rng) {
+    const celdas = [...new Set(area.map(claveHuella))];
+    if (!celdas.length)
+        return;
+    const zonas = n.zonas ||= [];
+    for (const vieja of zonasSobrantes(zonas, { creador: a.id, def }))
+        disiparZona(n, vieja, rng, 'deja paso a una nueva');
+    const uid = `${a.id}:${def.id}:${n.ronda}:${a.turnos}:${(n.zonas || []).length}`;
+    (n.zonas ||= []).push({ uid, def: copia(def), creador: a.id, bando: a.bando, celdas, restantes: def.duracion, turno_creacion: a.turnos });
+    log(n, `${a.nombre} crea ${def.nombre} (${celdas.length} casillas, ${def.duracion} ${def.duracion === 1 ? 'turno' : 'turnos'}).`);
+}
+/** Quita la zona y aplica su efecto de disipación a quienes siguen dentro (nunca al creador). */
+function disiparZona(n, z, rng, motivo) {
+    n.zonas = (n.zonas || []).filter(x => x.uid !== z.uid);
+    if (!n.zonas.length)
+        delete n.zonas;
+    log(n, `${z.def.nombre} se disipa (${motivo}).`);
+    const d = z.def.al_disiparse;
+    if (!d)
+        return;
+    const def = definicionBase(d.estado);
+    if (!def) {
+        log(n, `${z.def.nombre}: el estado «${d.estado}» no existe en el catálogo.`);
+        return;
+    }
+    const pos = posicionesTablero(n);
+    for (const m of n.miembros) {
+        if (m.id === z.creador || !combatienteActivo(m) || !pos[m.id])
+            continue;
+        const aliado = m.bando === z.bando;
+        if (d.afecta === 'enemigos' && aliado || d.afecta === 'aliados' && !aliado)
+            continue;
+        if (!zonaContiene(z, casillasHuella(m, pos[m.id]).map(claveHuella)))
+            continue;
+        if (d.salvacion && salvacion(n, m, d.salvacion.cd, d.salvacion.atributo, rng)) {
+            log(n, `${m.nombre} evita ${def.nombre} al disiparse ${z.def.nombre}.`);
+            continue;
+        }
+        if (aplicarDefinicion(n, m, def, z.creador, d.duracion || undefined))
+            log(n, `${m.nombre} queda con ${def.nombre} al disiparse ${z.def.nombre}.`);
+    }
+}
+/** Al terminar el turno del creador: paga el mantenimiento y gasta un turno de cada zona suya. */
+function avanzarZonas(n, a, rng) {
+    for (const z of [...(n.zonas || [])]) {
+        if (z.creador !== a.id || a.turnos <= z.turno_creacion)
+            continue;
+        const ph = z.def.mantenimiento_ph || 0;
+        if (ph) {
+            if (phDisponibles(a) < ph) {
+                disiparZona(n, z, rng, `${a.nombre} no puede mantenerla`);
+                continue;
+            }
+            a.ph = phDisponibles(a) - ph;
+            log(n, `${a.nombre} mantiene ${z.def.nombre}: −${ph} PH (quedan ${a.ph}).`);
+        }
+        z.restantes--;
+        if (z.restantes <= 0)
+            disiparZona(n, z, rng, 'se acaba su duración');
+    }
+}
+/** Recalcula quién está dentro de cada zona: los bonos son estados con origen «zona» que se quitan al salir.
+ *  Una zona cuyo creador ya no está activo se disipa. */
+function sincronizarZonas(n, rng) {
+    const habia = !!n.zonas?.length || n.miembros.some(m => m.estados.some(e => e.origen === 'zona'));
+    if (!habia)
+        return;
+    for (const z of [...(n.zonas || [])]) {
+        const creador = n.miembros.find(m => m.id === z.creador);
+        if (!creador || !combatienteActivo(creador))
+            disiparZona(n, z, rng, 'su creador ya no la sostiene');
+    }
+    const pos = posicionesTablero(n);
+    for (const m of n.miembros) {
+        m.estados = m.estados.filter(e => e.origen !== 'zona');
+        if (!pos[m.id] || situacionCombatiente(m) === 'muerto')
+            continue;
+        const casillas = casillasHuella(m, pos[m.id]).map(claveHuella);
+        for (const z of n.zonas || []) {
+            if (!zonaContiene(z, casillas))
+                continue;
+            const b = bonosEnZona(z, m.bando);
+            if (Object.keys(b).length)
+                estado(m, claveEstadoZona(z.def), z.def.nombre, 0, b, { origen: 'zona' });
+        }
+        normalizar(m);
+    }
 }
 /** Guarda espacio para volver al tamaño original incluso al moverse bajo una forma más pequeña. */
 export function huellaReserva(m) {

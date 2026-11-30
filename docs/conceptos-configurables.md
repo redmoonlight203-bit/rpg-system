@@ -14,6 +14,9 @@ Todo se crea en el Yunque, sin JSON ni SQL. Una creación se lo da a un personaj
 | Un rasgo que potencia otras técnicas (Bioelectricidad) | Rasgo siempre activo → «Concede un rasgo combinable» → recursos y potenciadores |
 | Un mordisco en lugar de puñetazo | Rasgo siempre activo → «Sustituye un concepto básico» → Ataque desarmado |
 | Una guardia distinta | Igual, eligiendo «Guardia» |
+| Una nube, niebla o campo que queda en el tablero | Acción con alcance → módulo «Zona»: duración, PH por turno, bonos dentro por bando y estado al disiparse ([guía](zonas.md)) |
+| Una acción que solo funciona mientras existe esa zona | Acción → Avanzado → «Requiere la zona (clave)» |
+| Cargas que se ganan y se gastan (Carga de tormenta) | Acción → módulo «Recurso» (+1 la gana, −N la gasta); un rasgo con un recurso de la misma clave le pone tope y barra visible |
 | La animación de un arma | Acción de daño → «Esqueleto de la animación» (o «Nuevo esqueleto», solo el GM) |
 
 Prioridad cuando hay varios conceptos: personaje → objeto equipado → habilidad. Si varios componentes de una técnica

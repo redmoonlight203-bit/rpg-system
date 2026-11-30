@@ -25,7 +25,7 @@ La Forja ya tiene piezas útiles (estampida, empuje y atracción, área, vuelo, 
 2. **Reacción:** interceptar, reducir, devolver, transmitir o redirigir un impacto. Sustituye las defensas programadas de Kion.
 3. **Vínculo:** enlazar dos o más personajes y repartir un efecto (Talión, Reciprocidad Forzada).
 4. **Cadena:** repetir un efecto a nuevos objetivos hasta un límite de saltos (Repercusión, Segundo Impacto).
-5. **Zona:** área con duración y efecto por turno (Cronosfera, Cero Absoluto).
+5. **Zona:** área con duración y efecto por turno (Cronosfera, Cero Absoluto). **Hecho (30-11-2026):** `lib/zonas.ts`, ver [zonas.md](zonas.md).
 6. **Reserva:** capturar un recurso (daño absorbido, energía del entorno) y gastarlo después.
 7. **Umbral:** condición de vida o recurso (Cosecha Oscura, al 20 %).
 8. **Inmunidad:** bloquear familias de efectos (desplazamiento, estados, daño).
