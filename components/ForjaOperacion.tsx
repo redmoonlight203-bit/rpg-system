@@ -417,7 +417,7 @@ export function ForjaInstancias({ revision }: { revision: number }) {
               <h3>
                 {f.nombre}{" "}
                 <span className="text-xs text-neutral-500">
-                  #{f.id.slice(0, 8)} · {f.estado}
+                  {({aprobado:"Aprobada",pendiente:"Pendiente de revisión",rechazado:"Rechazada",borrador:"Borrador"} as Record<string,string>)[f.estado]||f.estado}
                 </span>
               </h3>
               <p className="mt-2 text-xs text-neutral-400">
