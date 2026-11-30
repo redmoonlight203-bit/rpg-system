@@ -119,6 +119,16 @@ test('plantillas oculares del Yunque son válidas',()=>{
  assert.ok(ojos.length>=3);
  for(const p of ojos)assert.equal(cr.validarEfectos(p.fragmentos.map(f=>f.datos)),null,p.nombre);
 });
+
+test('la Forja serializa la apertura y la imitación con el nombre exigido para guardar el efecto',()=>{
+ const cr=cargarDependencia('./creacion'),pl=cargarDependencia('./yunque-plantillas');
+ const acciones=pl.plantillaPorId('ojo-lectura').fragmentos.map(f=>f.datos);
+ const preparadas=acciones.map(cr.efectoParaForja);
+ assert.equal(cr.validarEfectos(preparadas),null);
+ assert.deepEqual(Array.from(preparadas,a=>a.estado),Array.from(acciones,a=>a.nombre));
+ assert.equal(preparadas[1].aprendizaje.requiere_ojo,true);
+ assert.equal(acciones[1].estado,'');
+});
 test('ojo por fases: cada etapa trae su ojo y el poder personal exige la fase 2',()=>{
  const pl=cargarDependencia('./yunque-plantillas'),cr=cargarDependencia('./creacion');
  const p=pl.PLANTILLAS.find(x=>x.id==='ojo-clan-fases'),[despertar,poder]=p.fragmentos.map(f=>f.datos);

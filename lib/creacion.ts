@@ -345,6 +345,11 @@ export function nuevaImitacionOcular(): Efecto {
   return {...nuevoEfecto(),nombre:'Imitar técnica observada',efecto:'estado',cantidad:0,coste_ph:2,
     aprendizaje:{cd:15,bono:0,requiere_ojo:true},tablero:{alcance:6,forma:'individual',tamano:0,afecta:'enemigos'}};
 }
+/** El validador de la Forja exige un nombre de estado también para estos usos especiales. */
+export function efectoParaForja(e:Efecto):Efecto {
+  if(e.efecto==='estado'&&(e.aprendizaje||e.vision?.modo==='abrir')&&!e.estado?.trim())return {...e,estado:e.nombre.trim()};
+  return e;
+}
 export function formula(
   e: Pick<Efecto, "cantidad" | "caras" | "modificador">,
 ): string {
