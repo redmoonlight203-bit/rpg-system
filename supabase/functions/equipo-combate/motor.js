@@ -6103,7 +6103,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 log(n, 'Ventaja y desventaja se anulan por el enfoque ocular.');
             else {
                 const segundo = rng(20);
-                log(n, `Desventaja por reflejos oculares: ${d} y ${segundo}.`);
+                log(n, `Desventaja por defensa ocular: ${d} y ${segundo}.`);
                 d = Math.min(d, segundo);
             }
         }

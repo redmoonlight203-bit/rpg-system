@@ -2406,7 +2406,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
       if(ventaja||apoyo)log(n,'Ventaja y desventaja se anulan por el enfoque ocular.');
       else{
         const segundo=rng(20);
-        log(n,`Desventaja por reflejos oculares: ${d} y ${segundo}.`);
+        log(n,`Desventaja por defensa ocular: ${d} y ${segundo}.`);
         d=Math.min(d,segundo);
       }
     }else{
