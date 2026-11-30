@@ -96,8 +96,10 @@ test('eventos, módulos e invocación',()=>{
  assert.ok(b.efectos[0].tablero&&b.efectos[0].salvacion,'un módulo soltado sobre otro va a su acción');
  assert.equal(probarSoltar(b,pieza('Alcance'),{nodo:'accion:'+a}),false,'repetido');
  const cur=soltar(b,pieza('Recuperaciones'),null);
- assert.equal(probarSoltar(cur,pieza('Estado'),{nodo:'accion:'+cur.efectos[1].id}),false,'estado solo sobre daño');
- assert.equal(probarSoltar(b,pieza('Estado'),{nodo:'accion:'+a}),true);
+ const moduloEstado=PIEZAS.find(p=>p.clave==='modulo:estado');
+ assert.ok(moduloEstado);
+ assert.equal(probarSoltar(cur,moduloEstado,{nodo:'accion:'+cur.efectos[1].id}),false,'estado solo sobre daño');
+ assert.equal(probarSoltar(b,moduloEstado,{nodo:'accion:'+a}),true);
  b=soltar(b,pieza('Invocación'),{nodo:'accion:'+a});
  assert.ok(b.invocacion);
 });
