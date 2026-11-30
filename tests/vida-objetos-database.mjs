@@ -17,7 +17,7 @@ try{
  create function private.encuentro_aprobar(p_id uuid,p_version int,p_ajuste int default 0,p_motivo text default '') returns boolean language sql as
   $f$select exists(select 1 from jsonb_array_elements('[]'::jsonb) elemento(value) where jsonb_array_length(coalesce(elemento.value->'motor'->'progreso','[]'))>0)$f$;
  ${funcion}`);
- await db.exec(readFileSync(new URL('../supabase/migrations/20261130160000_vida_objetos.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261130181829_vida_objetos.sql',import.meta.url),'utf8'));
  assert.match((await db.query("select pg_get_functiondef('private.encuentro_aprobar(uuid,integer,integer,text)'::regprocedure) d")).rows[0].d,/vida_objetos/,'la aprobación también confirma si cambió la vida de un objeto');
  await db.query("insert into perfiles values($1,'KUROI')",[gm]);
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[gm]);

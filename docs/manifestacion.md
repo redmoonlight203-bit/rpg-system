@@ -99,7 +99,7 @@ Todas son configurables o se pueden cambiar en un solo sitio si el creador decid
   reacción y la paga su dueño.
 - **Vida del objeto**: independiente de la del portador; curarlo no la cura (salvo «Curar → cura objetos vivos»).
   Se guarda en el encuentro y, al confirmar el progreso, en la instancia del inventario
-  (`stats.vida_objeto_actual`, migración `20261130160000_vida_objetos.sql`). Qué pasa a 0 queda a criterio del GM.
+  (`stats.vida_objeto_actual`, migración `20261130181829_vida_objetos.sql`). Qué pasa a 0 queda a criterio del GM.
 - **Coste en vida del objeto**: se tira, se valida y se cobra en la misma operación que el efecto; con «No se
   completa» no se cobra nada si no alcanza.
 - **Cuando cae alguien cerca**: no exige autoría ni bando; una vez por muerte real.
