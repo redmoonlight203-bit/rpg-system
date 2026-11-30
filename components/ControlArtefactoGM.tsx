@@ -36,7 +36,7 @@ export default function ControlArtefactoGM({c,m,artefactos,ocupado,aplicar,extra
   :<fieldset className="gm-espejo"><legend><FlipHorizontal2 size={13} aria-hidden="true"/>Espejo mental</legend>
    {([["espejar","Reflejar tablero"],["intercambiar","Cambiar bandos"],["ocultar","Ocultar nombres"],["confirmar","Confirmar antes de atacar"]] as const).map(([k,t])=><label key={k}><input type="checkbox" checked={espejo[k]} onChange={e=>setEspejo({...espejo,[k]:e.target.checked})}/>{t}</label>)}
    <label>CD<input type="number" min={1} max={40} value={espejo.cd} onChange={e=>setEspejo({...espejo,cd:Math.max(1,Math.min(40,Number(e.target.value)||14))})}/></label>
-   <button type="button" disabled={ocupado||!(espejo.espejar||espejo.intercambiar||espejo.ocultar)} onClick={()=>aplicar(x=>lanzarEspejo(x,m.id,{...espejo,atributo:"voluntad"}))}>Lanzar espejo</button>
+   <button type="button" disabled={ocupado||!(espejo.espejar||espejo.intercambiar||espejo.ocultar)} onClick={()=>aplicar(x=>lanzarEspejo(x,m.id,{...espejo,atributo:"salvacion"}))}>Lanzar espejo</button>
   </fieldset>}
  </section>;
 }

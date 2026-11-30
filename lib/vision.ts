@@ -9,6 +9,7 @@
  * Este archivo es puro y sin dependencias de ejecución: lo usa el motor (también en Deno),
  * el Yunque y la interfaz del combate.
  */
+import {etiquetaClave} from './etiquetas';
 export type PatronOjo = 'anillos' | 'aspas' | 'espiral' | 'estrella' | 'rejilla' | 'petalos' | 'rendija' | 'luna';
 export type DireccionOcular = 'n' | 'ne' | 'e' | 'se' | 's' | 'so' | 'o' | 'no';
 export type ModoVision = 'abrir' | 'con_accion' | 'permanente';
@@ -219,7 +220,7 @@ export function describirVision(v: Vision): { resumen: string; detalles: string[
     v.puntos_debiles ? `Ve ${v.puntos_debiles.cantidad} punto${v.puntos_debiles.cantidad === 1 ? '' : 's'} débil${v.puntos_debiles.cantidad === 1 ? '' : 'es'} por enemigo (${v.puntos_debiles.cambia === 'ronda' ? 'cambian cada ronda' : 'fijos todo el combate'}); atacar desde esa dirección da ${describirRecompensa(v.puntos_debiles.recompensa)}.` : '',
     v.anticipar ? `Anticipa los golpes de quien ve: +${v.anticipar.armadura} de armadura.` : '',
     v.amenazas ? 'Muestra hasta dónde pueden llegar los enemigos en su turno.' : '',
-    v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${k.replaceAll('_', ' ')} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
+    v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${etiquetaClave(k)} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
   ].filter(Boolean);
   return { resumen: `${v.nombre}: ${detalles.slice(0, 2).join(' ')}`, detalles };
 }

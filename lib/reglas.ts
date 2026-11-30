@@ -69,7 +69,7 @@ export function validarReglas(input: unknown): string | null {
   function condicion(v:unknown,d=0){nodo(d);const c=objeto(v);
    switch(c.tipo){case 'siempre':return;case 'estado_terminado':if(typeof c.clave!=='string'||!c.clave.trim())fallo('Selecciona el estado o la forma que termina.');return;case 'todas':case 'alguna':if(!Array.isArray(c.condiciones)||!c.condiciones.length)fallo('Añade condiciones al grupo.');(c.condiciones as unknown[]).forEach(x=>condicion(x,d+1));return;
     case 'no':condicion(c.condicion,d+1);return;
-    case 'estado':if(!sujeto(c.sujeto)||typeof c.estado!=='string'||!c.estado.trim()||c.estado.length>100)fallo('Estado o sujeto inválido.');return;
+    case 'estado':if(typeof c.estado==='string'&&!c.estado.trim())fallo('Selecciona el estado que debe tener.');if(!sujeto(c.sujeto)||typeof c.estado!=='string'||!c.estado.trim()||c.estado.length>100)fallo('Estado o sujeto inválido.');return;
     case 'comparar':if(!sujeto(c.sujeto)||!clave(c.atributo)||!['<','<=','=','>=','>'].includes(String(c.operador))||typeof c.valor!=='number'||!Number.isFinite(c.valor)||Math.abs(c.valor)>1000000)fallo('Comparación inválida.');return;
     case 'elemento':if(!['ninguno','fuego','agua','hielo','electricidad','luz_sagrada'].includes(String(c.elemento)))fallo('Elemento inválido.');return;
     case 'probabilidad':if(!entero(c.porcentaje,0,100))fallo('Probabilidad de 0 a 100.');return;

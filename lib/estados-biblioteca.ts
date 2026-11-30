@@ -6,6 +6,7 @@
  */
 import {NOMBRE_CAPA,CATALOGO_ESTADOS,primitivas,validarDefinicionEstado,movimientoPermitido,definicionBase,type DefinicionEstado,type CategoriaEstado} from './estados';
 import {CATALOGO_ELEMENTOS,elementoBase,validarDefinicionElemento,type DefinicionElemento} from './elementos';
+import {etiquetaClave} from './etiquetas';
 
 export type FilaEstado={id:string;definicion:unknown;color?:string|null;updated_at?:string|null};
 export type EstadoGuardado={id:string;def:DefinicionEstado;color:string;actualizado?:string};
@@ -75,10 +76,10 @@ const tirarDados=(cantidad:number,caras:number,tirar:(caras:number)=>number)=>{l
  */
 export function simularEstado(d:DefinicionEstado,{vida=30,movimiento=6,maxTurnos=5,tirar=(c:number)=>1+Math.floor(Math.random()*c)}:{vida?:number;movimiento?:number;maxTurnos?:number;tirar?:(caras:number)=>number}={}):ResultadoPrueba{
  const turnos:TurnoPrueba[]=[],pasivos:string[]=[];
- for(const p of primitivas(d,'bonos'))pasivos.push(Object.entries(p.bonos).map(([k,v])=>`${v>0?'+':''}${v} ${k.replace(/_/g,' ')}`).join(', '));
+ for(const p of primitivas(d,'bonos'))pasivos.push(Object.entries(p.bonos).map(([k,v])=>`${v>0?'+':''}${v} ${etiquetaClave(k)}`).join(', '));
  for(const p of primitivas(d,'capa'))pasivos.push(NOMBRE_CAPA[p.capa]);
  for(const p of primitivas(d,'inmunidad'))pasivos.push(`Inmune a ${p.inmunidades.map(i=>i.valor.replace(/_/g,' ')).join(', ')}`);
- for(const p of primitivas(d,'vulnerabilidad_elemental'))for(const r of p.reacciones)pasivos.push(`Si le alcanza ${r.elemento.replace(/_/g,' ')}: ${r.nombre}${r.multiplicador?` (daño ×${r.multiplicador})`:''}${r.aplica_estado?` → ${r.aplica_estado.replace(/_/g,' ')}`:''}`);
+ for(const p of primitivas(d,'vulnerabilidad_elemental'))for(const r of p.reacciones)pasivos.push(`Si le alcanza ${CATALOGO_ELEMENTOS.find(x=>x.base===r.elemento)?.nombre.toLowerCase()??r.elemento.replace(/_/g,' ')}: ${r.nombre}${r.multiplicador?` (daño ×${r.multiplicador})`:''}${r.aplica_estado?` → ${r.aplica_estado.replace(/_/g,' ')}`:''}`);
  const du=d.duracion;
  const limite=du.tipo==='turnos'?Math.min(du.turnos,maxTurnos):du.tipo==='hasta_su_turno'?1:maxTurnos;
  const movBase=movimientoPermitido([d],movimiento);

@@ -361,7 +361,8 @@
 /* Anchos de cada tipo de nodo al abrir su editor. */
 .yq-taller .yq-nodo.is-seleccionado:is([data-tipo=cuando],[data-tipo=entonces]){width:460px}
 .yq-taller .yq-nodo.is-seleccionado:is([data-tipo=si],[data-tipo=pasiva],[data-tipo=salvacion],[data-tipo=estado],[data-tipo=recurso]){width:420px}
-.yq-taller .yq-nodo.is-seleccionado:is([data-tipo=alcance],[data-tipo=reaccion],[data-tipo=transformacion],[data-tipo=vfx],[data-tipo=tabla_armas],[data-tipo=vision],[data-tipo=invocacion],[data-tipo=requisitos]){width:560px}
+.yq-taller .yq-nodo.is-seleccionado[data-tipo=alcance]{width:600px}
+.yq-taller .yq-nodo.is-seleccionado:is([data-tipo=reaccion],[data-tipo=transformacion],[data-tipo=vfx],[data-tipo=tabla_armas],[data-tipo=vision],[data-tipo=invocacion],[data-tipo=requisitos]){width:560px}
 
 /* ── Controles de los editores de regla ── */
 .yq-taller .yq-fichas--rejilla>div{display:grid;grid-template-columns:repeat(var(--yq-columnas,3),minmax(0,1fr));gap:5px}
@@ -713,3 +714,52 @@
  .yq-taller .yq-resumen-plantillas{animation:none}
  .yq-taller .yq-resumen-cerrar,.yq-taller .yq-resumen-plantillas li button{transition:none}
 }
+
+/* ── Tablero de alcance: dibujo, ficha arrastrable y medidas, sin desplegables ── */
+.yq-taller .yq-nodo.is-seleccionado[data-tipo=alcance] .yq-nodo-editor{max-height:none;overflow-x:hidden}
+.yq-alc{display:grid;gap:12px}
+.yq-alc-cuerpo{display:flex;gap:10px;align-items:flex-start}
+.yq-alc-riel{display:flex;flex-direction:column;gap:4px;flex:none}
+.yq-alc-riel button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--color-line);border-radius:3px;background:var(--color-well);color:var(--color-parchment);font:600 16px var(--font-sans);cursor:pointer}
+.yq-alc-riel button:hover:not(:disabled){border-color:var(--color-arcane)}
+.yq-alc-riel button[aria-pressed=true]{border-color:var(--color-arcane);background:color-mix(in srgb,var(--color-arcane) 24%,var(--color-well));color:#e4dcff}
+.yq-alc-riel button:disabled{opacity:.35;cursor:not-allowed}
+.yq-alc-sep{display:block;width:100%;height:1px;margin:3px 0;background:var(--color-line)}
+.yq-alc-tablero-envoltura{position:relative;flex:1;min-width:0}
+.yq-alc-tablero{--alc:var(--color-arcane);display:grid;gap:2px;aspect-ratio:1;touch-action:none;user-select:none;padding:4px;border:1px solid var(--color-line);background:var(--color-canvas)}
+.yq-alc-tablero[data-color=rojo]{--alc:#e0485b}.yq-alc-tablero[data-color=verde]{--alc:var(--color-success-text)}.yq-alc-tablero[data-color=dorado]{--alc:var(--color-gold)}.yq-alc-tablero[data-color=violeta]{--alc:#b07cff}.yq-alc-tablero[data-color=azul]{--alc:#5aa8ff}
+.yq-alc-tablero.is-flecha{cursor:crosshair}
+.yq-alc-tablero>button{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;padding:0;border:1px solid color-mix(in srgb,var(--color-line) 70%,transparent);border-radius:2px;background:var(--color-well);color:var(--color-text);font:600 13px var(--font-sans);cursor:cell}
+.yq-alc-tablero>button:focus-visible{outline:2px solid var(--color-parchment);z-index:2}
+.yq-alc-tablero>button[data-rango]{background:color-mix(in srgb,var(--color-parchment) 9%,var(--color-well))}
+.yq-alc-tablero>button[data-ruta]{background:color-mix(in srgb,var(--alc) 18%,var(--color-well));border-style:dashed;border-color:color-mix(in srgb,var(--alc) 55%,transparent)}
+.yq-alc-tablero>button[data-pintada]{background:color-mix(in srgb,var(--alc) 58%,var(--color-well));border-color:var(--alc)}
+.yq-alc-tablero>button[data-flecha]{box-shadow:inset 0 0 0 2px var(--color-gold)}
+.yq-alc-tablero>button[data-origen]{cursor:grab;background:var(--color-parchment);color:var(--color-ink);border-color:var(--color-gold)}
+.yq-alc-tablero.is-arrastrando>button{cursor:grabbing}
+.yq-alc-tablero>button[data-destino]{border:2px dashed var(--color-gold);cursor:grab}
+.yq-alc-tablero .is-salida{opacity:.45}
+.yq-alc-tablero .is-fantasma{color:var(--color-gold-bright);text-shadow:0 0 8px var(--color-gold)}
+.yq-alc-asa{position:absolute;inset:-6px -6px auto auto;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--color-gold);color:var(--color-ink);font:700 12px var(--font-sans);cursor:move;box-shadow:0 0 0 2px var(--color-well);z-index:3}
+.yq-alc-flotante{position:absolute;transform:translateY(6px);display:flex;gap:3px;width:max-content;white-space:nowrap;padding:4px;border:1px solid var(--color-gold);border-radius:3px;background:var(--color-raised);box-shadow:0 10px 24px -10px #000;z-index:4}
+.yq-alc-flotante button{padding:3px 8px;border:1px solid var(--color-line);border-radius:999px;background:var(--color-well);color:var(--color-text);font:12px var(--font-sans);cursor:pointer}
+.yq-alc-flotante button[aria-pressed=true]{border-color:var(--color-gold);color:var(--color-gold-bright)}
+.yq-alc-flotante button:disabled{opacity:.4;cursor:not-allowed}
+.yq-alc-flotante .yq-alc-sep{width:1px;height:auto;margin:0 2px}
+.yq-alc-frase{margin:0;font:italic 15px var(--font-serif);color:var(--color-parchment)}
+.yq-alc-error{margin:0;padding:6px 10px;border-left:2px solid var(--color-crimson);background:color-mix(in srgb,var(--color-crimson) 12%,transparent);color:var(--color-danger-text);font-size:13px}
+.yq-alc-medidas{display:flex;flex-wrap:wrap;gap:12px}
+.yq-alc-medidas:empty{display:none}
+.yq-alc-fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.yq-alc-colores{display:inline-flex;gap:6px}
+.yq-alc-colores button{width:20px;height:20px;padding:0;border-radius:50%;border:2px solid var(--color-well);cursor:pointer;box-shadow:0 0 0 1px var(--color-line)}
+.yq-alc-colores button[aria-checked=true]{box-shadow:0 0 0 2px var(--color-parchment)}
+.yq-alc-colores [data-color=azul]{background:#5aa8ff}.yq-alc-colores [data-color=rojo]{background:#e0485b}.yq-alc-colores [data-color=verde]{background:var(--color-success-text)}.yq-alc-colores [data-color=dorado]{background:var(--color-gold)}.yq-alc-colores [data-color=violeta]{background:#b07cff}
+.yq-alc-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--color-line);border-radius:999px;background:var(--color-well);color:var(--color-text);font:13px var(--font-sans)}
+.yq-alc-chip button{padding:2px 7px;border:1px solid var(--color-line);border-radius:999px;background:transparent;color:inherit;font:12px var(--font-sans);cursor:pointer}
+button.yq-alc-chip{cursor:pointer}
+button.yq-alc-chip[aria-pressed=true],.yq-alc-chip button[aria-pressed=true]{border-color:var(--color-gold);color:var(--color-gold-bright)}
+@media (max-width:640px){.yq-alc-cuerpo{flex-direction:column-reverse}.yq-alc-riel{flex-direction:row;flex-wrap:wrap}.yq-alc-sep{width:1px;height:auto}}
+/* Los rasgos permanentes reservan espacio para sus propiedades y conexiones. */
+.yq-taller .yq-nodo[data-familia=pasiva][data-tipo=accion]{width:min(400px,88vw)}
+.yq-taller .yq-nodo[data-familia=pasiva][data-tipo=accion].is-seleccionado{width:min(620px,92vw)}

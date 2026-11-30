@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {buscarVFX} from '../lib/vfx';
 import MiniaturaVFX from './MiniaturaVFX';
+import {mensajeError} from '../lib/errores';
 
 export default function BibliotecaVFX({elegir,previsualizar=false}:{elegir:(id:string)=>void;previsualizar?:boolean}){
  const [ids,setIds]=useState<string[]>([]),[archivo,setArchivo]=useState<File>();
@@ -16,7 +17,7 @@ export default function BibliotecaVFX({elegir,previsualizar=false}:{elegir:(id:s
  useEffect(()=>{
   let activo=true;
   import('../lib/vfx-storage').then(m=>m.listarEfectosPropios()).then(lista=>{if(activo)setIds(lista);})
-   .catch(e=>{if(activo)setError(e.message);}).finally(()=>{if(activo)setLeyendo(false);});
+   .catch(e=>{if(activo)setError(mensajeError(e));}).finally(()=>{if(activo)setLeyendo(false);});
   return ()=>{activo=false;};
  },[carga]);
  useEffect(()=>{

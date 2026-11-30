@@ -8,6 +8,7 @@ import {describirRegla} from '../lib/descripciones';
 import type {Regla} from '../lib/reglas';
 import ImagenIconoLogro from './ImagenIconoLogro';
 import {useDialogo} from "./Dialogo";
+import {etiquetaClave} from '../lib/etiquetas';
 
 export type TituloCuenta={id:string;nombre:string;descripcion:string;imagen_url:string|null;icono:string|null;stats:Record<string,number>;reglas:Regla[]|null;reglas_pasivas:{nombre:string}[]|null;especial:boolean;afecta_party:boolean;efecto_narrativo:string;origen:string};
 type PersonajeCuenta={id:number;nombre:string;titulo_activo:string|null;es_companero:boolean|null;party_activo:boolean|null;estado_vida:string|null};
@@ -22,7 +23,7 @@ function receptores(t:TituloCuenta,pjs:PersonajeCuenta[]):PersonajeCuenta[]{
 
 const NO_STATS=new Set(['peso','durabilidad','dados_dano','caras_dano','dano']);
 export function efectosTitulo(t:Pick<TituloCuenta,'stats'|'reglas'|'reglas_pasivas'>):string[]{
- return [...Object.entries(t.stats||{}).filter(([k,v])=>typeof v==='number'&&v!==0&&!NO_STATS.has(k)).map(([k,v])=>`${k.replaceAll('_',' ')} ${v>0?'+':''}${v}`),
+ return [...Object.entries(t.stats||{}).filter(([k,v])=>typeof v==='number'&&v!==0&&!NO_STATS.has(k)).map(([k,v])=>`${etiquetaClave(k)} ${v>0?'+':''}${v}`),
   ...(t.reglas_pasivas||[]).map(p=>p.nombre).filter(Boolean),
   ...(t.reglas||[]).map(r=>{try{return describirRegla(r).resumen;}catch{return r.nombre;}}).filter(Boolean)];
 }

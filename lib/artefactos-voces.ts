@@ -27,7 +27,7 @@ export function validarVoces(v:unknown):string|null{
   }
   return null;
 }
-export const vocesBase=():ConfigVoces=>({cd:14,atributo:'voluntad',duracion:3,voces:[
+export const vocesBase=():ConfigVoces=>({cd:14,atributo:'salvacion',duracion:3,voces:[
   {id:'hambre',tipo:'pregunta',texto:'¿A quién devoramos primero?',opciones:['Al más fuerte','Al más débil']},
   {id:'desprecio',tipo:'comentario',texto:'Tus manos tiemblan. Qué decepción.'},
 ]});

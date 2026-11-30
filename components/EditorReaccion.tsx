@@ -35,7 +35,7 @@ export default function EditorReaccion({valor,onChange,costeAccion=0,onPlantilla
    <fieldset className="yq-reaccion-disparadores"><legend>Disparador</legend>
     <div role="radiogroup" aria-label="Disparador">{DISPARADORES.map(d=>{const Icono=ICONO[d];return <button key={d} type="button" role="radio" aria-checked={disparador===d} className={disparador===d?'is-elegido':undefined} onClick={()=>{if(d!==disparador)onChange(inicial(d,r));}}><Icono size={18} aria-hidden="true"/><span>{NOMBRE_DISPARADOR[d]}</span></button>;})}</div>
    </fieldset>
-   <label>Plantilla<select value="" onChange={ev=>{const k=ev.target.value;if(!k||!PLANTILLAS_REACCION[k])return;if(onPlantilla)onPlantilla('kion-'+k);else onChange(structuredClone(PLANTILLAS_REACCION[k]));}}><option value="">{onPlantilla?'Desplegar defensa de Kion…':'Rellenar desde una plantilla…'}</option>{Object.keys(PLANTILLAS_REACCION).map(k=><option key={k} value={k}>{(NOMBRE_PLANTILLA[k]||k)+' (plantilla)'}</option>)}</select></label>
+   <label>Plantilla<select value="" onChange={ev=>{const k=ev.target.value;if(!k||!PLANTILLAS_REACCION[k])return;if(onPlantilla)onPlantilla('kion-'+k);else onChange(structuredClone(PLANTILLAS_REACCION[k]));}}><option value="">{onPlantilla?'Desplegar una defensa de plantilla…':'Rellenar desde una plantilla…'}</option>{Object.keys(PLANTILLAS_REACCION).map(k=><option key={k} value={k}>{(NOMBRE_PLANTILLA[k]||k)+' (plantilla)'}</option>)}</select></label>
    <fieldset className="yq-reaccion-coste"><legend>Coste</legend>
     <div className="flex flex-wrap gap-3">
      <label>Coste (PH)<input type="number" min={0} max={1000} placeholder={String(costeAccion)} value={r.coste??''} onChange={ev=>set({coste:ev.target.value===''?undefined:numero(ev.target.value,0,1000)})}/></label>
