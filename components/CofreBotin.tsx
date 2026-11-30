@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {Coins,Gem} from 'lucide-react';
+import Dado3D from './Dado3D';
+import {useEstiloDado} from '../lib/estilos-dados';
 
 export const CALIDADES_BOTIN=['Muy pobre','Pobre','Normal','Bueno','Excepcional'];
 export const claseCalidad=(banda:number)=>`yb-q${Math.max(0,Math.min(4,Math.round(banda||0)))}`;
@@ -9,6 +11,11 @@ export const nombreCalidad=(banda:number)=>CALIDADES_BOTIN[Math.max(0,Math.min(4
 export type ObjetoBotin={clave:string;nombre:string;cantidad:number;imagen_url?:string|null;moneda?:boolean;detalle?:string};
 
 export function Calidad({banda}:{banda:number}){return <span className={`yb-calidad ${claseCalidad(banda)}`}>{nombreCalidad(banda)} · {Math.round(banda||0)+1}/5</span>;}
+
+export function DadoBotin({tirada}:{tirada:number}){
+ const estilo=useEstiloDado();
+ return <Dado3D caras={20} valor={tirada} estilo={estilo} tamano="bandeja"/>;
+}
 
 /** Cofre dibujado en SVG; el color de los herrajes sigue la calidad (--q del contenedor). */
 export function Cofre({abierto=false}:{abierto?:boolean}){
@@ -46,7 +53,7 @@ export default function CofreBotin({titulo,subtitulo,tirada,banda,objetos,abiert
   <div className={`yb-escena ${abierto?'is-abierto':''}`}>
    <p className="yb-sub">{subtitulo||'Botín del encuentro'}</p>
    <h2 id="yb-titulo">{titulo}</h2>
-   <div className="yb-tirada">{tirada!=null&&<span className="yb-d20" aria-label={`Tirada d20: ${tirada}`}>{tirada}</span>}<Calidad banda={banda}/></div>
+   <div className="yb-tirada">{tirada!=null&&<DadoBotin tirada={tirada}/>}<Calidad banda={banda}/></div>
    <button ref={cofre} type="button" className="yb-cofre-boton" disabled={abierto} onClick={()=>setAbierto(true)} aria-label={abierto?'Cofre abierto':'Abrir el cofre'}>
     <span className="yb-destello" aria-hidden="true"/>
     <Cofre abierto={abierto}/>

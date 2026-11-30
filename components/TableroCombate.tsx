@@ -18,6 +18,7 @@ import RetratoCombate from './RetratoCombate';
 import FotoEncuadrada from './FotoEncuadrada';
 import {imagenCreacion} from '../lib/arte-creacion';
 import BandejaDados from './BandejaDados';
+import SelectorModelosDados from './SelectorModelosDados';
 import {DIRECCIONES_OCULARES,NOMBRE_DIRECCION,type DireccionOcular} from '../lib/vision';
 import type {CampoVisual} from '../lib/combate';
 import './niebla-combate.css';
@@ -387,7 +388,7 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
   <div className="tactical-dock">
    <PanelHeroe actor={actor} phReal={phReal} puede={puede}/>
    <div className="tactical-controls">
-    <div className="tactical-tabs"><button aria-pressed={categoria==='todas'} onClick={()=>setCategoria('todas')}>Todas</button><button aria-pressed={categoria==='habilidades'} onClick={()=>setCategoria('habilidades')}>Habilidades</button><span>{!puede?(legendariaFuera&&cupo?.legendaria?`Fuera de turno · ${cupo.legendaria} ${cupo.legendaria===1?'legendaria':'legendarias'}`:'Espera tu turno'):rafaga?`Ráfaga: ${rafaga.restantes} ${rafaga.restantes===1?'disparo':'disparos'}`:textoPresupuesto(actor,cupo)}</span></div>
+    <div className="tactical-tabs"><button aria-pressed={categoria==='todas'} onClick={()=>setCategoria('todas')}>Todas</button><button aria-pressed={categoria==='habilidades'} onClick={()=>setCategoria('habilidades')}>Habilidades</button><SelectorModelosDados compacto/><span>{!puede?(legendariaFuera&&cupo?.legendaria?`Fuera de turno · ${cupo.legendaria} ${cupo.legendaria===1?'legendaria':'legendarias'}`:'Espera tu turno'):rafaga?`Ráfaga: ${rafaga.restantes} ${rafaga.restantes===1?'disparo':'disparos'}`:textoPresupuesto(actor,cupo)}</span></div>
     <div className="tactical-slots" role="group" aria-label="Barra de acciones">
      <button className={moviendo?'chosen':''} disabled={!puede||ocupado||movimiento<=0||actor.derribado} aria-pressed={moviendo} onClick={onMovimiento} {...hover('mover')}><Footprints/><strong>Mover</strong><small>{movimiento} casillas</small></button>
      {actor.derribado&&<button disabled={!puede||ocupado} onClick={onLevantarse}><Footprints/><strong>Levantarse</strong><small>½ movimiento</small></button>}
