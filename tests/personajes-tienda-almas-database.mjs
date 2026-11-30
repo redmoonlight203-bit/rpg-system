@@ -46,9 +46,9 @@ try {
       add column elecciones_pendientes int default 0,add column habilidades_elegidas jsonb default '[]';
     alter table config_estadisticas add column limite_jugador numeric;
     alter table categorias_forja add column raza_unica_de uuid references perfiles(id);
-    create function public.forja_linaje_claves(p text) returns text[] language sql stable set search_path=public as $$
+    create function public.forja_linaje_claves(p_raza text) returns text[] language sql stable set search_path=public as $$
       with recursive c as (
-        select * from public.categorias_forja where clave=p union all
+        select * from public.categorias_forja where clave=p_raza union all
         select x.* from public.categorias_forja x join c on c.parent_id=x.id
       ) select array_agg(clave) from c
     $$;
@@ -198,7 +198,136 @@ try {
   await como(gm);
   await assert.rejects(entregar(otro, "cuerpo"), /Esa raza única pertenece a otro reencarnado/);
 
-  console.log("Tienda de Almas y entregas GM: compra por destino, cupo, cobro atómico, privacidad y Baúl del Alma.");
+
+  // Una entrega histórica conserva su ID, sus recursos y su progreso al vincularse con la Forja.
+  await db.exec(`
+    reset role;
+    alter table personajes add column imagen_url text;
+    grant select on categorias_forja to authenticated;
+    alter table forja_maestra add column configuracion_invocacion jsonb;
+    update categorias_forja set raza_unica_de=null where clave='humanos';
+    insert into categorias_forja(clave,nombre,parent_id)
+     select 'habilidad','Técnicas',id from categorias_forja where clave='habilidades';
+  `);
+  await migrar("20261104134600_yunque_requisitos_y_clases");
+  await migrar("20261108014933_habilidades_otorgadas_activas");
+  await migrar("20261108145840_forja_permisos_recompensas");
+  await migrar("20261124120000_acciones_personaje");
+  const axel = await plantilla("Axel Kuro", false);
+  const habilidad = async (nombre) => (await elegir(`
+    insert into forja_maestra(nombre,tipo,tipo_creacion) values($1,'habilidad','habilidad') returning id
+  `, [nombre])).id;
+  const nubelizacion = await habilidad("Nubelización");
+  const tecnica = await habilidad("Técnica aprendida");
+  const entregarAxel = (usuario, solicitud = randomUUID()) => elegir(
+    "select personaje_entregar($1,$2,'cuerpo',$3,p_nivel=>2) as id", [usuario, axel, solicitud]);
+  await como(gm);
+  const axelSolicitud = randomUUID();
+  const {id: axelJugador} = await entregarAxel(otro, axelSolicitud);
+  await db.exec("reset role");
+  const arbol = (await elegir(`
+    insert into arbol_nodos(personaje_id,nombre,tipo,atributo,incremento)
+    values($1,'Aumento de vida','estadistica','vida',3) returning id
+  `, [axelJugador])).id;
+  const arbolPoder = (await elegir(`
+    insert into arbol_nodos(personaje_id,nombre,tipo,habilidad_id)
+    values($1,'Técnica aprendida','habilidad',$2) returning id
+  `, [axelJugador, tecnica])).id;
+  await como(otro);
+  await db.query("select arbol_comprar($1,$2)", [axelJugador, arbol]);
+  await db.query("select arbol_comprar($1,$2)", [axelJugador, arbolPoder]);
+  await como(gm);
+  await db.query("update personajes set vida_actual=12,ph_actual=2,fatiga_actual=4 where id=$1", [axelJugador]);
+  await db.query(`
+    update forja_maestra set imagen_url='/arte/axel.webp',historia='Historia de Axel',
+    habilidades=jsonb_build_array($2::text) where id=$1
+  `, [axel, nubelizacion]);
+
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.sub','',false)");
+  await migrar("20261130183242_cuerpo_principal_forja");
+  const fichaAxel = () => elegir(`
+    select nombre, historia, imagen_url, forja_principal, atributos, nivel, exp_total,
+    puntos_habilidad, vida_actual, ph_actual, fatiga_actual from personajes where id=$1
+  `, [axelJugador]);
+  const poder = (id) => elegir(`
+    select id, nombre, es_activo, motivo_entrega, configuracion
+    from inventario_jugador where personaje_id=$1 and forja_id=$2
+  `, [axelJugador, id]);
+  const trasVincular = await fichaAxel();
+  assert.equal(trasVincular.forja_principal, true);
+  assert.equal(trasVincular.imagen_url, "/arte/axel.webp");
+  assert.equal(trasVincular.historia, "Historia de Axel");
+  assert.equal(trasVincular.atributos.vida, 23);
+  assert.equal(trasVincular.nivel, 2);
+  assert.equal(trasVincular.puntos_habilidad, 1);
+  assert.equal(Number(trasVincular.vida_actual), 12);
+  assert.equal(Number(trasVincular.ph_actual), 2);
+  assert.equal(Number(trasVincular.fatiga_actual), 4);
+  assert.equal((await poder(nubelizacion)).nombre, "Nubelización");
+  assert.equal((await poder(tecnica)).motivo_entrega, "Árbol individual · nivel 2");
+  assert.equal((await elegir("select count(*)::int as n from personajes where forja_principal")).n, 1);
+
+  await como(gm);
+  assert.deepEqual(await entregarAxel(otro, axelSolicitud), {id: axelJugador});
+  assert.deepEqual(await entregarAxel(otro), {id: axelJugador});
+  await assert.rejects(entregarAxel(jugador), /vinculado a otro jugador/);
+  await assert.rejects(db.query("select forja_eliminar($1)", [axel]), /cuerpo principal/);
+  await db.query(`
+    update forja_maestra set nombre='Axel Kuro II',historia='Historia actualizada',imagen_url='/arte/axel-ii.webp',
+    stats='{"vida":25,"ph":5}' where id=$1
+  `, [axel]);
+  const editado = await fichaAxel();
+  assert.equal(editado.nombre, "Axel Kuro II");
+  assert.equal(editado.historia, "Historia actualizada");
+  assert.equal(editado.imagen_url, "/arte/axel-ii.webp");
+  assert.equal(editado.atributos.vida, 28);
+  assert.equal(editado.exp_total, trasVincular.exp_total);
+  assert.equal(editado.puntos_habilidad, trasVincular.puntos_habilidad);
+  assert.equal(editado.vida_actual, trasVincular.vida_actual);
+  assert.equal(editado.ph_actual, trasVincular.ph_actual);
+  assert.equal(editado.fatiga_actual, trasVincular.fatiga_actual);
+  assert.equal((await elegir("select aprendido_at is not null as aprendido from arbol_nodos where id=$1", [arbol])).aprendido, true);
+
+  const copiaNubelizacion = (await poder(nubelizacion)).id;
+  await db.query("update forja_maestra set nombre='Nubelización mayor' where id=$1", [nubelizacion]);
+  assert.equal((await poder(nubelizacion)).nombre, "Nubelización mayor");
+  await db.query("update forja_maestra set habilidades='[]' where id=$1", [axel]);
+  assert.equal((await poder(nubelizacion)).es_activo, false);
+  await db.query("update forja_maestra set habilidades=jsonb_build_array($2::text) where id=$1", [axel, nubelizacion]);
+  assert.equal((await poder(nubelizacion)).id, copiaNubelizacion);
+  assert.equal((await poder(nubelizacion)).es_activo, true);
+  assert.equal((await poder(tecnica)).motivo_entrega, "Árbol individual · nivel 2");
+
+  const accion = {id:"axel-impacto",nombre:"Impacto",efecto:"dano",cantidad:1,caras:6,
+    modificador:0,duracion:0,coste_ph:0,mayor:0,coste_fatiga:0};
+  const guardarAccion = (efectos) => db.query(
+    "update forja_maestra set configuracion_dados=$2::jsonb where id=$1", [axel, JSON.stringify(efectos)]);
+  const accionesPropias = () => elegir(`
+    select id, configuracion->'efectos' as efectos from inventario_jugador
+    where personaje_id=$1 and motivo_entrega='Acciones propias de la Forja'
+  `, [axelJugador]);
+  await guardarAccion([accion]);
+  const accionesAntes = await accionesPropias();
+  assert.equal(accionesAntes.efectos[0].nombre, "Impacto");
+  await guardarAccion([{...accion,nombre:"Impacto mejorado"}]);
+  assert.equal((await accionesPropias()).id, accionesAntes.id);
+  assert.equal((await accionesPropias()).efectos[0].nombre, "Impacto mejorado");
+  await guardarAccion([]);
+  assert.equal(await accionesPropias(), undefined);
+
+  await como(jugador);
+  assert.equal(await fichaAxel(), undefined);
+  await assert.rejects(entregarAxel(jugador), /Solo Kuroi/);
+  await como(otro);
+  assert.equal((await fichaAxel()).nombre, "Axel Kuro II");
+
+  await como(gm);
+  const nuevo = await plantilla("Cuerpo nuevo", false);
+  const nuevoCuerpo = (await elegir("select personaje_entregar($1,$2,'cuerpo',$3) as id", [otro,nuevo,randomUUID()])).id;
+  assert.equal((await elegir("select forja_principal from personajes where id=$1", [nuevoCuerpo])).forja_principal, true);
+
+  console.log("Tienda de Almas y entregas GM: compras, cupos y vínculo de Axel Kuro con la Forja.");
 } finally {
   await db.close();
 }

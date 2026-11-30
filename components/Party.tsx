@@ -221,7 +221,7 @@ export default function Party({ gm = false }: { gm?: boolean }) {
         p_usuario: usuario,
         p_forja: fuente,
         p_destino: destino,
-        p_nombre: nombre.trim() || null,
+        p_nombre: vinculaForja ? null : nombre.trim() || null,
         p_nivel: Number(nivel),
       };
       const firma = JSON.stringify(entrega);
@@ -232,7 +232,7 @@ export default function Party({ gm = false }: { gm?: boolean }) {
         "personaje_entregar",
         { ...entrega, p_solicitud: solicitud.current.id },
         destino === "cuerpo"
-          ? "Cuerpo principal entregado. El jugador ya puede usarlo desde Personajes."
+          ? "Cuerpo principal disponible en Personajes."
           : "Compañero añadido. El jugador ya puede gestionarlo y controlarlo en combate.",
       );
       return;
@@ -268,6 +268,7 @@ export default function Party({ gm = false }: { gm?: boolean }) {
   const heroes = integrantes.filter((p) => !p.es_companero),
     companeros = integrantes.filter((p) => p.es_companero),
     plantilla = fuentes.find((f) => f.id === fuente);
+  const vinculaForja = destino === "cuerpo" && !!plantilla && !plantilla.es_grupo;
   function tarjeta(p: Personaje) {
     return (
       <article key={p.id} className="party-card">
@@ -583,7 +584,7 @@ export default function Party({ gm = false }: { gm?: boolean }) {
                         <option value="cuerpo">{destinosPersonaje.cuerpo}</option>
                       </select>
                     </label>
-                    <label>
+                    {!vinculaForja && <label>
                       Nombre del personaje (opcional)
                       <input
                         maxLength={100}
@@ -593,7 +594,7 @@ export default function Party({ gm = false }: { gm?: boolean }) {
                           plantilla?.nombre || "Conservar nombre de la creación"
                         }
                       />
-                    </label>
+                    </label>}
                     <label>
                       Nivel inicial
                       <input
@@ -614,9 +615,9 @@ export default function Party({ gm = false }: { gm?: boolean }) {
                       </p>
                     )}
                     <p>
-                      Empieza con la experiencia y los puntos de árbol
-                      correspondientes a su nivel. Después progresa de forma
-                      independiente.
+                      {vinculaForja
+                        ? "La ficha queda vinculada a la Forja y conserva el progreso del jugador."
+                        : "Empieza con la experiencia y los puntos de árbol de su nivel inicial."}
                     </p>
                   </>
                 )}
