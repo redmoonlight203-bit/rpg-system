@@ -1,0 +1,24 @@
+.selector-dados{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:37px;padding:7px 11px;border:1px solid #795c4a;border-radius:7px;background:linear-gradient(140deg,#302532,#1c1723);color:#f1d5bb;font-size:.8rem;white-space:nowrap}
+.selector-dados:hover,.selector-dados:focus-visible{border-color:#d49e78;color:#fff0e0}
+.tactical-tabs .selector-dados{gap:5px;padding:4px 7px;color:#e7c6a9;border:1px solid #684b41;margin-left:4px}
+.tactical-tabs .selector-dados>span{color:inherit;margin:0}
+.modelos-dados{width:min(94vw,510px);max-height:88dvh;padding:0;color:#e9d5c4;background:#1b1622;border:1px solid #987458;border-radius:12px;box-shadow:0 25px 95px #000c;margin:auto;overflow:auto;font-family:inherit}
+.modelos-dados::backdrop{background:#0c0914ab;backdrop-filter:blur(3px)}
+.modelos-dados>section{padding:20px}
+.modelos-dados header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.modelos-dados h2{font:600 clamp(1.35rem,4vw,1.8rem)/1.1 Georgia,serif;color:#fae3cd;margin:0}
+.modelos-cerrar{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid #614650;color:#f0cbb5;background:#2c2130}
+.modelos-cuadricula{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.modelo-dado{--halo:#974155;position:relative;display:grid;justify-items:center;gap:5px;min-width:0;text-align:center;color:#f7ddcb;border:1px solid #574455;border-radius:9px;padding:10px 5px 12px;background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--halo),transparent 65%),transparent 72%),linear-gradient(160deg,#241e2d,#18141e)}
+.modelo-dado[data-modelo=marfil]{--halo:#997959}
+.modelo-dado[data-modelo=brasa]{--halo:#974a27}
+.modelo-dado[data-modelo=abisal]{--halo:#46749a}
+.modelo-dado:hover,.modelo-dado:focus-visible,.modelo-dado[aria-pressed=true]{border-color:#e9b98c}
+.modelo-dado[aria-pressed=true]{box-shadow:inset 0 0 0 1px #b78b69,0 2px 13px #0008}
+.modelo-dado strong{font-size:.9rem;font-family:Georgia,serif}
+.modelo-dado small{color:#bfa6a8;font-size:.7rem;line-height:1.15}
+.modelo-piezas{display:flex;align-items:flex-end;justify-content:center;gap:0}
+.modelo-piezas .dado-mini{margin-bottom:15px}
+.modelo-marcado{position:absolute;right:9px;top:9px;color:#f6ca9f}
+.modelos-dados footer{display:flex;justify-content:flex-end;margin-top:15px}
+@media(max-width:560px){.selector-dados-compacto>span{display:none}.modelos-dados>section{padding:14px}.modelos-cuadricula{gap:7px}}

@@ -29,7 +29,6 @@
 .yb-cofre-boton:disabled{cursor:default;opacity:1}
 .yb-destello{position:absolute;inset:-30%;pointer-events:none;background:radial-gradient(circle at 50% 55%,var(--q),transparent 55%);opacity:0}
 .is-abierto .yb-destello{animation:yb-destello .9s ease-out both}
-.yb-d20{display:inline-grid;place-items:center;width:52px;height:52px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--q);color:var(--color-ink);font:700 18px var(--font-serif);font-variant-numeric:tabular-nums}
 .yb-tirada{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
 .yb-pista{margin:0;font-size:13px;color:var(--color-gold-soft)}
 

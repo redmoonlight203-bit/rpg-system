@@ -1,5 +1,5 @@
 // @ts-nocheck -- Runtime Deno de Supabase.
-import {elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto} from '../equipo-combate/motor.js';
+import {casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMirada,reflejarRumbo,elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto} from '../equipo-combate/motor.js';
 /** La animación sale del esqueleto del arma (motor: esqueletoDeAccion), nunca del nombre. */
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const respuesta=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
@@ -14,6 +14,7 @@ Deno.serve(async req=>{
   const user=await u.json();if(!user.id)return respuesta({error:'Inicia sesión.'},401);mediciones.auth_ms=performance.now()-inicio;
   const texto=await req.text();if(texto.length>5000)return respuesta({error:'Solicitud demasiado grande.'},413);
   const body=JSON.parse(texto);
+  if(body.operacion==='capacidades')return respuesta({niebla:true});
   const rpc=async(nombre,args)=>{const r=await fetch(`${url}/rest/v1/rpc/${nombre}`,{method:'POST',headers:{Authorization:`Bearer ${key}`,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await r.json();if(!r.ok){const e=new Error(data.message||'No se pudo consultar el encuentro.');e.code=data.code||`HTTP_${r.status}`;throw e;}return data;};
   if(body.combate_id!=null&&(typeof body.combate_id!=='string'||!/^[0-9a-f-]{36}$/i.test(body.combate_id)))throw Error('Encuentro inválido.');
   if(body.combate_id&&(typeof body.actor_id!=='string'||body.actor_id.length>100))throw Error('Selecciona un participante.');
@@ -21,12 +22,13 @@ Deno.serve(async req=>{
   if(body.action_id!==undefined&&(typeof body.action_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.action_id)))throw Error('action_id inválido.');
   if(body.operacion==='consultar_accion'){
    if(!body.action_id)throw Error('Selecciona una acción.');
-   return respuesta(await rpc('jugador_accion_estado_servidor',{...args,p_action_id:body.action_id}));
+   const {evento:_,...estado}=await rpc('jugador_accion_estado_servidor',{...args,p_action_id:body.action_id});
+   return respuesta(estado);
   }
   // Potenciadores (rasgos combinables) y control mental viajan en el comando: forman parte de la idempotencia.
   const potenciadores=Array.isArray(body.potenciadores)?body.potenciadores.slice(0,4).map(p=>({rasgo:String(p?.rasgo||'').slice(0,60),potenciador:String(p?.potenciador||'').slice(0,60),unidades:Number.isInteger(p?.unidades)?p.unidades:undefined})):undefined;
   const controlado=typeof body.controlado_id==='string'&&body.controlado_id.length<=100?body.controlado_id:undefined;
-  const comando={respuesta:typeof body.respuesta==='string'?body.respuesta.slice(0,200):undefined,version:body.version,operacion:body.operacion,accion_id:body.accion_id,objetivo_id:body.objetivo_id,forzar:body.forzar===true,destino:body.destino,centro:body.centro,potenciadores,controlado_id:controlado};
+  const comando={respuesta:typeof body.respuesta==='string'?body.respuesta.slice(0,200):undefined,version:body.version,operacion:body.operacion,accion_id:body.accion_id,objetivo_id:body.objetivo_id,forzar:body.forzar===true,destino:body.destino,centro:body.centro,rumbo:body.rumbo,potenciadores,controlado_id:controlado};
   const lectura=performance.now();
   let ctx=body.operacion&&body.action_id?
    await rpc('jugador_preparar_accion_servidor',{...args,p_action_id:body.action_id,p_comando:comando}):
@@ -48,7 +50,7 @@ Deno.serve(async req=>{
    const dirigido=controlado?c.miembros.find(x=>x.id===controlado):undefined;
    // Su propia invocación la maneja entera en su turno (actuar, moverse, levantarse, terminarlo); al dominado solo le ordena actuar.
    const invocada=!!dirigido&&dirigido.invocacion?.invocador===m.id&&combatienteActivo(dirigido);
-   if(controlado&&(!dirigido||(invocada?!['actuar','mover','pasar','levantarse'].includes(body.operacion):(body.operacion!=='actuar'||controlDe(dirigido)?.controlador!=='fuente'||controlDe(dirigido)?.fuente!==m.id))))throw Error('No controlas a ese combatiente.');
+   if(controlado&&(!dirigido||(invocada?!['actuar','mover','girar','pasar','levantarse'].includes(body.operacion):(body.operacion!=='actuar'||controlDe(dirigido)?.controlador!=='fuente'||controlDe(dirigido)?.fuente!==m.id))))throw Error('No controlas a ese combatiente.');
    // Mientras la pantalla del GM valida su invocación, solo puede esperar o cancelarla.
    if(c.solicitud_invocacion?.actor===m.id&&!responde&&body.operacion!=='cancelar_invocacion')throw Error('Tu invocación se está validando: espera o cancélala.');
    if(!responde&&!mente&&!dirigido&&estaDominado(m))throw Error('Tu personaje está controlado: no decides sus actos.');
@@ -59,8 +61,23 @@ Deno.serve(async req=>{
    if(!Number.isInteger(body.version)||body.version!==ctx.version)throw Error('El combate cambió. Recarga antes de actuar.');
    let next;
    // Con espejo mental, el jugador hace clic en la vista reflejada: se traduce a la casilla real.
-   const espejo=m.espejo_mental,dimsReal=dimensionesTablero(c);
-   if(espejo){if(body.destino)body.destino=desproyectar(body.destino,espejo,dimsReal,huellaDe(m).ancho);if(body.centro)body.centro=desproyectar(body.centro,espejo,dimsReal);}
+   const espejo=m.espejo_mental,dimsReal=dimensionesTablero(c),autor=dirigido||m;
+   if(espejo){if(body.destino)body.destino=desproyectar(body.destino,espejo,dimsReal,huellaDe(huellaReserva(autor)).ancho);if(body.centro)body.centro=desproyectar(body.centro,espejo,dimsReal);}
+   if(c.politica?.niebla&&['actuar','mover'].includes(body.operacion)){
+    const campo=campoVisualDe(c,m.id);
+    const punto=body.operacion==='mover'?body.destino:body.centro;
+    if(punto&&!campo.casillas.includes(punto.x+','+punto.y)||body.operacion==='actuar'&&body.objetivo_id&&!campo.fichas.includes(body.objetivo_id))
+     throw Error('Elige una ficha o casilla dentro de tu campo visual.');
+    if(body.operacion==='actuar'&&body.centro){
+     const efecto=acciones(autor).find(a=>a.id===body.accion_id)?.efecto;
+     if(efecto?.tablero?.forma==='individual'&&!efecto.portal&&!efecto.zona&&efecto.efecto!=='desplazamiento'){
+      const objetivo=c.miembros.find(t=>t.id===body.objetivo_id);
+      const posiciones=posicionesTablero(c);
+      if(!objetivo||!casillasHuella(objetivo,posiciones[objetivo.id]).some(p=>p.x===punto.x&&p.y===punto.y))
+       throw Error('Elige una ficha visible como objetivo.');
+     }
+    }
+   }
    if(responde)next=responderReaccion(c,m.id,body.operacion==='aceptar_reaccion',rng);
    else if(body.operacion==='responder_voz')next=responderVoz(c,m.id,String(body.respuesta||''));
    else if(body.operacion==='resistir_voz')next=resistirVoz(c,m.id,rng);
@@ -70,6 +87,7 @@ Deno.serve(async req=>{
     next=elegirEvolucionCreacion(c,m.id,body.accion_id,body.objetivo_id);
    }
    else if(body.operacion==='levantarse')next=levantarse(c,(dirigido||m).id);
+   else if(body.operacion==='girar')next=girarMirada(c,autor.id,espejo?.espejar?reflejarRumbo(body.rumbo):body.rumbo);
    else if(body.operacion==='mover')next=desplazar(c,(dirigido||m).id,body.destino);
    else if(body.operacion==='invocar'){if(dirigido||typeof body.habilidad_id!=='string'||body.habilidad_id.length>120)throw Error('Invocación inválida.');next=solicitarInvocacion(c,m.id,body.habilidad_id,body.propuesta);}
    else if(body.operacion==='cancelar_invocacion')next=cancelarInvocacion(c,m.id);
@@ -77,9 +95,9 @@ Deno.serve(async req=>{
     if(typeof body.accion_id!=='string'||body.accion_id.length>300||typeof body.objetivo_id!=='string'||(!body.centro&&!c.miembros.some(x=>x.id===body.objetivo_id)))throw Error('Acción u objetivo inválidos.');
     next=body.accion_id.startsWith("invocar:")?(()=>{if(dirigido)throw Error("Tu criatura no puede invocar desde aquí.");return solicitarInvocacion(c,m.id,body.accion_id.slice("invocar:".length),body.propuesta);})():actuarConReacciones(c,(dirigido||m).id,body.accion_id,body.objetivo_id,rng,body.forzar===true,body.centro,potenciadores);resultado=next.resultado;
    }else throw Error('Operación no permitida.');
-   if(!['mover','invocar','cancelar_invocacion','evolucion_creacion'].includes(body.operacion)){
+   if(!['mover','girar','invocar','cancelar_invocacion','evolucion_creacion'].includes(body.operacion)){
     const quien=dirigido||m,accion=body.operacion==='actuar'?acciones(quien).find(a=>a.id===body.accion_id):undefined;
-    next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),nombre:quien.nombre,dados,resultado,arma_visual:esqueletoDeAccion(quien,accion,body.accion_id),esqueleto:esqueletoVisual(accion?.efecto)};
+    next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),emisor:quien.id,nombre:quien.nombre,dados,resultado,arma_visual:esqueletoDeAccion(quien,accion,body.accion_id),esqueleto:esqueletoVisual(accion?.efecto)};
    }
    delete next.historial;
    mediciones.motor_ms=performance.now()-motorInicio;
@@ -91,7 +109,30 @@ Deno.serve(async req=>{
   }
   const c=ctx.combate,m=ctx.actor,posiciones=posicionesTablero(c);
   mediciones.total_ms=performance.now()-inicio;
-  const vistaReal={progresion:progresoCreaciones(m),recibo:ctx.recibo,mediciones,propios:ctx.propios,id:ctx.id,nombre:ctx.nombre,version:ctx.version,fase:c.fase,ronda:c.ronda,actual:c.miembros.find(x=>x.id===c.actual)?.nombre||'',reaccion:c.reaccion_pendiente?.oferta.defensor===m.id&&!reaccionLaDecideGM(m)?c.reaccion_pendiente.oferta:undefined,reaccion_esperando:c.reaccion_pendiente&&c.reaccion_pendiente.oferta.defensor!==m.id?c.reaccion_pendiente.oferta.nombre:undefined,es_turno:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual===m.id&&!m.transformacion?.descontrolada&&!estaDominado(m),puede_legendaria:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual!==m.id&&m.vida>0&&!m.transformacion?.descontrolada&&!estaDominado(m)&&presupuestoRestante(c,m).legendaria>0&&acciones(m).some(a=>a.presupuesto==='legendaria'&&!a.bloqueada),mapa:c.mapa,cierre:c.cierre,modo:c.politica?.modo,evento_visual:c.evento_visual,actual_id:c.actual,tablero:dimensionesTablero(c),movimiento_restante:movimientoRestante(m),alcanzables:casillasAlcanzables(c,m.id),registro:c.registro.slice(0,12),actor:{control_perdido:!!m.transformacion?.descontrolada,derribado:m.estados.some(e=>e.tipo==='derribado'),agotado:m.agotado,imagen_url:m.transformacion?.imagen_etapa||m.configuracion.imagen_url,id:m.id,personaje_id:m.personaje_id,nombre:m.nombre,vida:m.vida,max_vida:maxVida(m),ph:phDisponibles(m),fatiga:m.fatiga,stats:estadisticas(m),accion_usada:m.accion_usada,presupuesto:presupuestoRestante(c,m),rafaga:m.rafaga,estados:m.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(m),recursos:recursosVisibles(m),guardia:{nombre:conceptosDe(m).guardia.nombre,frase:describirConcepto(conceptosDe(m).guardia)},controlado_por:controlDe(m)?.controlador||undefined,controlados:[...controladosPor(c,m.id),...invocacionesDe(c,m.id).filter(x=>combatienteActivo(x)&&!controladosPor(c,m.id).some(y=>y.id===x.id))].map(x=>({id:x.id,nombre:x.nombre,turno:c.actual===x.id,invocada:x.invocacion?.invocador===m.id,restantes:x.invocacion?.restantes,derribado:x.estados.some(e=>e.tipo==='derribado'),vida:x.vida,max_vida:maxVida(x),movimiento_restante:c.actual===x.id?movimientoRestante(x):0,alcanzables:c.actual===x.id&&x.invocacion?.invocador===m.id?casillasAlcanzables(c,x.id):{},acciones:acciones(x).filter(a=>!a.bloqueada).map(a=>({id:a.id,nombre:a.nombre,efecto:a.efecto,potenciadores:a.potenciadores}))})),reacciones:reaccionesDe(c,m),dominado:estaDominado(m),voz:m.voz_artefacto?.estado==='activa'?{...m.voz_artefacto,puede_resistir:!m.voz_resistida}:undefined},acciones:accionesEnCombate(c,m).map(a=>({...a,invocacion:undefined,enfriamiento:a.regla?Math.max(0,(m.motor?.proximos[a.regla]||0)-m.turnos):m.cooldowns[a.id]||0})),invocaciones:fuentesInvocacion(m).map(h=>({id:h.id,nombre:h.nombre,config:h.configuracion_invocacion})),solicitud_invocacion:c.solicitud_invocacion?.actor===m.id?{id:c.solicitud_invocacion.id,habilidad:c.solicitud_invocacion.habilidad}:null,invocacion_rechazada:c.invocacion_rechazada?.actor===m.id?c.invocacion_rechazada:null,objetivos:c.miembros.map(x=>({vfx:x.transformacion?.vfx,id:x.id,nombre:x.nombre,bando:x.bando,caido:x.vida<=0,vida:x.vida,max_vida:maxVida(x),imagen_url:x.transformacion?.imagen_etapa||x.configuracion.imagen_url,estados:x.estados.map(e=>e.nombre),capa:capaCombatiente(x),estados_detalle:estadosVisibles(x),posicion:posiciones[x.id],huella:huellaDe(x),huella_reserva:huellaDe(huellaReserva(x))})),ocular:vistaOcular(c,m.id),dados:ctx.recibo?.repetida?ctx.recibo.evento?.dados||[]:dados,resultado:ctx.recibo?.repetida?ctx.recibo.evento?.resultado:resultado};
+  const vistaReal={progresion:progresoCreaciones(m),recibo:ctx.recibo,mediciones,propios:ctx.propios,id:ctx.id,nombre:ctx.nombre,version:ctx.version,fase:c.fase,ronda:c.ronda,actual:c.miembros.find(x=>x.id===c.actual)?.nombre||'',reaccion:c.reaccion_pendiente?.oferta.defensor===m.id&&!reaccionLaDecideGM(m)?c.reaccion_pendiente.oferta:undefined,reaccion_esperando:c.reaccion_pendiente&&c.reaccion_pendiente.oferta.defensor!==m.id?c.reaccion_pendiente.oferta.nombre:undefined,es_turno:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual===m.id&&!m.transformacion?.descontrolada&&!estaDominado(m),puede_legendaria:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual!==m.id&&m.vida>0&&!m.transformacion?.descontrolada&&!estaDominado(m)&&presupuestoRestante(c,m).legendaria>0&&acciones(m).some(a=>a.presupuesto==='legendaria'&&!a.bloqueada),mapa:c.mapa,cierre:c.cierre,modo:c.politica?.modo,evento_visual:c.evento_visual,actual_id:c.actual,tablero:dimensionesTablero(c),movimiento_restante:movimientoRestante(m),alcanzables:casillasAlcanzables(c,m.id),registro:c.registro.slice(0,12),actor:{control_perdido:!!m.transformacion?.descontrolada,derribado:m.estados.some(e=>e.tipo==='derribado'),agotado:m.agotado,imagen_url:m.transformacion?.imagen_etapa||m.configuracion.imagen_url,id:m.id,personaje_id:m.personaje_id,nombre:m.nombre,vida:m.vida,max_vida:maxVida(m),ph:phDisponibles(m),fatiga:m.fatiga,stats:estadisticas(m),accion_usada:m.accion_usada,presupuesto:presupuestoRestante(c,m),rafaga:m.rafaga,estados:m.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(m),recursos:recursosVisibles(m),guardia:{nombre:conceptosDe(m).guardia.nombre,frase:describirConcepto(conceptosDe(m).guardia)},controlado_por:controlDe(m)?.controlador||undefined,controlados:[...controladosPor(c,m.id),...invocacionesDe(c,m.id).filter(x=>combatienteActivo(x)&&!controladosPor(c,m.id).some(y=>y.id===x.id))].map(x=>({id:x.id,nombre:x.nombre,turno:c.actual===x.id,invocada:x.invocacion?.invocador===m.id,restantes:x.invocacion?.restantes,derribado:x.estados.some(e=>e.tipo==='derribado'),vida:x.vida,max_vida:maxVida(x),movimiento_restante:c.actual===x.id?movimientoRestante(x):0,alcanzables:c.actual===x.id&&x.invocacion?.invocador===m.id?casillasAlcanzables(c,x.id):{},acciones:acciones(x).filter(a=>!a.bloqueada).map(a=>({id:a.id,nombre:a.nombre,efecto:a.efecto,potenciadores:a.potenciadores}))})),reacciones:reaccionesDe(c,m),dominado:estaDominado(m),voz:m.voz_artefacto?.estado==='activa'?{...m.voz_artefacto,puede_resistir:!m.voz_resistida}:undefined},acciones:accionesEnCombate(c,m).map(a=>({...a,invocacion:undefined,enfriamiento:a.regla?Math.max(0,(m.motor?.proximos[a.regla]||0)-m.turnos):m.cooldowns[a.id]||0})),invocaciones:fuentesInvocacion(m).map(h=>({id:h.id,nombre:h.nombre,config:h.configuracion_invocacion})),solicitud_invocacion:c.solicitud_invocacion?.actor===m.id?{id:c.solicitud_invocacion.id,habilidad:c.solicitud_invocacion.habilidad}:null,invocacion_rechazada:c.invocacion_rechazada?.actor===m.id?c.invocacion_rechazada:null,objetivos:c.miembros.map(x=>({vfx:x.transformacion?.vfx,id:x.id,nombre:x.nombre,bando:x.bando,caido:x.vida<=0,vida:x.vida,max_vida:maxVida(x),imagen_url:x.transformacion?.imagen_etapa||x.configuracion.imagen_url,estados:x.estados.map(e=>e.nombre),capa:capaCombatiente(x),estados_detalle:estadosVisibles(x),posicion:posiciones[x.id],huella:huellaDe(x),huella_reserva:huellaDe(huellaReserva(x)),rumbo:rumboDe(x)})),ocular:vistaOcular(c,m.id),dados:ctx.recibo?.repetida?ctx.recibo.evento?.dados||[]:dados,resultado:ctx.recibo?.repetida?ctx.recibo.evento?.resultado:resultado};
+  if(c.politica?.niebla){
+   const campo=campoVisualDe(c,m.id),visibles=new Set(campo.fichas),celdas=new Set(campo.casillas);
+   const propias=new Set([m.id,...invocacionesDe(c,m.id).map(x=>x.id)]);
+   const visiblesAlMover=alcanzables=>Object.fromEntries(Object.entries(alcanzables).filter(([clave])=>celdas.has(clave)));
+   vistaReal.niebla=campo;
+   vistaReal.objetivos=vistaReal.objetivos.filter(t=>visibles.has(t.id));
+   vistaReal.mapa=mapaVisible(c.mapa,celdas);
+   if(vistaReal.tablero.zonas)vistaReal.tablero.zonas=vistaReal.tablero.zonas.map((z,i)=>({
+    ...z,uid:'zona-'+i,celdas:z.celdas.filter(k=>celdas.has(k)),
+   })).filter(z=>z.celdas.length);
+   vistaReal.alcanzables=visiblesAlMover(vistaReal.alcanzables);
+   vistaReal.actor.controlados=vistaReal.actor.controlados.filter(t=>visibles.has(t.id)).map(t=>({...t,alcanzables:visiblesAlMover(t.alcanzables)}));
+   if(c.actual&&!visibles.has(c.actual)){vistaReal.actual='Fuera de tu vista';vistaReal.actual_id=null;}
+   if(vistaReal.reaccion_esperando)vistaReal.reaccion_esperando='Otro combatiente';
+   if(vistaReal.cierre)vistaReal.cierre={...vistaReal.cierre,motivo:'Encuentro finalizado',participantes:vistaReal.cierre.participantes.filter(t=>visibles.has(t.id))};
+   // El registro histórico se guarda como texto y puede mencionar a fichas que nunca estuvieron a la vista.
+   vistaReal.registro=[];
+   vistaReal.evento_visual=eventoConNiebla(c.evento_visual,celdas,visibles,propias);
+   if(vistaReal.recibo?.evento)vistaReal.recibo={...vistaReal.recibo,evento:eventoConNiebla(vistaReal.recibo.evento,celdas,visibles,propias)};
+   vistaReal.dados=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.dados||[]:dados;
+   vistaReal.resultado=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.resultado:resultado;
+   if(vistaReal.ocular?.amenaza)vistaReal.ocular.amenaza=vistaReal.ocular.amenaza.filter(k=>celdas.has(k));
+  }
   // Espejo mental: solo la vista de este jugador cambia; el GM y el registro ven el tablero real.
   return respuesta(proyectarRespuesta(vistaReal,m.id,m.espejo_mental||m.percepcion_alterada));
  }catch(e){return respuesta({error:e.message||'No se pudo completar la acción.',code:e.code,incierta:['57014','55P03','40P01','40001'].includes(e.code)||String(e.code||'').startsWith('HTTP_5')||e instanceof TypeError||e instanceof SyntaxError||e.name==='AbortError'},400);}

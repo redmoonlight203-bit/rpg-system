@@ -1,5 +1,5 @@
 // @ts-nocheck -- Supabase Edge usa Deno; el proyecto web usa TypeScript para Next.
-import {agregar,nuevoCombate,cambiarEquipo,seleccionEquipo,estadisticas,maxVida,manosLibres,accionesObjeto,objetoConReacciones,phDisponibles} from './motor.js';
+import {campoVisualDe,agregar,nuevoCombate,cambiarEquipo,seleccionEquipo,estadisticas,maxVida,manosLibres,accionesObjeto,objetoConReacciones,phDisponibles} from './motor.js';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const respuesta=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 Deno.serve(async(req)=>{
@@ -15,6 +15,7 @@ Deno.serve(async(req)=>{
   if(Number(req.headers.get('content-length')||0)>20000)return respuesta({error:'Solicitud demasiado grande.'},413);
   const texto=await req.text();if(texto.length>20000)return respuesta({error:'Solicitud demasiado grande.'},413);
   const body=JSON.parse(texto);
+  if(body.operacion==='capacidades')return respuesta({niebla:true});
   const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
   if(body.personaje_id!=null&&!/^\d{1,18}$/.test(String(body.personaje_id)))throw Error('Personaje inválido.');
   if(body.combate_id!=null&&!uuid(body.combate_id))throw Error('Encuentro inválido.');
@@ -38,6 +39,7 @@ Deno.serve(async(req)=>{
    if(body.operacion==='usar_objeto'){
     if(!ctx.combate_id)throw Error('Los objetos se usan desde un combate activo.');
     if(!uuid(body.objeto_id)||typeof body.efecto_id!=='string'||body.efecto_id.length>200||typeof body.objetivo_id!=='string')throw Error('Objeto, acción u objetivo inválido.');
+    if(c.politica?.niebla&&!campoVisualDe(c,m.id).fichas.includes(body.objetivo_id))throw Error('Elige una ficha dentro de tu campo visual.');
     next=objetoConReacciones(c,m.id,body.objeto_id,body.efecto_id,body.objetivo_id);
    }else{
     if(!body.equipo||typeof body.equipo!=='object'||Array.isArray(body.equipo)||Object.keys(body.equipo).length>14||Object.values(body.equipo).some(x=>typeof x!=='string'||!uuid(x)))throw Error('Selección de equipo inválida.');
@@ -47,7 +49,8 @@ Deno.serve(async(req)=>{
    ctx=await contexto();
   }
   const {c,m}=preparar(ctx);
+  const visibles=c.politica?.niebla?new Set(campoVisualDe(c,m.id).fichas):null;
   // Nunca devolvemos al jugador las fichas ni el registro privado de sus enemigos.
-  return respuesta({equipo:seleccionEquipo(m),fuentes:ctx.fuentes.map(p=>({id:p.id,nombre:p.nombre,slot_tipo:p.slot_tipo,stats:p.stats,tipo_creacion:p.tipo_creacion,descripcion:p.descripcion,imagen_url:p.imagen_url,consumible:!!p.consumible,acciones:accionesObjeto(m,p)})),combate_id:ctx.combate_id||null,fase:c.fase,version:ctx.version||0,firma:ctx.combate_id?undefined:ctx.firma,es_turno:ctx.combate_id?c.actual===m.id:true,accion_usada:!!m.accion_usada,vida:m.vida,ph:phDisponibles(m),fatiga:m.fatiga,agotado:m.agotado,max_vida:maxVida(m),manos_libres:manosLibres(m),stats:estadisticas(m),formas:(m.motor?.modificadores||[]).map(x=>x.nombre),nombre:m.nombre,actor_id:m.id,objetivos:c.miembros.filter(x=>x.vida>0).map(x=>({id:x.id,nombre:x.nombre,bando:x.bando}))});
+  return respuesta({equipo:seleccionEquipo(m),fuentes:ctx.fuentes.map(p=>({id:p.id,nombre:p.nombre,slot_tipo:p.slot_tipo,stats:p.stats,tipo_creacion:p.tipo_creacion,descripcion:p.descripcion,imagen_url:p.imagen_url,consumible:!!p.consumible,acciones:accionesObjeto(m,p)})),combate_id:ctx.combate_id||null,fase:c.fase,version:ctx.version||0,firma:ctx.combate_id?undefined:ctx.firma,es_turno:ctx.combate_id?c.actual===m.id:true,accion_usada:!!m.accion_usada,vida:m.vida,ph:phDisponibles(m),fatiga:m.fatiga,agotado:m.agotado,max_vida:maxVida(m),manos_libres:manosLibres(m),stats:estadisticas(m),formas:(m.motor?.modificadores||[]).map(x=>x.nombre),nombre:m.nombre,actor_id:m.id,objetivos:c.miembros.filter(x=>x.vida>0&&(!visibles||visibles.has(x.id))).map(x=>({id:x.id,nombre:x.nombre,bando:x.bando}))});
  }catch(e){return respuesta({error:e.message||'No se pudo cambiar el equipo.'},400);}
 });
