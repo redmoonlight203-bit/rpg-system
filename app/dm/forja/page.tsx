@@ -27,6 +27,7 @@ import {evaluarInvocacion} from "../../../lib/invocaciones";
 import NavyCompanera from "../../../components/NavyCompanera";
 import {actualizarDesdePlantillas,type CambioPlantilla} from "../../../lib/yunque-plantillas-vivas";
 import TallerYunque,{type Suelto} from "../../../components/yunque/TallerYunque";
+import ProgresoForja from "../../../components/yunque/ProgresoForja";
 import LimiteYunque from "../../../components/yunque/LimiteYunque";
 import {iconoCreacion,iconoValido} from "../../../lib/iconos-yugen";
 import {validarPortada} from "../../../lib/imagenes-creacion";
@@ -170,7 +171,7 @@ export default function Forja(){
    const clasificado={...payload,...resultado};
    const r=b.id?await supabase.from("forja_maestra").update(clasificado).eq("id",b.id).select("*").single():await supabase.from("forja_maestra").insert({...clasificado,estado:"aprobado",creador_id:b.peticion?.user_id||null}).select("*").single();
    if(r.error)throw new Error(r.error.message);if(!r.data)throw new Error("No se confirmó el guardado.");
-   if(b.peticion){const p=await supabase.from("creaciones_forja").update({estado:"aprobada"}).eq("id",b.peticion.id);if(p.error)setAviso("La creación se guardó, pero no se pudo marcar la petición como aprobada.");else setAviso("Creación y petición guardadas.");}else setAviso("Creación guardada. Las copias existentes conservan sus valores.");
+   if(b.peticion){const p=await supabase.from("creaciones_forja").update({estado:"aprobada"}).eq("id",b.peticion.id);if(p.error)setAviso("La creación se guardó, pero no se pudo marcar la petición como aprobada.");else setAviso("Creación y petición guardadas.");}else setAviso("Creación guardada.");
    if(padre){
     let vuelta=structuredClone(padre.b);
     const id=r.data.id as string;
@@ -231,6 +232,7 @@ export default function Forja(){
  onBatalla={f=>setOperacion({item:f,modo:"batalla"})} onEliminar={eliminar} onRestablecer={restablecer} onImagen={guardarImagen}
  />:<div ref={yunque} className="forja-yunque">{padre&&<aside className="yunque-resumen"><p>Creando para {padre.b.nombre||"el personaje"}. Su borrador está conservado.</p><button type="button" disabled={guardando} onClick={volverPadre}>Cancelar y volver al personaje</button></aside>}
  <LimiteYunque onVolver={()=>{volverPadre();setPestana("creacion");}}><TallerYunque key={documento+(padre?"-hijo":"")} cambiosPlantilla={cambiosPlantilla} onCerrarCambios={()=>setCambiosPlantilla([])} documento={documento} mesa={mesa} navegacion={<>
+  {b.id&&b.tipo==="personaje"&&!mallaActiva&&<ProgresoForja key={b.id} id={b.id} etiquetas={Object.fromEntries(disponibles.map(a=>[a.clave,a.etiqueta]))}/>}
   {anterior&&<button type="button" className="yq-boton" disabled={!!padre||guardando||imagenProcesando} onClick={()=>cambiar(anterior,true)}>← Volver a {nombreAnterior}</button>}
   <select aria-label="Cambiar creación" className="yq-selector" value="" disabled={!!padre||guardando||imagenProcesando} onChange={e=>cambiar(e.target.value)}>
    <option value="" disabled>Cambiar creación…</option>

@@ -235,6 +235,9 @@ export function ForjaOperacion({
               <option value="npc">{destinosPersonaje.npc}</option>
               <option value="cuerpo">{destinosPersonaje.cuerpo}</option>
             </select>
+            {destino === "cuerpo" && !item.es_grupo && (
+              <span className="text-neutral-400">La ficha queda vinculada a esta creación de la Forja.</span>
+            )}
           </label>
         )}
         {modo === "inventario" && !aCuenta && (

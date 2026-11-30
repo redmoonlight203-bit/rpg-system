@@ -620,6 +620,22 @@ export default function CampoCombate() {
       if(c.miembros.length>=100)throw Error('Máximo cien participantes.');
       const plantilla=catalogo.find(p=>p.id===origenId&&p.origen===origen);
       if(!plantilla)throw Error("No se encontró la plantilla.");
+      if(!plantilla.es_grupo){
+        const vinculo=await supabase.from('personajes').select('id')
+          .eq('forja_origen_id',origenId).eq('forja_principal',true)
+          .eq('estado_vida','vivo').eq('estado_aprobacion','aprobado').maybeSingle();
+        if(vinculo.error)throw Error(vinculo.error.message);
+        if(vinculo.data){
+          const r=await supabase.rpc('combate_preparar_jugador',{p_personaje:vinculo.data.id});
+          if(r.error)throw Error(r.error.message);
+          const ficha=r.data as Preparado;
+          const next=agregarParty(c,[ficha],bando);
+          if(next===c){setResumen(`${ficha.nombre} ya está en el campo.`);return;}
+          await guardar(next);
+          mostrarIniciativa(next.miembros[next.miembros.length-1]);
+          return;
+        }
+      }
       const tope=plantilla.nivel_maximo||100;
       const min=Math.max(1,Math.min(tope,Math.floor(nivelSolicitado??nivelesSeleccionados[origenId]??plantilla.nivel??1)));
       const max=maximosSeleccionados[origenId]??min;

@@ -150,7 +150,7 @@ export default function FichaPersonaje() {
           {/* Carta de héroe: retrato, nombre, linaje y progreso */}
           <Marco brillo className="y3-carta">
             <div className="y3-carta-retrato" aria-hidden="true">
-              <RetratoRaza src={imagenDeRaza(categorias, raza?.clave)} nombre={raza?.nombre} className="y3-carta-silueta" />
+              <RetratoRaza src={p.imagen_url || imagenDeRaza(categorias, raza?.clave)} nombre={raza?.nombre} className="y3-carta-silueta" />
               <span className="y3-carta-emblema"><IconoYugen id={raza?.icono} size={40} /></span>
             </div>
             <div className="y3-carta-cuerpo">
