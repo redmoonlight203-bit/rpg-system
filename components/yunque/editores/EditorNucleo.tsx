@@ -57,7 +57,7 @@ export default function EditorNucleo({b,ctx,ejecutar,reemplazar,hijo,guardando}:
    </button>)}
    <button type="button" aria-pressed={b.ramaMonstruo} disabled={hijo||guardando} title={hijo?'Esta pieza se crea para el personaje: no puede ser un monstruo.':guardando?'Espera a que termine la operación en curso.':undefined} onClick={elegirMonstruos}><span className="yq-carta-icono"><IconoCarta id="bestia"/></span><strong>Monstruos</strong><small>Especie con variantes y apariciones por nivel.</small></button>
   </div></fieldset>
-  <label className="yq-campo yq-campo--nombre"><span>Nombre</span><input aria-label="Nombre de la creación" maxLength={160} value={b.nombre} placeholder="Espada de Mao, Kion, Bola de fuego…" onChange={e=>fijar({nombre:e.target.value})}/></label>
+  <label className="yq-campo yq-campo--nombre"><span>Nombre</span><input aria-label="Nombre de la creación" maxLength={160} value={b.nombre} placeholder="Espada de ceniza, Bola de fuego…" onChange={e=>fijar({nombre:e.target.value})}/></label>
   {familias.length?<Fichas etiqueta="Familia" opciones={familias.map(c=>({valor:c.clave,nombre:c.nombre}))} valor={b.clasificacion} onChange={clave=>fijar(cambiosClasificacion(b,ctx,clave))} tono="oro"/>
    :<p className="yq-nota">Aún no hay familias para este tipo. Créalas en Estadísticas.</p>}
   {b.tipo!=='personaje'&&(()=>{

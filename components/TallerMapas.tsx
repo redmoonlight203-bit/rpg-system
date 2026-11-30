@@ -9,6 +9,7 @@ import { editarCasillaMapa, rellenarMapa, type PincelMapa } from '../lib/mapas-e
 import {publicarDataImage} from '../lib/imagenes-storage';
 import { leerArchivoMapa } from '../lib/mapas-archivo';
 import './taller-mapas.css';
+import {mensajeError} from '../lib/errores';
 const nombres: Record<RolTile, string> = { suelo: 'Suelo libre', muro: 'Bloquea paso y visión', dificil: 'Terreno difícil', cobertura: 'Cobertura', peligro: 'Peligro' };
 const superficies: Record<SuperficieMapa, string> = { hierba: 'Hierba', tierra: 'Tierra', barro: 'Barro', grava: 'Grava', adoquin: 'Adoquines', camino_tierra: 'Camino de tierra', camino_piedra: 'Camino de piedra' };
 const perfiles: Record<PerfilMapa, string> = { bosque: 'Bosque y senderos', pueblo: 'Pueblo abandonado', ruinas: 'Ruinas de piedra', taberna: 'Taberna', casa: 'Casa', mazmorra: 'Mazmorra' };
@@ -80,7 +81,7 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
             setCargando(true);
             void cargarImagenAtlas(atlas.url).then(img => { dibujar(img); if (vigente)
                 setCargando(false); }).catch(e => { if (vigente) {
-                setError(e.message);
+                setError(mensajeError(e));
                 setCargando(false);
             } });
         }
@@ -104,7 +105,7 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
         setOp({ ...m.procedural! });
     }
     catch (e) {
-        setError((e as Error).message);
+        setError(mensajeError(e));
     } }
     function usarYugen() { const a = atlasYugen(), config: ProcedenciaMapa = { ...op, atlas: a, generatorVersion: '3.0.0', perfil: ['bosque', 'pueblo', 'ruinas'].includes(op.perfil) ? op.perfil : 'pueblo', protegidas: [] }; setOp(config); cambiar(generarMapa(borrador, config)); setSeleccion([]); setFamilia('todas'); setPincel({ tipo: 'superficie', superficie: 'camino_tierra' }); }
     async function importarAtlas(file?: File) {
@@ -127,7 +128,7 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
             setSeleccion([]);
         }
         catch (e) {
-            setError((e as Error).message);
+            setError(mensajeError(e));
         }
     }
     function descargar() { const url = URL.createObjectURL(new Blob([JSON.stringify(borrador)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = `${borrador.nombre.replace(/[^a-z0-9áéíóúñ_-]/gi, '-') || 'mapa'}.yugen.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
@@ -141,7 +142,7 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
         setError('');
     }
     catch (e) {
-        setError((e as Error).message);
+        setError(mensajeError(e));
     } }
     function nombrePincel() { return pincel.tipo === 'pieza' ? pincel.region.nombre || pincel.region.id : pincel.tipo === 'superficie' ? superficies[pincel.superficie] : pincel.tipo === 'terreno' ? nombres[pincel.terreno] : pincel.tipo === 'proteger' ? 'Proteger / liberar' : 'Borrar ' + pincel.capa; }
     return <section className="map-workshop" aria-label="Taller de mapas"><header className="map-title"><div><small>EL ATLAS DE YUGEN</small><h3>Forja de escenarios</h3><p>Genera un lugar. Dale historia. Llévalo al combate.</p></div><span className="map-pack-badge">{builtin ? 'Exteriores oscuros · 89 piezas' : 'Tileset personalizado'}</span></header>
@@ -162,9 +163,9 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
                 setSeleccion([]);
             }
             catch (e) {
-                setError((e as Error).message);
+                setError(mensajeError(e));
             } }}>Actualizar cortes</button>
- {(['autor', 'licencia'] as const).map(k => <label key={k}>{k}<input value={atlas[k]} onChange={e => setBorrador({ ...borrador, procedural: { ...borrador.procedural!, atlas: { ...atlas, [k]: e.target.value } } })}/></label>)}
+ {(['autor', 'licencia'] as const).map(k => <label key={k}>{k === 'autor' ? 'Autor' : 'Licencia'}<input value={atlas[k]} onChange={e => setBorrador({ ...borrador, procedural: { ...borrador.procedural!, atlas: { ...atlas, [k]: e.target.value } } })}/></label>)}
  <select aria-label="Clasificar como" value={rol} onChange={e => setRol(e.target.value as RolTile)}>{Object.entries(nombres).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><button type="button" disabled={!seleccion.length} onClick={() => actualizarAtlas({ ...atlas, regiones: atlas.regiones.map(r => seleccion.includes(r.id) ? { ...r, rol } : r) })}>Asignar a {seleccion.length} piezas</button><div className="map-import-selection">{atlas.regiones.map(r => <button type="button" key={r.id} aria-pressed={seleccion.includes(r.id)} onClick={() => setSeleccion(s => s.includes(r.id) ? s.filter(v => v !== r.id) : [...s, r.id])}>{r.id}</button>)}</div>
  </>}</details></>}
  </aside><div className="map-stage"><div className="map-toolbar"><button type="button" title="Deshacer" aria-label="Deshacer" disabled={!pasado.length} onClick={() => { setFuturo(f => [borrador, ...f]); setBorrador(pasado[pasado.length - 1]); setPasado(p => p.slice(0, -1)); }}><Undo2 size={17}/></button><button type="button" title="Rehacer" aria-label="Rehacer" disabled={!futuro.length} onClick={() => { setPasado(p => [...p, borrador]); setBorrador(futuro[0]); setFuturo(f => f.slice(1)); }}><Redo2 size={17}/></button><select aria-label="Herramienta de pintura" value={herramienta} onChange={e => setHerramienta(e.target.value as 'pincel' | 'relleno')}><option value="pincel">Pincel / sello</option><option value="relleno">Relleno conectado</option></select><button type="button" aria-pressed={pincel.tipo === 'proteger'} onClick={() => setPincel({ tipo: 'proteger' })}><Shield size={16}/>Proteger</button><button type="button" onClick={() => setPincel({ tipo: 'borrar', capa: 'objetos' })}>Borrar objeto</button><button type="button" onClick={() => setPincel({ tipo: 'borrar', capa: 'techos' })}>Borrar techo</button><button type="button" aria-pressed={techos} onClick={() => setTechos(v => !v)}><Layers size={16}/>{techos ? 'Ver interior' : 'Ver techos'}</button><button type="button" aria-pressed={rejilla} aria-label="Mostrar cuadrícula" onClick={() => setRejilla(v => !v)}><Grid2X2 size={16}/></button><label>Zoom<input type="range" min="24" max="72" value={zoom} onChange={e => setZoom(Number(e.target.value))}/></label></div>
@@ -201,7 +202,7 @@ export default function TallerMapas({ mapa, ocupado, onAplicar }: {
         setAviso('Mapa aplicado y guardado en el encuentro.');
     }
     catch (e) {
-        setError((e as Error).message);
+        setError(mensajeError(e));
     } }}>Aplicar al encuentro</button></div></footer>{error && <p role="alert" className="map-error">{error}</p>}
  </fieldset></section>;
 }

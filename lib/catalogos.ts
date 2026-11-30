@@ -45,24 +45,4 @@ export function tipoDanoCanonico(actual?:string):string{
  return TIPOS_DANO.find(t=>t.valor===v||normal(t.nombre)===v)?.valor??(actual||'');
 }
 
-/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
-export const ATRIBUTOS_COMBATE:{clave:string;nombre:string;corto:string}[]=[
- {clave:'vida',nombre:'Vida máxima',corto:'Vida'},
- {clave:'vida_actual',nombre:'Vida actual',corto:'Vida act.'},
- {clave:'ph',nombre:'PH máximos',corto:'PH'},
- {clave:'ph_actual',nombre:'PH actuales',corto:'PH act.'},
- {clave:'fatiga',nombre:'Límite de fatiga',corto:'Fatiga'},
- {clave:'fatiga_actual',nombre:'Fatiga actual',corto:'Fatiga act.'},
- {clave:'armadura',nombre:'Armadura',corto:'ARM'},
- {clave:'dano',nombre:'Daño adicional',corto:'Daño'},
- {clave:'bono_impacto',nombre:'Precisión (bono al impacto)',corto:'Precisión'},
- {clave:'salvacion',nombre:'Salvación',corto:'Salvación'},
- {clave:'iniciativa',nombre:'Iniciativa',corto:'Iniciativa'},
- {clave:'movimiento',nombre:'Movimiento',corto:'Movim.'},
- {clave:'fuerza',nombre:'Fuerza',corto:'Fuerza'},
- {clave:'mente',nombre:'Mente',corto:'Mente'},
- {clave:'destreza',nombre:'Destreza',corto:'Destreza'},
-];
-const POR_CLAVE=new Map(ATRIBUTOS_COMBATE.map(a=>[a.clave,a]));
-export const nombreAtributo=(clave:string)=>POR_CLAVE.get(clave)?.nombre??clave.replace(/_/g,' ');
-export const cortoAtributo=(clave:string)=>POR_CLAVE.get(clave)?.corto??clave.replace(/_/g,' ');
+export {ATRIBUTOS_COMBATE,nombreAtributo,cortoAtributo,etiquetaClave} from './etiquetas';

@@ -5,9 +5,10 @@ import {describirInmunidades} from './inmunidades';
 import {describirEstado} from './estados';
 import {describirElemento} from './elementos';
 import {disparadorDe,lineaCosteReaccion} from "./reacciones";
+import {etiquetaClave} from './etiquetas';
 export type AyudaClara={resumen:string;detalles:string[]};
 const elementos:Record<string,string>={fuego:'fuego',agua:'agua',hielo:'hielo',electricidad:'electricidad',luz_sagrada:'luz sagrada'};
-const atributo=(s:string)=>({vida:'vida máxima',hp:'vida máxima',vida_actual:'vida actual',ph:'PH',ph_actual:'PH actuales',fatiga:'Fatiga máxima',fatiga_actual:'Fatiga actual',armadura:'armadura',bono_impacto:'bonificación al ataque',salvacion:'bonificación de salvación'}[s]||s.replaceAll('_',' '));
+const atributo=(s:string)=>({vida:'vida máxima',hp:'vida máxima',vida_actual:'vida actual',ph:'PH',ph_actual:'PH actuales',fatiga:'Fatiga máxima',fatiga_actual:'Fatiga actual',armadura:'armadura',bono_impacto:'bonificación al ataque',salvacion:'bonificación de salvación',dano:'daño adicional',iniciativa:'iniciativa',movimiento:'movimiento'}[s]||etiquetaClave(s).toLowerCase());
 export function describirEfecto(e:Efecto,nombre=e.nombre):AyudaClara {
  const legacy=(e.tipo_dano||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const claveElemento=e.elemento||({electrico:'electricidad',frio:'hielo','luz sagrada':'luz_sagrada'}[legacy]||legacy);
@@ -31,7 +32,7 @@ export function describirEfecto(e:Efecto,nombre=e.nombre):AyudaClara {
  if(e.transformacion){detalles.push('Una activación por encuentro. Cambiar etapa consume una acción, sin repetir el coste de activación.');for(const etapa of e.transformacion.etapas)detalles.push(`${etapa.nombre}: ${etapa.descripcion?etapa.descripcion+' ':''}${Object.entries(etapa.stats).map(([k,v])=>`${atributo(k)} ${v}`).join(', ')}.`);}
  if(e.efecto==='desplazamiento')detalles.push(`Hasta ${e.tablero?.alcance??0} casillas libres sin consumir movimiento.`);
  else if(e.tablero){const t=e.tablero;
-  detalles.push(t.forma==='personalizada'?'Patrón dibujado desde el lanzador.':t.origen_area==='lanzador'?'Rugido o aura: el efecto nace del propio atacante.':t.origen_area==='aterrizaje'?'Salta a una casilla libre y causa daño alrededor al aterrizar.':t.origen_area==='recorrido'?'Carrera ofensiva: golpea a cada criatura situada en su trayecto.':`Alcance: ${t.alcance} casillas desde el personaje.`);
+  detalles.push(t.forma==='personalizada'&&(!t.origen_area||t.origen_area==='lanzador')?'Patrón dibujado desde el lanzador.':t.forma==='personalizada'&&t.origen_area==='objetivo'?`Dibujo lanzado hasta ${t.alcance} casillas.`:t.origen_area==='lanzador'?'Rugido o aura: el efecto nace del propio atacante.':t.origen_area==='aterrizaje'?'Salta a una casilla libre y causa daño alrededor al aterrizar.':t.origen_area==='recorrido'?'Ataque de recorrido: golpea a cada criatura situada en su trayecto.':`Alcance: ${t.alcance} casillas desde el personaje.`);
   if(t.movimiento_lanzador)detalles.push(`${{dash:'Dash',salto:'Salto',teletransporte:'Teletransporte',carrera:'Carrera'}[t.movimiento_lanzador.tipo]}: hasta ${t.movimiento_lanzador.casillas} casillas; golpe final a ${t.movimiento_lanzador.alcance_golpe} casillas.`);
   if(t.afecta_lanzador===false)detalles.push('El lanzador no sufre daño de este efecto aunque esté dentro del área.');
   detalles.push(t.forma==='personalizada'?`Área dibujada: ${t.patron?.casillas.length??0} casillas · ${t.patron?.orientacion==='apuntar'?'gira al apuntar':'orientación fija'}.`:t.forma==='individual'?'Afecta una casilla.':t.forma==='cuadrado'?`Área: cuadrado de ${t.tamano} × ${t.tamano} casillas.`:t.forma==='linea'||t.forma==='cono'?`Área: ${t.forma} de ${t.tamano} casillas desde el lanzador.`:`Área: ${t.forma==='circulo'?'círculo':'cruz'} de radio ${t.tamano} casillas alrededor del centro.`);

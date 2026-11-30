@@ -1,5 +1,5 @@
 // GENERADO por scripts/preparar-motor-edge.mjs. No editar directamente.
-const { patronDesde, validarPatron } = (() => {
+const { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla } = (() => {
 const MAX_RADIO_PATRON = 6;
 function validarPatron(v) {
     if (!v || typeof v !== 'object')
@@ -63,8 +63,28 @@ function trazoPatron(desde, hasta) {
     const dx = hasta.x - desde.x, dy = hasta.y - desde.y, n = Math.max(Math.abs(dx), Math.abs(dy));
     return n ? Array.from({ length: n + 1 }, (_, i) => ({ x: desde.x + redondear(dx * i / n), y: desde.y + redondear(dy * i / n) })) : [desde];
 }
+/** El dibujo nace del lanzador (comportamiento clásico) cuando no declara otro origen. */
+function patronDelLanzador(t) {
+    return t?.forma === 'personalizada' && (!t.origen_area || t.origen_area === 'lanzador');
+}
+/** Coloca un dibujo sobre un ancla distinta del lanzador (casilla apuntada, aterrizaje o final de un dash).
+ *  «Apuntar» orienta el frente (→) según la dirección lanzador → ancla. */
+function patronEnCasilla(p, desde, ancla, d) {
+    return patronDesde(p, ancla, { x: ancla.x + (ancla.x - desde.x), y: ancla.y + (ancla.y - desde.y) }, d);
+}
+/** Reglas del dibujo libre según dónde se ancla. Compartida por la Forja y el motor. */
+function validarOrigenPatron(t, e) {
+    if (t.tamano !== 0 || e.portal || e.efecto === 'desplazamiento')
+        return 'El área dibujada no admite tamaño, portales ni acciones de solo desplazamiento.';
+    const origen = t.origen_area || 'lanzador';
+    if (origen === 'lanzador' && (t.alcance !== 0 || t.movimiento_lanzador))
+        return 'Un dibujo que nace del lanzador no tiene alcance de lanzamiento ni lo mueve.';
+    if (origen === 'objetivo' && (t.alcance < 1 || t.movimiento_lanzador))
+        return 'Un dibujo lanzado a distancia necesita al menos 1 casilla de alcance y no mueve al lanzador.';
+    return null;
+}
 
-return { patronDesde, validarPatron };
+return { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla };
 })();
 const { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, validarHuella } = (() => {
 const MAX_HUELLA = 6;
@@ -827,7 +847,7 @@ function validarVoces(v) {
     }
     return null;
 }
-const vocesBase = () => ({ cd: 14, atributo: 'voluntad', duracion: 3, voces: [
+const vocesBase = () => ({ cd: 14, atributo: 'salvacion', duracion: 3, voces: [
         { id: 'hambre', tipo: 'pregunta', texto: '¿A quién devoramos primero?', opciones: ['Al más fuerte', 'Al más débil'] },
         { id: 'desprecio', tipo: 'comentario', texto: 'Tus manos tiemblan. Qué decepción.' },
     ] });
@@ -1150,6 +1170,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -1290,7 +1340,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -1547,6 +1597,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -1687,7 +1767,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -2153,6 +2233,36 @@ function describirInmunidades(lista) {
 
 return { validarInmunidades };
 })();
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
@@ -2293,7 +2403,7 @@ function describirEstado(d) {
         if (p.tipo === 'vulnerabilidad_elemental')
             partes.push(`reacciona con ${p.reacciones.map(r => `${SUJETO_TIPO[r.elemento] || r.elemento} (${r.nombre})`).join(', ')}${p.consume ? ' y se consume' : ''}`);
         if (p.tipo === 'bonos')
-            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.replace(/_/g, ' ')}`).join(', '));
+            partes.push(Object.entries(p.bonos).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${etiquetaClave(k)}`).join(', '));
         if (p.tipo === 'capa')
             partes.push(NOMBRE_CAPA[p.capa].toLowerCase().replace(/^en /, 'pasa a estar en ').replace(/^bajo /, 'pasa a estar bajo '));
         if (p.tipo === 'inmunidad')
@@ -2527,6 +2637,47 @@ function esqueletoPorNombre(texto) {
 return { esqueletoBase };
 })();
 const { direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION } = (() => {
+/**
+ * Primitiva «Visión» del Yunque: habilidades oculares configurables.
+ *
+ * Una visión es un módulo de acción (`Efecto.vision`). Mientras está abierta, su portador
+ * ve el tablero a través del ojo: puntos débiles de los enemigos (atacar desde esa dirección
+ * da ventaja, daño o crítico), información revelada (vida, atributos, acciones, pasivas, estados,
+ * criaturas ocultas), amenazas de movimiento y una defensa por anticipación.
+ *
+ * Este archivo es puro y sin dependencias de ejecución: lo usa el motor (también en Deno),
+ * el Yunque y la interfaz del combate.
+ */
+const { etiquetaClave } = (() => {
+// Etiquetas legibles de las claves de atributo. Sin dependencias: la usan el motor y la interfaz.
+/** Atributos de combate que entiende el motor. Una sola etiqueta por clave. */
+const ATRIBUTOS_COMBATE = [
+    { clave: 'vida', nombre: 'Vida máxima', corto: 'Vida' },
+    { clave: 'vida_actual', nombre: 'Vida actual', corto: 'Vida act.' },
+    { clave: 'ph', nombre: 'PH máximos', corto: 'PH' },
+    { clave: 'ph_actual', nombre: 'PH actuales', corto: 'PH act.' },
+    { clave: 'fatiga', nombre: 'Límite de fatiga', corto: 'Fatiga' },
+    { clave: 'fatiga_actual', nombre: 'Fatiga actual', corto: 'Fatiga act.' },
+    { clave: 'armadura', nombre: 'Armadura', corto: 'ARM' },
+    { clave: 'dano', nombre: 'Daño adicional', corto: 'Daño' },
+    { clave: 'bono_impacto', nombre: 'Precisión (bono al impacto)', corto: 'Precisión' },
+    { clave: 'salvacion', nombre: 'Salvación', corto: 'Salvación' },
+    { clave: 'iniciativa', nombre: 'Iniciativa', corto: 'Iniciativa' },
+    { clave: 'movimiento', nombre: 'Movimiento', corto: 'Movim.' },
+];
+const POR_CLAVE = new Map(ATRIBUTOS_COMBATE.map(a => [a.clave, a]));
+const nombreAtributo = (clave) => POR_CLAVE.get(clave)?.nombre ?? clave.replace(/_/g, ' ');
+const cortoAtributo = (clave) => POR_CLAVE.get(clave)?.corto ?? clave.replace(/_/g, ' ');
+/** Etiqueta para frases («+2 armadura», «precisión +1»): nunca muestra «bono_impacto» ni guiones bajos. */
+function etiquetaClave(clave) {
+    const n = POR_CLAVE.get(clave)?.nombre.replace(/\s*\(.*\)$/, '');
+    if (!n)
+        return clave.replace(/_/g, ' ');
+    return /^.[a-záéíóúñ]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
+
+return { etiquetaClave };
+})();
 const PATRONES_OJO = [
     { valor: 'anillos', nombre: 'Anillos' },
     { valor: 'aspas', nombre: 'Aspas' },
@@ -2697,7 +2848,7 @@ function describirVision(v) {
         v.puntos_debiles ? `Ve ${v.puntos_debiles.cantidad} punto${v.puntos_debiles.cantidad === 1 ? '' : 's'} débil${v.puntos_debiles.cantidad === 1 ? '' : 'es'} por enemigo (${v.puntos_debiles.cambia === 'ronda' ? 'cambian cada ronda' : 'fijos todo el combate'}); atacar desde esa dirección da ${describirRecompensa(v.puntos_debiles.recompensa)}.` : '',
         v.anticipar ? `Anticipa los golpes de quien ve: +${v.anticipar.armadura} de armadura.` : '',
         v.amenazas ? 'Muestra hasta dónde pueden llegar los enemigos en su turno.' : '',
-        v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${k.replaceAll('_', ' ')} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
+        v.bonos && Object.keys(v.bonos).length ? `Mientras está abierto: ${Object.entries(v.bonos).map(([k, x]) => `${etiquetaClave(k)} ${x > 0 ? '+' : ''}${x}`).join(', ')}.` : '',
     ].filter(Boolean);
     return { resumen: `${v.nombre}: ${detalles.slice(0, 2).join(' ')}`, detalles };
 }
@@ -3036,9 +3187,12 @@ function dados(c, n, caras, rng, nombre) {
     return total;
 }
 export function salvacion(c, m, cd = 12, atributo = "salvacion", rng = dadoSeguro) {
+    // «voluntad» no es una estadística: los datos antiguos que la usaban tiran con la salvación.
+    if (atributo === "voluntad")
+        atributo = "salvacion";
     const d = rng(20), bono = estadisticas(m)[atributo] || 0;
     let exito = d + bono >= cd;
-    log(c, `${m.nombre}: salvación d20 (${d}) + ${atributo} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
+    log(c, `${m.nombre}: salvación d20 (${d}) + ${atributo === "salvacion" ? "bono de salvación" : atributo.replace(/_/g, " ")} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
     if (!exito && c.fase === "en_curso")
         for (const r of evaluarReacciones(c, m, "tras_fallar_prueba")) {
             if (!ofrecer(c, m, r, rng, "tras_fallar_prueba"))
@@ -3265,7 +3419,7 @@ export function resistirVoz(c, id, rng = dadoSeguro) {
             throw Error('Ya repetiste la prueba: solo una vez por encuentro.');
         m.voz_resistida = true;
         const cfg = m.voz_config;
-        if (salvacion(n, m, cfg?.cd ?? 14, cfg?.atributo ?? 'voluntad', sinPreguntar(rng))) {
+        if (salvacion(n, m, cfg?.cd ?? 14, cfg?.atributo ?? 'salvacion', sinPreguntar(rng))) {
             delete m.voz_artefacto;
             log(n, `${m.nombre} se impone a la voz.`);
         }
@@ -3464,7 +3618,7 @@ function entrar(c, m, rng) {
     aplicarTerreno(c, m, rng);
     if (m.espejo_mental) {
         const e = m.espejo_mental;
-        if (salvacion(c, m, e.cd ?? 14, e.atributo ?? 'voluntad', rng)) {
+        if (salvacion(c, m, e.cd ?? 14, e.atributo ?? 'salvacion', rng)) {
             delete m.espejo_mental;
             log(c, `${m.nombre}: su mente se aclara.`);
         }
@@ -4125,6 +4279,8 @@ function resolverTurnoDescontrolado(c, actorId, rng) {
                 if (!area)
                     continue;
                 if (area.forma === 'personalizada') {
+                    if (!patronDelLanzador(area) && !alcanceVisibleEntreFichas(actor, p[actorId], {}, p[t.id], area.alcance, c.mapa))
+                        continue;
                     const celdas = new Set(areaDesdeFicha(actor, p[actorId], p[t.id], area, dimensionesTablero(c), c.mapa).map(claveHuella));
                     if (!casillasHuella(t, p[t.id]).some(q => celdas.has(claveHuella(q))))
                         continue;
@@ -4224,7 +4380,7 @@ function destinoAtaqueMovil(c, a, t, m) {
     return candidatos[0].p;
 }
 /** Calcula una embestida de recorrido o un aterrizaje en una casilla libre antes de gastar la acción. */
-function planearAtaqueDeArea(c, a, punto, m) {
+function planearAtaqueDeArea(c, a, punto, m, recorrido = m.tipo === 'carrera') {
     const posiciones = posicionesTablero(c), origen = posiciones[a.id], dim = dimensionesTablero(c);
     if (!origen)
         throw Error('El atacante no tiene posición.');
@@ -4232,7 +4388,7 @@ function planearAtaqueDeArea(c, a, punto, m) {
     const ocupados = new Set(casillasOtras(c.miembros, posiciones, a.id).map(claveHuella));
     const suelo = (p) => cabeHuella(huellaReserva(a), p, dim, q => c.mapa?.celdas[clave(q)] === 'muro');
     const libre = (p) => cabeHuella(huellaReserva(a), p, dim, q => ocupados.has(clave(q)) || c.mapa?.celdas[clave(q)] === 'muro');
-    if (m.tipo === 'carrera') {
+    if (recorrido) {
         const dx = punto.x - origen.x, dy = punto.y - origen.y, pasos = Math.max(Math.abs(dx), Math.abs(dy));
         if (!pasos)
             throw Error('Elige hacia dónde correr.');
@@ -4550,17 +4706,18 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const objetivoEnAlcance = t && tactica && casillasHuella(t, posiciones[t.id])
         .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, n.mapa))
         .sort((p, q) => distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
-    const patron = tactica?.forma === 'personalizada';
-    const apuntaPatron = patron && tactica.patron?.orientacion === 'apuntar';
+    const patron = patronDelLanzador(tactica);
+    const patronLejano = tactica?.forma === 'personalizada' && !patron;
+    const apuntaPatron = patron && tactica?.patron?.orientacion === 'apuntar';
     const apuntado = apuntaPatron ? (centro || (t && t.id !== a.id ? posiciones[t.id] : undefined))
         : tactica?.origen_area === 'lanzador' ? origen : centro || objetivoEnAlcance || (t ? posiciones[t.id] : undefined);
     const dimensiones = dimensionesTablero(n);
     const requiereAreaMovil = tactica?.origen_area === 'aterrizaje' || tactica?.origen_area === 'recorrido';
-    const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador) : undefined;
+    const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador, tactica.origen_area === 'recorrido') : undefined;
     const punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
     let objetivos = t ? [t] : [];
     const geometria = e.vfx?.secuencia && origen ? {
-        origen, objetivo: apuntado ?? (t && posiciones[t.id]), patron: patron || tactica?.forma === 'linea',
+        origen, objetivo: apuntado ?? (t && posiciones[t.id]), patron: patron || tactica?.forma === 'linea' || tactica?.origen_area === 'recorrido',
         girar: apuntaPatron, tablero: dimensiones, impactos: [],
     } : undefined;
     if (geometria)
@@ -4590,7 +4747,8 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         if (!punto || requiereAreaMovil && !plan)
             throw Error('No hay un destino válido para el movimiento ofensivo.');
         const area = tactica.origen_area === 'recorrido' && plan
-            ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : [])]
+            ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : []),
+                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, n.mapa)) : [])]
             : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, n.mapa);
         if (geometria)
             geometria.area = area;
@@ -5318,13 +5476,13 @@ function animarAccion(c, n, actorId, efecto, accionId, objetivoId, centro) {
     const propio = efecto?.efecto === 'transformacion' || efecto?.tablero?.afecta === 'yo' || accionId === 'volver_forma' || efecto?.vision?.modo === 'abrir';
     const final = n.objetivo_final;
     delete n.objetivo_final;
-    const desde = pos[actorId], patron = efecto?.tablero?.forma === 'personalizada';
+    const desde = pos[actorId], patron = patronDelLanzador(efecto?.tablero);
     const apuntaPatron = patron && efecto?.tablero?.patron?.orientacion === 'apuntar';
     const orientacion = apuntaPatron ? centro || pos[objetivoId] || desde : desde;
     const hasta = patron || propio ? desde : centro || pos[final || objetivoId] || desde;
     const area = efecto?.tablero && hasta ? (patron
         ? areaDesdeFicha(c.miembros.find(m => m.id === actorId) || {}, desde, orientacion, efecto.tablero, dimensionesTablero(c), c.mapa)
-        : areaDesde(desde, hasta, efecto.tablero, dimensionesTablero(c))) : undefined;
+        : efecto.tablero.forma === 'personalizada' ? areaDesdeFicha({}, desde, hasta, efecto.tablero, dimensionesTablero(c), c.mapa) : areaDesde(desde, hasta, efecto.tablero, dimensionesTablero(c))) : undefined;
     const geometria = n.evento_visual?.geometria_vfx;
     if (geometria && !geometria.patron && final && pos[final])
         geometria.objetivo = pos[final];
@@ -6220,8 +6378,9 @@ export function validarTactica(e) {
         const error = validarPatron(t.patron);
         if (error)
             return error;
-        if (t.origen_area !== 'lanzador' || t.alcance !== 0 || t.tamano !== 0 || t.movimiento_lanzador || e.portal || e.efecto === 'desplazamiento')
-            return 'El área personalizada nace del lanzador y no puede moverlo.';
+        const fallo = validarOrigenPatron(t, e);
+        if (fallo)
+            return fallo;
     }
     const avance = t.movimiento_lanzador;
     if (t.origen_area && !['objetivo', 'lanzador', 'aterrizaje', 'recorrido'].includes(t.origen_area))
@@ -6232,8 +6391,8 @@ export function validarTactica(e) {
         return 'Configura correctamente salto, carrera o ataque móvil.';
     if (t.origen_area === 'aterrizaje' && (!avance || avance.tipo === 'carrera'))
         return 'El impacto de aterrizaje necesita movimiento del atacante.';
-    if (t.origen_area === 'recorrido' && (!avance || avance.tipo !== 'carrera'))
-        return 'El daño de recorrido necesita una carrera.';
+    if (t.origen_area === 'recorrido' && (!avance || !['carrera', 'dash'].includes(avance.tipo)))
+        return 'El daño de recorrido necesita un dash o una carrera.';
     if (avance?.tipo === 'carrera' && t.origen_area !== 'recorrido')
         return 'Las carreras deben atacar el recorrido.';
     const d = t.desplazamiento;
@@ -6262,6 +6421,14 @@ export function alcanceDesdeFicha(m, origen, t, d) {
     return resultado;
 }
 export function areaDesdeFicha(m, origen, centro, t, d, mapa, espejado = false) {
+    if (t.forma === 'personalizada' && !patronDelLanzador(t)) {
+        // Dibujo colocado en la casilla apuntada (o al aterrizar): el frente mira desde el lanzador hacia esa casilla.
+        if (!t.patron)
+            return [];
+        const espejo = (p) => ({ x: d.columnas - 1 - p.x, y: p.y });
+        const celdas = espejado ? patronEnCasilla(t.patron, espejo(origen), espejo(centro), d).map(espejo) : patronEnCasilla(t.patron, origen, centro, d);
+        return celdas.filter(p => lineaVisible(centro, p, mapa));
+    }
     if (t.forma === 'personalizada') {
         const espejo = (p) => ({ x: d.columnas - 1 - p.x, y: p.y });
         // La vista espejada conserva la esquina superior izquierda como referencia de la ficha,

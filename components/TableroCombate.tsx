@@ -8,7 +8,7 @@ import AnimacionesDelTablero from './AnimacionesDelTablero';
 import {tieneClipsVFX,type AnimacionEtapa} from '../lib/vfx';
 import {precargarVFX} from '../lib/precarga-vfx';
 import FichaAnimada from './FichaAnimada';
-import {direccionVistaPatron} from '../lib/patron-area';
+import {direccionVistaPatron,patronDelLanzador} from '../lib/patron-area';
 import {casillasHuella,type Huella} from '../lib/huellas-combate';
 import {distanciasFicha,rutaFicha,vecinosCasilla,claveCasilla} from './huellas-tablero';
 import {intensidadHerida} from '../lib/movimiento-visual';
@@ -66,7 +66,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const [destino,setDestino]=useState<Posicion|null>(null),[hover,setHover]=useState<Posicion|null>(null),[cursor,setCursor]=useState<Posicion|null>(null),tableroRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{const v=habilidad?.vfx;precargarVFX([v?.lanzamiento,v?.recorrido,v?.impacto,...(habilidad?.transformacion?.etapas.flatMap(e=>[e.vfx?.entrada,e.vfx?.aura])||[])]);},[habilidad?.id,habilidad?.vfx,habilidad?.transformacion]);
  const origen=fichas.find(f=>f.id===lanzador),t=!moviendo?habilidad?.tablero:undefined;
- const patron=t?.forma==='personalizada',apuntaPatron=patron&&t.patron?.orientacion==='apuntar';
+ const patron=patronDelLanzador(t),apuntaPatron=patron&&t?.patron?.orientacion==='apuntar';
  const anclaPatron=origen?{x:origen.posicion.x+(reflejado?(origen.huella?.ancho??1)-1:0),y:origen.posicion.y}:undefined;
  const blancas=useMemo(()=>{
   if(patron&&origen){

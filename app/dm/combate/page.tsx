@@ -728,7 +728,7 @@ export default function CampoCombate() {
         <div className="battle-unit-head">
           <span className="battle-rank">INI {m.iniciativa}</span>
           <span className="battle-id">
-            #{m.id.slice(0, 6)}
+            {m.bando === "jugador" ? "Jugador" : m.bando === "enemigo" ? "Enemigo" : "Aliado"}
             {c.actual === m.id ? " · EN TURNO" : ""}
           </span>
           {c.fase === "preparacion" && (

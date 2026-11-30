@@ -296,7 +296,7 @@ function EditorTransicion({t,linea,catalogo,atributos,onChange,onEliminar}:{t:Tr
 const NUEVO:Record<TipoRequisito,()=>RequisitoEvolucion>={
  siempre:()=>({tipo:'siempre'}),todas:()=>({tipo:'todas',condiciones:[{tipo:'autorizacion_gm'}]}),alguna:()=>({tipo:'alguna',condiciones:[{tipo:'autorizacion_gm'}]}),
  no:()=>({tipo:'no',condicion:{tipo:'evento',clave:''}}),edad:()=>({tipo:'edad',minimo:18}),nivel:()=>({tipo:'nivel',minimo:5}),experiencia:()=>({tipo:'experiencia',minimo:1000}),
- comparar:()=>({tipo:'comparar',atributo:'fuerza',operador:'>=',valor:10}),objeto:()=>({tipo:'objeto',forja_id:''}),habilidad:()=>({tipo:'habilidad',forja_id:''}),
+ comparar:()=>({tipo:'comparar',atributo:'vida',operador:'>=',valor:10}),objeto:()=>({tipo:'objeto',forja_id:''}),habilidad:()=>({tipo:'habilidad',forja_id:''}),
  derrotar:()=>({tipo:'derrotar',forja_id:'',cantidad:1}),mision:()=>({tipo:'mision',clave:''}),energia:()=>({tipo:'energia',clave:'',minimo:10}),nucleo:()=>({tipo:'nucleo',clave:'',minimo:1}),
  salvacion:()=>({tipo:'salvacion',atributo:'salvacion',cd:12}),evento:()=>({tipo:'evento',clave:''}),autorizacion_gm:()=>({tipo:'autorizacion_gm'}),
 };

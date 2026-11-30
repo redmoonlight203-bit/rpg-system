@@ -19,6 +19,6 @@ test('los menús conservan la referencia guardada y comparten estados de ramas y
  assert.match(menu('estado','marca_antigua'),/value="marca_antigua" selected="">Marca antigua</);
  assert.match(menu('estado','velo_01'),/value="velo_01" selected="">Velo boreal</);
  assert.match(menu('atributo','pulso_lunar'),/value="pulso_lunar" selected="">Pulso lunar del clan</);
- assert.match(menu('atributo','legado_externo'),/value="legado_externo" selected="">Legado externo</);
+ assert.match(menu('atributo','legado_externo'),/value="legado_externo" selected="">⚠ Legado externo \(ya no existe: elige otra\)</,'una clave que ya no existe se avisa, sin perderla');
  assert.equal(JSON.stringify(fuente),original);
 });

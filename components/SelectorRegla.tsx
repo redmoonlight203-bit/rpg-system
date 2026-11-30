@@ -15,7 +15,7 @@ type Stat={clave:string;etiqueta:string};
 export type FuenteReglas={reglas?:Regla[];efectos?:Efecto[];stats?:Record<string,number>};
 const base:Catalogo={
  atributo:new Map(ATRIBUTOS_COMBATE.map(a=>[a.clave,a.nombre])),
- estado:new Map([['furia','Furia'],...CATALOGO_ESTADOS.map(e=>[e.id,e.nombre.split(':')[0]] as const)]),
+ estado:new Map([...CATALOGO_ESTADOS.map(e=>[e.id,e.nombre.split(':')[0]] as const)]),
  forma:new Map(),
  recurso:new Map(),
  grupo:new Map(),
@@ -128,7 +128,7 @@ export function SelectorRegla({tipo,etiqueta,valor,opcional,textoOpcional,onChan
  const [nombre,setNombre]=useState<string|null>(null);
  const lista=useMemo(()=>{
   const filas=Array.from(opciones).filter(([id])=>tipo!=='atributo'||CLAVE_VALIDA.test(id));
-  if(valor&&!filas.some(([id])=>id===valor))filas.push([valor,legible(valor)]);
+  if(valor&&!filas.some(([id])=>id===valor))filas.push([valor,`⚠ ${legible(valor)} (ya no existe: elige otra)`]);
   const cantidades=new Map<string,number>();
   for(const [,texto] of filas)cantidades.set(texto,(cantidades.get(texto)||0)+1);
   return filas.sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([id,texto])=>({id,texto:cantidades.get(texto)!>1?texto+' · '+id:texto}));
