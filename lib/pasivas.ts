@@ -3,6 +3,7 @@ export type ReglaPasiva = {
   origen?: OrigenPlantilla;
   id: string;
   nombre: string;
+  descripcion?: string;
   condicion:
     | "siempre"
     | "vida_mitad"

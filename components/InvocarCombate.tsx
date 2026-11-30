@@ -7,11 +7,13 @@ import {supabase} from "../lib/supabase";
 import {evaluarInvocacionEnWorker,useEvaluacionInvocacion} from "./useEvaluacionInvocacion";
 import {criaturaTemporal,habilidadesElegibles,pasivasElegibles,propuestaInicial,statsCriaturaExistente,type PiezaCatalogo,type PropuestaInvocacion} from "../lib/invocaciones";
 import {dadoSeguro,estadisticas,incorporarInvocacion,type Combate,type Fuente} from "../lib/combate";
+import {prepararEquipoOriginal,type ConfiguracionMonstruo} from '../lib/monstruos';
+import {esMonstruo} from '../lib/progresion';
 import {normalizarHuella} from '../lib/huellas-combate';
 import type {CategoriaBase} from '../lib/estadisticas';
 import type {InvocacionEditor} from "./EditorInvocacion";
 
-export type CreacionCatalogo=PiezaCatalogo&{naturaleza_vinculo?:{huella?:unknown}|null};
+export type CreacionCatalogo=PiezaCatalogo&{naturaleza_vinculo?:{huella?:unknown}|null;configuracion_monstruo?:ConfiguracionMonstruo|null};
 export type DatosInvocacion={catalogo:CreacionCatalogo[];atributos:{clave:string;etiqueta:string}[];categorias:CategoriaBase[]};
 const NEGATIVOS=["iniciativa","salvacion","bono_impacto","dano"];
 const campo="w-full rounded border border-neutral-700 bg-well p-2 text-sm";
@@ -38,7 +40,14 @@ export async function materializarInvocacion({combate,actorId,habilidad,propuest
   const r=await supabase.rpc('combate_preparar_personaje',{p_forja:config.origenId});
   if(r.error)throw Error(r.error.message);
   const base=r.data as Parameters<typeof incorporarInvocacion>[3]&{configuracion:{bonos_equipamiento?:Record<string,number>;huella?:unknown}};
-  preparado={...base,stats:statsCriaturaExistente(base,origen,estadisticas(actor).nivel||1),configuracion:{...base.configuracion,huella:normalizarHuella(origen.naturaleza_vinculo?.huella??base.configuracion?.huella),...(origen.imagen_url?{imagen_url:origen.imagen_url}:{})}};
+  const nivel=estadisticas(actor).nivel||1;
+  const configuracion={...base.configuracion,huella:normalizarHuella(origen.naturaleza_vinculo?.huella??base.configuracion?.huella),...(origen.imagen_url?{imagen_url:origen.imagen_url}:{})};
+  if(origen.tipo&&esMonstruo(datos.categorias,origen.tipo)){
+   const bonos=base.configuracion.bonos_equipamiento||{};
+   const statsSinEquipo=base.configuracion.stats_base||Object.fromEntries(Object.entries(base.stats).map(([k,v])=>[k,v-(bonos[k]||0)]));
+   const stats_base=statsCriaturaExistente({stats:statsSinEquipo,configuracion:{}},origen,nivel);
+   preparado=prepararEquipoOriginal({...base,configuracion:{...configuracion,stats_base}},origen.configuracion_monstruo?.probabilidades_equipo);
+  }else preparado={...base,stats:statsCriaturaExistente(base,origen,nivel),configuracion};
  }else{
   const p=config.modo==='plantilla_temporal'?propuestaInicial(config):propuesta;
   if(!p)throw Error('Falta el diseño de la criatura.');

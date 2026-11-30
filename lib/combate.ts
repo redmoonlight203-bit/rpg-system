@@ -1,3 +1,4 @@
+import {resolverNiveles,type EventoNivel,type ProgresionCombate} from './niveles-creaciones';
 import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla} from './patron-area';
 import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
 import type {ConfiguracionVFX} from "./vfx";
@@ -74,7 +75,9 @@ export type Fuente = {
   reglas_pasivas?: ReglaPasiva[];
 };
 export type Config = {
+  progresion?: ProgresionCombate;
   huella?: Huella;
+  imagen_variante?: string;
   habilidades_conocidas?:string[];
   tabla_botin_id?: string;
   exp_recompensa?: number;
@@ -91,7 +94,7 @@ export type Config = {
   rangos_malla?:Record<string,{min:number;max:number}>;nivel_maximo?:number;
   equipamiento?: Record<string, Fuente>;
   habilidades?: Fuente[];
-  pasivas?: { requisitos_uso?:RequisitosUso; id?: string; nombre: string; reglas: ReglaPasiva[]; reglas_motor?: Regla[]; inmunidades?: Inmunidad[] }[];
+  pasivas?: { forja_id?:string; requisitos_uso?:RequisitosUso; id?: string; nombre: string; efectos?: Efecto[]; reglas: ReglaPasiva[]; reglas_motor?: Regla[]; inmunidades?: Inmunidad[] }[];
   reglas?: Regla[];
   reglas_pasivas?: ReglaPasiva[];
   reserva?: Fuente[];
@@ -116,7 +119,7 @@ export type Combatiente = {
   /** Usos de cada reacción (por id de efecto): en el encuentro, en la ronda actual y la ronda del último uso. */
   usos_reaccion?:Record<string,{encuentro:number;ronda:number;en_ronda:number;ultima:number}>;
   /** Reducciones elegidas antes del golpe (antes_ser_atacado, aliado_atacado, área); recibir las consume. */
-  reduccion_reaccion?:NonNullable<NonNullable<Reaccion['principal']>['reducir']>[];
+  reduccion_reaccion?:(NonNullable<NonNullable<Reaccion['principal']>['reducir']>&{progreso?:{actor:string;copia:string}})[];
   /** Voz de demonio del artefacto que empuña (la asigna el GM tras una salvación fallida). */
   voz_artefacto?:EstadoVoz;
   voz_config?:ConfigVoces;
@@ -227,6 +230,7 @@ export type Combate = {
   objetivo_final?: string;
 };
 export type Accion = {
+  progreso_id?: string;
   ilustracion?: { forja_id?: string; imagen_url?: string };
   invocacion?: Fuente;
   regla_detalle?: Regla;
@@ -277,10 +281,99 @@ export function accionUsableAhora(presupuesto:TipoPresupuesto|undefined,m:{accio
 export const CLAVE_PRESUPUESTO:Record<TipoPresupuesto,string>={principal:'acciones_principal',adicional:'acciones_adicional',legendaria:'acciones_legendaria'};
 /** Fuente sintética con las acciones propias del personaje (`configuracion.acciones_personaje`). */
 export const FUENTE_PROPIAS='propias';
-/** Habilidades del combatiente más sus acciones propias (primero), como una fuente más. Solo lectura: no se guarda en `habilidades`. */
+function nivelDeCopia(m:Combatiente,id:string|undefined){
+  const p=m.configuracion.progresion;
+  const plantilla=id&&p?.copias[id]?p.catalogo[p.copias[id]]:undefined;
+  const config=plantilla?.niveles_creacion;
+  return config?{plantilla,config,...resolverNiveles(config,p?.avance?.[id!])}:undefined;
+}
+function efectosDeNivel(efectos:Efecto[],nivel:ReturnType<typeof nivelDeCopia>){
+  if(!nivel)return efectos;
+  // Las copias conservan sus efectos originales. Las nuevas acciones definidas para un nivel
+  // también están disponibles para las copias creadas antes de configurar la progresión.
+  const todos=new Map(efectos.map(e=>[e.id,e]));
+  for(const e of nivel.plantilla?.efectos||[])if(nivel.accionesConfiguradas.has(e.id)&&!todos.has(e.id))todos.set(e.id,e);
+  return [...todos.values()].filter(e=>!nivel.accionesConfiguradas.has(e.id)||nivel.acciones.has(e.id));
+}
+function fuenteConNivel(m:Combatiente,p:Fuente):Fuente{
+  const nivel=nivelDeCopia(m,p.id);
+  if(!nivel)return p;
+  let efectos=efectosDeNivel(p.efectos||[],nivel);
+  if(nivel.plantilla?.tipo_creacion==='objeto'){
+    const {dano=0,dados_dano=0,caras_dano=0}=nivel.stats;
+    if(dano||dados_dano||caras_dano)efectos=efectos.map(e=>e.efecto==='dano'?{
+      ...e,modificador:(e.modificador||0)+dano,cantidad:Math.max(0,Math.min(100,e.cantidad+Math.trunc(dados_dano))),
+      caras:Math.max(2,Math.min(1000,e.caras+Math.trunc(caras_dano))),
+    }:e);
+  }
+  return {...p,efectos};
+}
+function fuentesActivasDeNivel(m:Combatiente){
+  if(!m.configuracion.progresion)return [];
+  const fuentes=[...m.configuracion.habilidades||[],...m.configuracion.pasivas||[],...Object.values(equipoVisible(m))];
+  return [...new Map(fuentes.filter(p=>p.id&&!requisitosFuente(m,p).length).map(p=>[p.id!,p])).values()];
+}
+function poderesOtorgados(m:Combatiente,campo:'habilidades'|'pasivas'){
+  const p=m.configuracion.progresion;
+  if(!p)return [];
+  const propios=new Set(m.configuracion[campo]?.map(f=>f.forja_id||f.id)||[]);
+  const ids=new Set(fuentesActivasDeNivel(m).flatMap(f=>nivelDeCopia(m,f.id)?.[campo]||[]));
+  return [...ids].filter(id=>!propios.has(id)).flatMap(id=>{
+    const fuente=p.catalogo[id];
+    if(!fuente)return [];
+    const base=fuente.niveles_creacion?resolverNiveles(fuente.niveles_creacion):null;
+    const efectos=(fuente.efectos||[]).filter(e=>!base?.accionesConfiguradas.has(e.id)||base.acciones.has(e.id));
+    return [{...fuente,efectos}];
+  });
+}
+function progresar(c:Combate,m:Combatiente,evento:EventoNivel,id?:string){
+  const p=m.configuracion.progresion;
+  if(!p||c.politica?.modo==='entrenamiento'||c.fase==='preparacion'||m.etapa_historica)return;
+  const ids=id?[id]:fuentesActivasDeNivel(m).map(f=>f.id!);
+  for(const copia of ids){
+    const anterior=nivelDeCopia(m,copia);
+    if(anterior?.config.evento!==evento)continue;
+    const avances=p.avance||={};
+    const avance=avances[copia]||{puntos:0};
+    const metaMaxima=anterior.config.niveles.at(-1)?.meta||0;
+    if(avance.puntos>=metaMaxima)continue;
+    avances[copia]={...avance,puntos:avance.puntos+1,ganados:(avance.ganados||0)+1};
+    const siguiente=nivelDeCopia(m,copia)!;
+    if(siguiente.nivel>anterior.nivel)log(c,`${m.nombre} · ${anterior.plantilla?.nombre} alcanza el nivel ${siguiente.nivel}.`);
+  }
+}
+export function progresoCreaciones(m:Combatiente){
+  const p=m.configuracion.progresion;
+  if(!p)return [];
+  return Object.keys(p.copias).flatMap(id=>{
+    const nivel=nivelDeCopia(m,id);
+    if(!nivel?.plantilla||m.configuracion.consumidos?.includes(id))return [];
+    const elecciones=p.avance?.[id]?.elecciones;
+    const slot=Object.keys(m.configuracion.equipamiento||{}).find(k=>m.configuracion.equipamiento?.[k]?.id===id);
+    return [{id,nombre:nivel.plantilla.nombre,tipo:nivel.plantilla.tipo_creacion,nivel:nivel.nivel,slot,
+      puntos:p.avance?.[id]?.puntos||0,siguiente:nivel.siguiente,pendiente:nivel.pendiente?.evoluciones?.map(({id,nombre})=>({id,nombre})),
+      evoluciones:nivel.config.niveles.flatMap(n=>n.evoluciones?.filter(r=>r.id===elecciones?.[n.nivel]).map(r=>r.nombre)||[])}];
+  });
+}
+export function elegirEvolucionCreacion(c:Combate,actorId:string,copiaId:string,ramaId:string):Combate{
+  if(c.fase!=='en_curso'||c.reaccion_pendiente||c.actual!==actorId)throw Error('Elige una evolución durante tu turno.');
+  if(c.politica?.modo==='entrenamiento')throw Error('Las evoluciones se eligen en encuentros oficiales.');
+  return conMiembro(c,actorId,(n,m)=>{
+    const nivel=nivelDeCopia(m,copiaId);
+    const rama=nivel?.pendiente?.evoluciones?.find(r=>r.id===ramaId);
+    if(!combatienteActivo(m)||m.etapa_historica||!nivel?.pendiente||!rama||m.configuracion.consumidos?.includes(copiaId))throw Error('Esa evolución ya no está disponible.');
+    const avances=m.configuracion.progresion!.avance||={};
+    const previo=avances[copiaId]||{puntos:0};
+    avances[copiaId]={...previo,elecciones:{...previo.elecciones,[nivel.pendiente.nivel]:rama.id}};
+    normalizar(m);
+    log(n,`${m.nombre} · ${nivel.plantilla?.nombre} evoluciona a ${rama.nombre}.`);
+  });
+}
+/** Habilidades del combatiente más sus acciones propias (primero), como una fuente más. */
 export function habilidadesDe(m:Combatiente):Fuente[]{
   const propias=m.configuracion.acciones_personaje;
-  return [...(Array.isArray(propias)&&propias.length?[{id:FUENTE_PROPIAS,nombre:'Acciones del personaje',stats:{},efectos:propias}]:[]),...(m.configuracion.habilidades||[])];
+  return [...(Array.isArray(propias)&&propias.length?[{id:FUENTE_PROPIAS,nombre:'Acciones del personaje',stats:{},efectos:propias}]:[]),
+    ...(m.configuracion.habilidades||[]).map(p=>fuenteConNivel(m,p)),...poderesOtorgados(m,'habilidades')];
 }
 export function presupuestoDeStats(s:Record<string,number>):PresupuestoAcciones{
   const extra=(t:TipoPresupuesto)=>{const v=Math.floor(s[CLAVE_PRESUPUESTO[t]]||0);return Number.isFinite(v)?v:0;};
@@ -336,7 +429,7 @@ function log(c: Combate, t: string) {
   c.registro.unshift(t);
   c.registro = c.registro.slice(0, 300);
 }
-function piezas(m: Combatiente) {
+function equipoVisible(m: Combatiente) {
   const p = Object.fromEntries(Object.entries(m.configuracion.equipamiento||{}).filter(([,p])=>!requisitosFuente(m,p).length));
   if (m.arma) {
     delete p[m.arma.slot];
@@ -346,6 +439,9 @@ function piezas(m: Combatiente) {
     }
   }
   return p;
+}
+function piezas(m:Combatiente){
+  return Object.fromEntries(Object.entries(equipoVisible(m)).map(([slot,p])=>[slot,fuenteConNivel(m,p)]));
 }
 function armado(m: Combatiente) {
   return (
@@ -358,7 +454,8 @@ function armado(m: Combatiente) {
 /** La pasiva racial tiene prioridad sobre versiones equipadas con el mismo nombre.
  * Evita apilar Escamas de Dragon antiguas y raciales sin modificar las fichas existentes. */
 function pasivasAplicables(m: Combatiente) {
-  const todas = (m.configuracion.pasivas || []).filter(p=>!requisitosFuente(m,p).length);
+  const concedidas=poderesOtorgados(m,'pasivas').map(p=>({...p,reglas:p.reglas_pasivas||[],reglas_motor:p.reglas||[]}));
+  const todas = [...m.configuracion.pasivas||[],...concedidas].filter(p=>!requisitosFuente(m,p).length);
   const raciales = todas.filter((p) => String(p.id || "").startsWith("raza:"));
   const otras = todas.filter((p) => !String(p.id || "").startsWith("raza:"));
   const vistas = new Set<string>();
@@ -402,6 +499,11 @@ export function estadisticas(m: Combatiente) {
   const excluidos=new Set(Object.entries(m.configuracion.equipamiento||{}).filter(([,p])=>requisitosFuente(m,p).length).map(([slot])=>slot));
   if(m.arma)for(const slot of m.arma.efecto.arma_slot==='dos_manos'?['mano_der','mano_izq']:[m.arma.slot])excluidos.add(slot);
   for(const slot of excluidos)for(const [k,v] of Object.entries(m.configuracion.equipamiento?.[slot]?.stats||{}))if(k in s&&!['peso','durabilidad','dano','caras_dano','dados_dano'].includes(k))s[k]-=v;
+  if(m.configuracion.progresion)for(const p of Object.values(equipoVisible(m))){
+    for(const [k,v] of Object.entries(nivelDeCopia(m,p.id)?.stats||{})){
+      if(!['peso','durabilidad','dano','caras_dano','dados_dano'].includes(k))s[k]=(s[k]||0)+v;
+    }
+  }
   let impactoMutacion = 0;
   for (const r of reglas(m))
     if (r.evento === "permanente" && cumple(m, r))
@@ -661,6 +763,7 @@ function activarReglas(
   for (const r of rs) {
     log(c, `${t.nombre}: ${r.nombre} (${r.evento}).`);
     recuperar(t, r);
+    progresoReglaPasiva(c,t,r,'activar_regla');
     if (a.id !== t.id && (r.represalia_dados || 0) > 0) {
       const v = dados(
         c,
@@ -679,7 +782,24 @@ function activarReglas(
 }
 export function reaccionDe(e:Efecto):Reaccion|undefined{return e.reaccion;}
 /** Efectos del combatiente con las defensas antiguas normalizadas a `reaccion` (sin escribir en el estado). */
-function efectosConReaccion(m:Combatiente):Efecto[]{return habilidadesDe(m).flatMap(h=>h.efectos||[]).map(normalizarReaccion);}
+function progresoReglaPasiva(c:Combate,m:Combatiente,r:ReglaPasiva,evento:EventoNivel){
+  if(!m.configuracion.progresion)return;
+  for(const p of pasivasAplicables(m))if(p.reglas.includes(r))progresar(c,m,evento,p.id);
+  for(const p of Object.values(piezas(m)))if(p.reglas_pasivas?.includes(r))progresar(c,m,evento,p.id);
+}
+function accionesDePasivas(m:Combatiente):Fuente[]{
+  return pasivasAplicables(m).flatMap(p=>{
+    const nivel=nivelDeCopia(m,p.id);
+    const efectos=efectosDeNivel(p.efectos||nivel?.plantilla?.efectos||[],nivel);
+    return efectos.length?[{id:p.id,nombre:p.nombre,stats:{},efectos}]:[];
+  });
+}
+function efectosConReaccion(m:Combatiente):Efecto[]{
+  const fuentes=[...habilidadesDe(m),...Object.values(piezas(m)).filter(p=>!!nivelDeCopia(m,p.id)),...accionesDePasivas(m)];
+  const ids=m.configuracion.progresion?.copias;
+  return fuentes.flatMap(h=>(h.efectos||[]).map(e=>normalizarReaccion(h.id&&ids?.[h.id]?{...e,id:`nivel/${h.id}/${e.id}`}:e)));
+}
+const copiaReaccion=(e:Efecto)=>e.id.startsWith('nivel/')?e.id.split('/')[1]:undefined;
 type ReaccionDisponible={p:Efecto;r:Reaccion;coste:number;restantes:number|null};
 /** Coste, usos y enfriamiento: null si ahora no se puede ofrecer. */
 /** Forma en la que la acción no cuesta PH (los datos antiguos de Kion usaban `ley_limitless`). */
@@ -710,6 +830,8 @@ function ofrecer(c:Combate,t:Combatiente,d:ReaccionDisponible,rng:RNG,disparador
     t.usos_reaccion={...t.usos_reaccion,[d.p.id]:{encuentro:(u?.encuentro||0)+1,ronda:c.ronda,en_ronda:(u&&u.ronda===c.ronda?u.en_ronda:0)+1,ultima:c.ronda}};
   }
   t.ph=phDisponibles(t)-d.coste;
+  const copia=copiaReaccion(d.p);
+  if(copia)progresar(c,t,'reaccion',copia);
   if(anotar)log(c,t.nombre+' activa '+d.p.nombre+' ('+d.coste+' PH).');
   return true;
 }
@@ -824,7 +946,9 @@ function resolverPrincipal(c:Combate,dueno:Combatiente,d:ReaccionDisponible,rng:
   if(!pr)return false;
   if(pr.salvacion&&!salvacion(c,dueno,pr.salvacion.cd,pr.salvacion.atributo,rng))return false;
   if(pr.contraatacar&&ctx.victima&&ctx.victima.vida>0)contraatacar(c,dueno,ctx.victima,pr.contraatacar,rng,d.p.nombre);
-  if(pr.reducir&&ctx.protegido)(ctx.protegido.reduccion_reaccion||=[]).push({...pr.reducir});
+  const copia=copiaReaccion(d.p);
+  if(pr.reducir&&ctx.protegido)(ctx.protegido.reduccion_reaccion||=[]).push({...pr.reducir,
+    ...(copia&&ctx.protegido.id===dueno.id?{progreso:{actor:dueno.id,copia}}:{})});
   if(pr.animacion)dueno.ultima_defensa={id:crypto.randomUUID(),animacion:pr.animacion};
   return true;
 }
@@ -859,13 +983,17 @@ function recibir(
   if (reduccion) {
     const antes = total;
     total = Math.floor(total * (1 - reduccion / 100));
+    if(total<antes){
+      const aplicada=[...rs,...alDano].find(r=>r.reduccion_pct===reduccion);
+      if(aplicada)progresoReglaPasiva(c,t,aplicada,'proteger');
+    }
     log(
       c,
       `${t.nombre}: reducción ${reduccion}% (${antes} → ${total}); no se acumulan porcentajes.`,
     );
   }
   if(t.reduccion_reaccion?.length){
-    for(const r of t.reduccion_reaccion){const antes=total;total-=r.modo==='todo'?total:r.modo==='mitad'?total-Math.floor(total/2):Math.min(total,r.valor||0);log(c,`${t.nombre}: su reacción frena el golpe (${antes} → ${total}).`);}
+    for(const r of t.reduccion_reaccion){const antes=total;total-=r.modo==='todo'?total:r.modo==='mitad'?total-Math.floor(total/2):Math.min(total,r.valor||0);log(c,`${t.nombre}: su reacción frena el golpe (${antes} → ${total}).`);if(total<antes&&r.progreso?.actor===t.id)progresar(c,t,'proteger',r.progreso.copia);}
     delete t.reduccion_reaccion;
   }
   const reacciones=efectosConReaccion(t).map(p=>({p,r:reaccionDe(p)})).filter((x):x is {p:Efecto;r:Reaccion}=>!!x.r&&disparadorDe(x.r)==='despues_ser_atacado');
@@ -890,6 +1018,8 @@ function recibir(
       if(!pr.salvacion||salvacion(c,t,pr.salvacion.cd,pr.salvacion.atributo,rng)){
         const detenido=reducir.modo==='todo'?total:reducir.modo==='mitad'?total-Math.floor(total/2):Math.min(total,reducir.valor||0);
         total-=detenido;
+        const copia=copiaReaccion(x.p);
+        if(detenido&&copia)progresar(c,t,'proteger',copia);
         resolver(pr,detenido,x.p.nombre);
         if(pr.permite_seguimiento){
           const sig=reacciones.find(y=>y!==x&&y.r.seguimiento&&aplica(y.r));
@@ -977,6 +1107,7 @@ function entrar(c: Combate, m: Combatiente, rng: RNG) {
   for (const r of reglas(m))
     if (r.evento === "inicio_turno" && cumple(m, r)) {
       recuperar(m, r);
+      progresoReglaPasiva(c,m,r,'activar_regla');
       log(c, `${m.nombre}: ${r.nombre} al iniciar turno.`);
     }
   emitirMotor(c, 'inicio_turno', m, m, m, rng);
@@ -1310,13 +1441,15 @@ export function acciones(m: Combatiente) {
       enfriamiento: 0,
     });
   else {
-    const p = ['mano_der','mano_izq'].map(slot=>piezas(m)[slot]).find(p=>p?.efectos?.some(e=>e.efecto==='dano'));
-    if (p) lista.push({id:'ataque',nombre:`Atacar con ${p.nombre}`,efecto:p.efectos!.find(e=>e.efecto==='dano')!,enfriamiento:0,ilustracion:ilustracionFuente(p)});
+    const equipo=piezas(m);
+    const ataqueArma=(p:Fuente|undefined)=>p?.efectos?.find(e=>e.efecto==='dano'&&!e.solo_pasivo&&!reaccionDe(normalizarReaccion(e)));
+    const p = [equipo.mano_der,equipo.mano_izq].find(ataqueArma);
+    if (p) lista.push({id:'ataque',nombre:`Atacar con ${p.nombre}`,efecto:ataqueArma(p)!,enfriamiento:0,ilustracion:ilustracionFuente(p),progreso_id:m.configuracion.progresion?.copias[p.id||'']?p.id:undefined});
     else if (manosLibres(m)>0||conceptosDe(m).desarmado.requiere_mano===false) lista.push({id:'ataque',nombre:conceptosDe(m).desarmado.nombre,efecto:desarmadoDe(m),enfriamiento:0});
   }
   if ((m.arma || lista.some(a=>a.id==='ataque'&&a.efecto.id!=='basico')) && (manosLibres(m)>0||conceptosDe(m).desarmado.requiere_mano===false))
     lista.push({id:'desarmado',nombre:`${conceptosDe(m).desarmado.nombre} · ${conceptosDe(m).desarmado.requiere_mano===false?'arma natural':'mano libre'}`,efecto:desarmadoDe(m),enfriamiento:0});
-  for (const h of habilidadesDe(m).filter(h=>!requisitosFuente(m,h).length))
+  for (const h of [...habilidadesDe(m).filter(h=>!requisitosFuente(m,h).length),...accionesDePasivas(m)])
     {
     const config=h.configuracion_invocacion;
     if(config)lista.push({id:`invocar:${h.id}`,nombre:`Invocar · ${h.nombre}`,invocacion:h,ilustracion:ilustracionFuente(h),enfriamiento:0,
@@ -1325,6 +1458,7 @@ export function acciones(m: Combatiente) {
       lista.push({
         id: `hab:${h.id}:${e.id}`,
         nombre: h.id===FUENTE_PROPIAS?e.nombre:`${h.nombre} · ${e.nombre}`,
+        progreso_id:m.configuracion.progresion?.copias[h.id||'']?h.id:undefined,
         ilustracion: h.id===FUENTE_PROPIAS?undefined:ilustracionFuente(h),
         efecto: e,
         enfriamiento: Math.max(
@@ -1338,12 +1472,13 @@ export function acciones(m: Combatiente) {
       lista.push({
         id: `equipo:${slot}:${e.id}`,
         nombre: `${p.nombre} · ${e.nombre}`,
+        progreso_id:m.configuracion.progresion?.copias[p.id||'']?p.id:undefined,
         ilustracion: ilustracionFuente(p),
         efecto: e,
         enfriamiento: 0,
       });
   for (const h of m.motor?.habilidades || []) lista.push({id:`motor-hab:${h.id}`,nombre:h.accion.nombre,efecto:h.accion,enfriamiento:0});
-  for (const {clave, regla, fuente} of reglasMotor(m)) if (regla.evento === 'usar') lista.push({id:`regla:${clave}`,nombre:regla.nombre,regla_detalle:regla,ilustracion:fuente&&ilustracionFuente(fuente),bloqueada:regla.usos>0&&(m.motor?.usos[clave]||0)>=regla.usos?'Sin usos restantes.':undefined,efecto:{...basico(),efecto:'estado',estado:regla.nombre,cantidad:0,coste_ph:regla.coste_ph,coste_fatiga:regla.coste_fatiga},enfriamiento:regla.enfriamiento,regla:clave});
+  for (const {clave, regla, fuente} of reglasMotor(m)) if (regla.evento === 'usar') lista.push({id:`regla:${clave}`,nombre:regla.nombre,regla_detalle:regla,progreso_id:m.configuracion.progresion?.copias[fuente?.id||'']?fuente?.id:undefined,ilustracion:fuente&&ilustracionFuente(fuente),bloqueada:regla.usos>0&&(m.motor?.usos[clave]||0)>=regla.usos?'Sin usos restantes.':undefined,efecto:{...basico(),efecto:'estado',estado:regla.nombre,cantidad:0,coste_ph:regla.coste_ph,coste_fatiga:regla.coste_fatiga},enfriamiento:regla.enfriamiento,regla:clave});
   const rasgos=rasgosDe(m);
   const definiciones=lista.flatMap(a=>a.efecto.transformacion?[a.efecto.transformacion]:[]);
   const exclusivos=new Set(definiciones.flatMap(d=>d.etapas.flatMap(e=>e.habilidades||[])));
@@ -1598,7 +1733,13 @@ function actuarInterno(
   autonomo = false,
   potenciadores: EleccionPotenciador[] = [],
 ) {
-  const base=(entrada:Combate,fueraDeTurno=false)=>actuarBase(entrada,actorId,accionId,objetivoId,rng,forzar,centro,autonomo,potenciadores,fueraDeTurno);
+  const base=(entrada:Combate,fueraDeTurno=false)=>{
+    const origen=entrada.miembros.find(m=>m.id===actorId);
+    const fuente=origen?.configuracion.progresion&&!origen.rafaga?acciones(origen).find(a=>a.id===accionId)?.progreso_id:undefined;
+    const n=actuarBase(entrada,actorId,accionId,objetivoId,rng,forzar,centro,autonomo,potenciadores,fueraDeTurno);
+    if(fuente)progresar(n,n.miembros.find(m=>m.id===actorId)!,'uso',fuente);
+    return n;
+  };
   if(accionId.startsWith(PREFIJO_INVOCAR))throw Error('La invocación se elige en su ventana.');
   const actor=c.miembros.find(m=>m.id===actorId);
   // El turno automático de una criatura descontrolada no lleva cuentas de presupuesto.
@@ -2441,7 +2582,7 @@ export function reglasMotor(m:Combatiente) {
   {id:'propio',reglas:m.configuracion.reglas||[]},
   ...(m.transformacion?[{id:`etapa:${m.transformacion.definicion_id}:${m.transformacion.etapa_id}`,reglas:pasivasEtapaActiva(m)}]:[]),
   ...pasivasAplicables(m).map((p,i)=>({id:`pasiva:${p.id||i}`,reglas:p.reglas_motor||[],fuente:p})),
-  ...(m.configuracion.habilidades||[]).filter(p=>!requisitosFuente(m,p).length).map((p,i)=>({id:`hab:${p.id||i}`,reglas:p.reglas||[],fuente:p})),
+  ...habilidadesDe(m).filter(p=>!requisitosFuente(m,p).length).map((p,i)=>({id:`hab:${p.id||i}`,reglas:p.reglas||[],fuente:p})),
   ...Object.entries(piezas(m)).filter(([,p])=>!requisitosFuente(m,p).length).map(([slot,p])=>({id:`equipo:${p.id||slot}`,reglas:p.reglas||[],fuente:p})),
  ];
  const vistos=new Set<string>();
@@ -2482,6 +2623,7 @@ function condicionMotor(c:CondicionRegla,ctx:ContextoMotor):boolean {
 }
 let profundidadMotor=0;
 function emitirMotor(c:Combate,evento:EventoRegla,yo:Combatiente,actor:Combatiente,objetivo:Combatiente,rng:RNG,efecto?:Efecto,cantidad=0,estadoTerminado?:string){
+ if(['recibir_dano','matar','fin_combate'].includes(evento))progresar(c,yo,evento as EventoNivel);
  if(profundidadMotor>=8){log(c,'Se detuvo una cadena de reglas al alcanzar 8 eventos.');return;}
  profundidadMotor++;
  try {for(const {clave,regla} of reglasMotor(yo))if(regla.evento===evento)ejecutarRegla(c,yo,clave,regla,actor,objetivo,rng,efecto,cantidad,false,estadoTerminado);} finally {profundidadMotor--;}
@@ -2509,6 +2651,8 @@ function ejecutarRegla(c:Combate,yo:Combatiente,clave:string,r:Regla,actor:Comba
   }
  }
  efectosMotor(r.efectos,ctx,clave);
+ const [origen,id]=clave.split(':');
+ if(id&&['pasiva','hab','equipo'].includes(origen))progresar(c,yo,'activar_regla',id);
 }
 /** «Aplicar estado» de una regla con un estado de verdad: inmunidades, duración y primitivas como en una acción. */
 function aplicarEstadoRegla(ctx:ContextoMotor,t:Combatiente,e:EfectoRegla,clave:string):boolean{
@@ -2642,9 +2786,10 @@ export function cambiarEquipo(c:Combate,actorId:string,seleccion:Record<string,s
 export function accionesObjeto(m:Combatiente,p:Fuente):{id:string;nombre:string;coste_ph:number;coste_fatiga:number;bloqueada?:string}[]{
  if(p.tipo_creacion&&p.tipo_creacion!=='objeto')return [];
  if(requisitosFuente(m,p).length)return [];
+ p=fuenteConNivel(m,p);
  const equipado=Object.values(m.configuracion.equipamiento||{}).some(v=>v.id===p.id);
  if(!equipado&&!p.consumible&&p.slot_tipo&&p.slot_tipo!=='ninguno')return [];
- return [...(p.efectos||[]).filter(e=>!e.requisito_forma||(estadisticas(m)[e.requisito_forma.atributo]||0)>=e.requisito_forma.minimo).map(e=>({id:e.id,nombre:e.nombre,coste_ph:e.coste_ph||0,coste_fatiga:e.coste_fatiga||0})),...(p.reglas||[]).filter(r=>r.evento==='usar').map(r=>({id:'regla:'+r.id,nombre:r.nombre,coste_ph:r.coste_ph,coste_fatiga:r.coste_fatiga}))].map(a=>({...a,bloqueada:phDisponibles(m)<a.coste_ph?'PH insuficientes.':a.coste_fatiga>0&&(m.agotado||m.fatiga+a.coste_fatiga>(estadisticas(m).fatiga||0))?'Fatiga insuficiente.':undefined}));
+ return [...(p.efectos||[]).filter(e=>!e.solo_pasivo&&!reaccionDe(normalizarReaccion(e))).filter(e=>!e.requisito_forma||(estadisticas(m)[e.requisito_forma.atributo]||0)>=e.requisito_forma.minimo).map(e=>({id:e.id,nombre:e.nombre,coste_ph:e.coste_ph||0,coste_fatiga:e.coste_fatiga||0})),...(p.reglas||[]).filter(r=>r.evento==='usar').map(r=>({id:'regla:'+r.id,nombre:r.nombre,coste_ph:r.coste_ph,coste_fatiga:r.coste_fatiga}))].map(a=>({...a,bloqueada:phDisponibles(m)<a.coste_ph?'PH insuficientes.':a.coste_fatiga>0&&(m.agotado||m.fatiga+a.coste_fatiga>(estadisticas(m).fatiga||0))?'Fatiga insuficiente.':undefined}));
 }
 export function usarObjeto(c:Combate,actorId:string,objetoId:string,efectoId:string,objetivoId:string,rng:RNG=dadoSeguro):Combate{
  const n=registrar(c,()=>{
@@ -2656,11 +2801,15 @@ export function usarObjeto(c:Combate,actorId:string,objetoId:string,efectoId:str
   const objetivo=n.miembros.find(v=>v.id===objetivoId);if(!objetivo||situacionCombatiente(objetivo)==='muerto')throw Error('Selecciona un objetivo vivo.');
   const slot=Object.entries(m.configuracion.equipamiento||{}).find(([,v])=>v.id===p.id)?.[0];
   const temporal='inventario-'+p.id;
-  if(!slot)(m.configuracion.habilidades||=[]).push({...p,id:temporal});
+  if(!slot)(m.configuracion.habilidades||=[]).push({...fuenteConNivel(m,p),id:temporal});
   const id=efectoId.startsWith('regla:')?`regla:${slot?'equipo:'+p.id:'hab:'+temporal}:${efectoId.slice(6)}`:slot?`equipo:${slot}:${efectoId}`:`hab:${temporal}:${efectoId}`;
   // Mismo presupuesto que cualquier acción: con varias principales no se pierde la siguiente, y las adicionales no gastan la principal.
   const resultado=actuarInterno(n,m.id,id,objetivoId,rng,false,undefined,false,[]),actor=resultado.miembros.find(v=>v.id===actorId)!;
   actor.configuracion.habilidades=actor.configuracion.habilidades?.filter(h=>h.id!==temporal);
+  if(!slot){
+   progresar(resultado,actor,'uso',objetoId);
+   if(efectoId.startsWith('regla:'))progresar(resultado,actor,'activar_regla',objetoId);
+  }
   if(p.consumible){
    actor.configuracion.reserva=actor.configuracion.reserva?.filter(v=>v.id!==p.id);
    actor.configuracion.consumidos=[...new Set([...(actor.configuracion.consumidos||[]),p.id!])];
@@ -2783,6 +2932,7 @@ export function incorporarInvocacion(c:Combate,actorId:string,habilidad:Fuente,p
   criatura.posicion=p;
   const a=n.miembros.find(m=>m.id===actorId)!;a.ph=phDisponibles(a)-ph;a.fatiga+=fatiga;if(fatiga)a.uso_fatiga=true;a.accion_usada=true;cerrarPrincipal(n,a);
   delete a.solicitud_invocacion;
+  if(equipada.id)progresar(n,a,'uso',equipada.id);
   criatura.invocacion={invocador:actorId,habilidad:habilidad.id!,restantes:duracion,...(apariencia?{apariencia}:{})};
   if(n.solicitud_invocacion?.actor===actorId)delete n.solicitud_invocacion;
   if(n.invocacion_rechazada?.actor===actorId)delete n.invocacion_rechazada;

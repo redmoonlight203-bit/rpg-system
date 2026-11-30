@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState,type ComponentType,type CSSProperties} from "react";
 import {ArrowLeft,Settings2} from "lucide-react";
 import {CODICES,arcanoDe,configuracionBase,resolverCodice,type Codice,type ConfiguracionCodices} from "../../lib/codices";
+import {aFormasHistoria,etapaVigenteLore} from '../../lib/evolucion';
 import {rangoDe} from "../../lib/cartas";
 import {imagenCreacion} from "../../lib/arte-creacion";
 import {useDialogo} from "../Dialogo";
@@ -46,10 +47,14 @@ export default function VistaCodice<T extends PiezaGaleria>({item,props,volver,a
   const {confirmar}=useDialogo();
   const presentacion=usePresentacion(item,props);
   const idTitulo=`cx-titulo-${item.id}`;
-  const [indiceForma,cambiarForma]=useState(0);
+  const [formaElegida,cambiarForma]=useState<{id:string;indice:number}|null>(null);
   useEffect(()=>{if(!vistaPrevia)document.getElementById(idTitulo)?.focus();},[idTitulo,vistaPrevia]);
-  const formas=item.formas_historia||[];
-  const forma=formas[indiceForma]||formas[0];
+  const etapas=item.linea_evolutiva?.etapas||[];
+  const vigente=etapaVigenteLore(item.linea_evolutiva)?.id;
+  const indiceVigente=Math.max(0,etapas.findIndex(e=>e.id===vigente));
+  const formas=etapas.length?aFormasHistoria(item.linea_evolutiva):item.formas_historia||[];
+  const indiceForma=formaElegida?.id===item.id?formaElegida.indice:indiceVigente;
+  const forma=formas[indiceForma]||formas[indiceVigente]||formas[0];
   const tipo=props.tipoDe(item);
   const monstruo=!!props.esMonstruo?.(item);
   const codice=codiceForzado||resolverCodice(item,tipo,monstruo,config);
@@ -75,8 +80,8 @@ export default function VistaCodice<T extends PiezaGaleria>({item,props,volver,a
     peligro:vistaPrevia?null:<ZonaPeligro ctx={base}/>,
     estado:<EstadoPresentacionAvisos p={presentacion}/>,
     formas:formas.length>0?<label className="cx-campo">Cambiar forma
-      <select className="cx-select" value={forma?formas.indexOf(forma):0} onChange={e=>cambiarForma(Number(e.target.value))}>
-        {formas.map((f,i)=><option key={i} value={i}>{f.nombre}</option>)}
+      <select className="cx-select" value={forma?formas.indexOf(forma):0} onChange={e=>cambiarForma({id:item.id,indice:Number(e.target.value)})}>
+        {formas.map((f,i)=><option key={i} value={i}>{f.nombre}{vigente&&i===indiceVigente?" · Lore actual":""}</option>)}
       </select>
     </label>:null,
     verComo:vistaPrevia?null:(onVerComo||onConfigurar)?<div className="cx-ajustes-codice">{onVerComo&&<label className="cx-campo cx-ver-como">Ver como

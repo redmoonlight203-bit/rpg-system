@@ -7,6 +7,7 @@ import IconoYugen from '../IconoYugen';
 import {AGREGABLES,AYUDA,type ContenidoNodo} from './Lienzo';
 import {ICONO_TIPO,NOMBRE_TIPO,etiquetaNodo,familiaDe,familiaNodo} from './NodoYunque';
 import type {Grafo,Nodo} from '../../lib/yunque-grafo';
+import {esNodoFicha} from '../../lib/yunque-ficha';
 import type {Operacion} from '../../lib/yunque-operaciones';
 
 type Props={grafo:Grafo;seleccion:string|null;onSeleccionar:(id:string|null)=>void;contenido:(n:Nodo)=>ContenidoNodo;operar:(o:Operacion)=>void;encendidos?:ReadonlySet<string>;nuevos?:ReadonlySet<string>;
@@ -20,9 +21,11 @@ const SECCIONES:Seccion[]=[
  {clave:'pasivas',titulo:'Pasivas',icono:'vida',de:n=>n.tipo==='pasiva'||!!n.pasivo},
  {clave:'vinculos',titulo:'Vínculos',icono:'anillo',de:n=>n.tipo==='vinculo'},
  {clave:'requisitos',titulo:'Requisitos',icono:'corona',de:n=>n.tipo==='requisitos'},
+ {clave:'ficha',titulo:'Ficha',icono:'libro',de:n=>esNodoFicha(n.id)},
 ];
 /** Sangría del bloque: módulos bajo su acción; condiciones y efectos según su anidamiento en la regla. */
 function nivel(n:Nodo):number{
+ if(esNodoFicha(n.id))return n.id.split(':').length-1;
  if(n.animacionContexto)return n.animacionContexto==='regla'?1:2;
  if(n.tipo==='si')return n.ruta.filter(k=>k==='condicion'||k==='condiciones').length;
  if(n.tipo==='entonces')return 2+n.ruta.filter(k=>k==='exito'||k==='fallo').length;
@@ -40,7 +43,7 @@ export default function VistaLista({grafo,seleccion,onSeleccionar,contenido,oper
  const operarBloque=useCallback((o:Operacion)=>ultimos.current.operar(o),[]);
  // Al elegir un nodo (índice, nodo recién creado), el bloque se trae a la vista.
  // Al montar no se desplaza (en un móvil la barra superior debe seguir a la vista): solo al cambiar la elección o crear nodos.
- const previa=useRef(seleccion);
+ const previa=useRef(seleccion==='nucleo'?seleccion:null);
  useEffect(()=>{
   const cambio=previa.current!==seleccion||!!nuevos?.size;previa.current=seleccion;
   if(!cambio||!seleccion)return;
@@ -67,7 +70,7 @@ const piezas=(c:ContenidoNodo)=>({icono:c.icono,pie:c.pie,editor:c.editor});
 type PropsBloque={n:Nodo;abierto:boolean;encendido:boolean;nuevo:boolean;guia?:string;icono?:string;pie?:ReactNode;editor?:ReactNode;onAlternar:(id:string)=>void;operar:(o:Operacion)=>void};
 const Bloque=memo(function Bloque({n,abierto,encendido,nuevo,guia,icono,pie,editor,onAlternar,operar}:PropsBloque){
  const familia=familiaNodo(n);
- const editable=n.tipo!=='nucleo';
+ const editable=n.tipo!=='nucleo'&&!esNodoFicha(n.id);
  const añadir=n.tipo==='nucleo'?[]:n.puertos.filter(p=>p.lado==='salida').flatMap(p=>p.acepta.filter(t=>p.id!=='animacion'&&AGREGABLES.includes(t)).map(t=>({t,puerto:p})));
  const panel=`yq-bloque-${n.id.replace(/[^a-zA-Z0-9_-]/g,'_')}`;
  return <li className={['yq-bloque',abierto&&'is-abierto',n.error&&'is-error',encendido&&'is-encendido',nuevo&&'is-nuevo'].filter(Boolean).join(' ')}

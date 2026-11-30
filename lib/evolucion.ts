@@ -112,7 +112,11 @@ export type TransicionEvolutiva={
  /** Encuentro de práctica: puede evolucionar ahí sin guardar nada. */
  nombre?:string;
 };
-export type LineaEvolutiva={version:1;inicial:string;etapas:EtapaEvolutiva[];transiciones:TransicionEvolutiva[]};
+export type LineaEvolutiva={version:1;inicial:string;actual_lore?:string;etapas:EtapaEvolutiva[];transiciones:TransicionEvolutiva[]};
+export function etapaVigenteLore(linea:LineaEvolutiva|null|undefined):EtapaEvolutiva|undefined{
+ const etapas=linea?.etapas;
+ return Array.isArray(etapas)?etapas.find(e=>e.id===linea?.actual_lore)||etapas.find(e=>e.id===linea?.inicial):undefined;
+}
 /** Hitos de una instancia: lo que el motor no puede deducir de la ficha (misiones, acontecimientos, derrotas…). */
 export type Hitos={misiones?:string[];eventos?:string[];derrotados?:Record<string,number>;energias?:Record<string,number>;nucleo?:Record<string,number>;salvaciones?:Record<string,number>;edad?:number;rutas_cerradas?:string[]};
 export type ContextoEvolucion={
@@ -205,6 +209,7 @@ export function validarLinea(l:LineaEvolutiva|null|undefined):string|null{
   if((e.reglas||[]).length>40)return `${e.nombre}: máximo 40 pasivas exclusivas.`;
  }
  if(!ids.has(l.inicial))return 'La etapa inicial no existe.';
+ if(l.actual_lore!==undefined&&!ids.has(l.actual_lore))return 'La etapa vigente en el lore no existe.';
  const pares=new Set<string>();
  for(const t of l.transiciones){
   if(!t.id||!ids.has(t.desde)||!ids.has(t.hasta))return 'Hay una conexión rota: apunta a una etapa que ya no existe.';

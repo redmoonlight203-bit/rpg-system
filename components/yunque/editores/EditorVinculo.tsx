@@ -3,6 +3,7 @@
 // y el editor de cada vínculo (qué es la creación enlazada, si la cumple, a qué hueco va y desenlazar).
 import {useState,type PointerEvent as PE} from 'react';
 import {Plus,Trash2,X} from 'lucide-react';
+import ProbabilidadEquipo from './ProbabilidadEquipo';
 import IconoYugen from '../../IconoYugen';
 import RetratoRaza from '../../RetratoRaza';
 import {Fichas} from '../Controles';
@@ -12,7 +13,7 @@ import {huecosCompatibles,nombreHueco,planMoverEquipo,type Enlazable} from '../.
 import type {Borrador} from '../../../lib/yunque-borrador';
 import type {Nodo} from '../../../lib/yunque-grafo';
 import type {Operacion} from '../../../lib/yunque-operaciones';
-import type {ContextoTaller,Creable} from '../contexto';
+import {esMonstruoB,type ContextoTaller,type Creable} from '../contexto';
 
 export type EnlazableVista=Enlazable&{icono?:string|null;clase?:string;imagen?:string};
 const ICONO_TIPO:Record<string,string>={objeto:'espada',titulo:'corona',habilidad:'fuego',pasiva:'escudo',personaje:'humano',otro:'yugen'};
@@ -91,6 +92,11 @@ export default function EditorVinculo({b,nodo,ctx,ejecutar,avisar,faltantes,onCr
   {efectos.length>0&&<ul className="yq-vinculo-efectos">{efectos.map(e=><li key={e.id}><IconoYugen id="rayo" size={13}/>{describirEfecto(e).resumen}</li>)}</ul>}
   {(c.reglas_pasivas||[]).length>0&&<p className="yq-nota">Pasivas: {(c.reglas_pasivas||[]).map(p=>p.nombre).join(', ')}.</p>}
   {fallos.length>0&&<p className="yq-vinculo-fallo" role="alert">No cumple: {fallos.join('; ')}</p>}
+  {slot&&esMonstruoB(b,ctx)&&<ProbabilidadEquipo valor={b.monstruo?.probabilidades_equipo?.[slot]} onChange={probabilidad=>{
+   const probabilidades_equipo={...b.monstruo?.probabilidades_equipo};
+   if(probabilidad===undefined)delete probabilidades_equipo[slot];else probabilidades_equipo[slot]=probabilidad;
+   ejecutar([{op:'fijar',ruta:['monstruo'],valor:{...b.monstruo,variantes:b.monstruo?.variantes||[],probabilidades_equipo}}]);
+  }}/>}
   {slot&&huecos.length>1&&<Fichas etiqueta="Hueco" opciones={huecos.map(h=>({valor:h,nombre:nombreHueco(h)}))} valor={slot} onChange={h=>{
    try{ejecutar(planMoverEquipo(b,slot,h,ctx.creaciones));}catch(e){avisar(e instanceof Error?e.message:'No se pudo mover.');}
   }}/>}

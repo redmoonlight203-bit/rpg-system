@@ -1,4 +1,6 @@
 "use client";
+import {asignarPoderCreado,nodoDeDestinoPoder,type DestinoPoder} from '../../../lib/yunque-ficha';
+import {validarNiveles} from "../../../lib/niveles-creaciones";
 import {aFormasHistoria,validarLinea} from "../../../lib/evolucion";
 import {errorPersonal} from "../../../lib/creaciones-personales";
 import {Cabecera} from "../../../components/layout/Cabecera";
@@ -18,7 +20,7 @@ import {atributosEfectivos,linaje,type CategoriaBase} from "../../../lib/estadis
 import {validarValoresForja} from "../../../lib/forja";
 import {SLOTS,tipoDe,subcategorias,clasificacionesPara,efectosDe,validarEfectos,validarEquipamiento} from "../../../lib/creacion";
 import {ForjaOperacion,ForjaInstancias} from "../../../components/ForjaOperacion";
-import {validarMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
+import {prepararConfiguracionMonstruo,validarMonstruo,type FuenteMonstruo} from "../../../lib/monstruos";
 import {validarArtefacto,normalizarArtefacto} from "../../../lib/artefactos";
 import GaleriaCreacion from "../../../components/GaleriaCreacion";
 import {evaluarInvocacion} from "../../../lib/invocaciones";
@@ -43,7 +45,8 @@ export default function Forja(){
  const [categorias,setCategorias]=useState<CategoriaBase[]>([]),[atributos,setAtributos]=useState<Atributo[]>([]),[creaciones,setCreaciones]=useState<Creacion[]>([]),[peticiones,setPeticiones]=useState<Peticion[]>([]);
  const [pestana,setPestana]=useState<"creacion"|"yunque">("creacion"),[b,setB]=useState<Borrador>(vacio),[cargando,setCargando]=useState(true),[guardando,setGuardando]=useState(false),[error,setError]=useState(""),[aviso,setAviso]=useState("");
  const [imagenProcesando,setImagenProcesando]=useState(false);
- const [padre,setPadre]=useState<{b:Borrador;tipo:"objeto"|"titulo"|"habilidad"|"pasiva";slot?:string}|null>(null);
+ const [padre,setPadre]=useState<{b:Borrador;tipo:"objeto"|"titulo"|"habilidad"|"pasiva";slot?:string;destino?:DestinoPoder}|null>(null);
+ const [retornoPoder,setRetornoPoder]=useState<DestinoPoder|null>(null);
  const [revision,setRevision]=useState(0),[preparados,setPreparados]=useState(false),[verPeticiones,setVerPeticiones]=useState(false);
  const [operacion,setOperacion]=useState<{item:Creacion;modo:"inventario"|"batalla"}|null>(null);const bloqueo=useRef(false);
  // Sesión del borrador: cambia cada vez que se empieza otro borrador (nuevo, editar, petición, pieza hija, «Monstruos»).
@@ -69,7 +72,7 @@ export default function Forja(){
  const ctxTaller=useMemo<ContextoTaller>(()=>({categorias,atributos,creaciones,naturalezas:naturalezasCatalogo,onProcesandoImagen:setImagenProcesando}),[categorias,atributos,creaciones,naturalezasCatalogo]);
  // Al entrar en «El yunque», el taller ocupa la ventana.
  useEffect(()=>{if(pestana==="yunque"&&!cargando)yunque.current?.scrollIntoView({block:"start"});},[pestana,cargando]);
- function desdeCreacion(f:Creacion):Borrador{return {linea:f.linea_evolutiva||null,huella:f.naturaleza_vinculo?.huella,personal_de:f.personal_de||"",formas:f.formas_historia||[],icono:f.icono||"",naturalezaVinculo:{...vinculoVacio(),...(f.naturaleza_vinculo||{})},ramaMonstruo:esMonstruo(categorias,f.tipo),monstruo:f.configuracion_monstruo||null,artefacto:f.configuracion_artefacto||null,invocacion:f.configuracion_invocacion||null,requisitos_uso:f.requisitos_uso||{},consumible:!!f.consumible,id:f.id,nombre:f.nombre,tipo:tipoDe(f,categorias),clasificacion:f.tipo,descripcion:f.descripcion||"",historia:f.historia||"",requisitos:f.requisitos||"",defectos:f.defectos||"",imagen:f.imagen_url||"",clase:f.clase||"D",malla:!!f.es_grupo||esMonstruo(categorias,f.tipo),nivelMaximo:f.nivel_maximo||20,slot:f.slot_tipo||"ninguno",stats:f.stats||{},rangos:f.stats_rango||{},efectos:efectosDe(f),pasivas:f.pasivas||[],reglas:f.reglas||[],reglas_pasivas:f.reglas_pasivas||[],habilidades:Array.isArray(f.habilidades)?f.habilidades.filter(h=>typeof h==="string"):[],equipamiento:f.equipamiento||{},alma:!!f.ligado_al_alma,venta:!!f.es_vendible,precio:f.precio_sugerido||""};}
+ function desdeCreacion(f:Creacion):Borrador{return {textosPoderes:f.textos_poderes||{},niveles:f.niveles_creacion||null,linea:f.linea_evolutiva||null,huella:f.naturaleza_vinculo?.huella,personal_de:f.personal_de||"",formas:f.formas_historia||[],icono:f.icono||"",naturalezaVinculo:{...vinculoVacio(),...(f.naturaleza_vinculo||{})},ramaMonstruo:esMonstruo(categorias,f.tipo),monstruo:f.configuracion_monstruo||null,artefacto:f.configuracion_artefacto||null,invocacion:f.configuracion_invocacion||null,requisitos_uso:f.requisitos_uso||{},consumible:!!f.consumible,id:f.id,nombre:f.nombre,tipo:tipoDe(f,categorias),clasificacion:f.tipo,descripcion:f.descripcion||"",historia:f.historia||"",requisitos:f.requisitos||"",defectos:f.defectos||"",imagen:f.imagen_url||"",clase:f.clase||"D",malla:!!f.es_grupo||esMonstruo(categorias,f.tipo),nivelMaximo:f.nivel_maximo||20,slot:f.slot_tipo||"ninguno",stats:f.stats||{},rangos:f.stats_rango||{},efectos:efectosDe(f),pasivas:f.pasivas||[],reglas:f.reglas||[],reglas_pasivas:f.reglas_pasivas||[],habilidades:Array.isArray(f.habilidades)?f.habilidades.filter(h=>typeof h==="string"):[],equipamiento:f.equipamiento||{},alma:!!f.ligado_al_alma,venta:!!f.es_vendible,precio:f.precio_sugerido||""};}
  // Conserva los cambios conectados al borrador mientras el usuario recorre el taller.
  const [reservas,setReservas]=useState<Record<string,Borrador>>({});
  const [ruta,setRuta]=useState<string[]>([]);
@@ -80,6 +83,7 @@ export default function Forja(){
  const actual=b.id||documento;
  function abrir(destino:string,borrador:Borrador,volver=false){
   if(guardando||imagenProcesando||padre)return;
+  setRetornoPoder(null);
   const baseActual=base.current;
   if(destino===actual){setPestana("yunque");return;}
   const conservar=b!==baseActual||mesa.has(actual);
@@ -113,8 +117,14 @@ export default function Forja(){
  const nombreAnterior=anterior&&(reservas[anterior]?.nombre||activas.find(c=>c.id===anterior)?.nombre||"borrador");
  function valoresBorrador(p:Borrador,medio=false){const s={...p.stats};for(const a of atributosEfectivos(categorias,atributos,p.clasificacion)){s[a.clave]=(p.malla||p.tipo==="personaje"&&esMonstruo(categorias,p.clasificacion))?(p.rangos[a.clave]?medio?(p.rangos[a.clave].min+p.rangos[a.clave].max)/2:p.rangos[a.clave].min:a.valor_defecto??0):p.stats[a.clave]??a.valor_defecto??0;}return s;}
  function faltantes(id:string,personaje=b){const item=creaciones.find(f=>f.id===id);return item?faltantesRequisitos(item.requisitos_uso,linaje(categorias,personaje.clasificacion).flatMap(c=>[c.clave,c.nombre]),{...valoresBorrador(personaje),nivel:(personaje.malla||esMonstruo(categorias,personaje.clasificacion))?personaje.nivelMaximo:1},personaje.habilidades):['Creación no disponible.'];}
- function crearDentro(tipo:"objeto"|"titulo"|"habilidad"|"pasiva",slot?:string){nuevaSesion();setCambiosPlantilla([]);setPadre({b:structuredClone(b),tipo,slot});const opciones=clasificacionesPara(tipo,categorias);const ranura=SLOTS.find(s=>s.clave===slot);setB({...vacio(),personal_de:b.tipo==='personaje'&&b.id?b.id:'',tipo,clasificacion:opciones.length===1?opciones[0].clave:'',slot:tipo==='titulo'?'titulo':ranura?.tipos[0]||'ninguno'});setError('');setAviso('');}
- function volverPadre(){if(padre){nuevaSesion();setCambiosPlantilla([]);setB(padre.b);setPadre(null);setError('');}}
+ function crearDentro(tipo:"objeto"|"titulo"|"habilidad"|"pasiva",slot?:string,destino?:DestinoPoder){
+  nuevaSesion();setCambiosPlantilla([]);setRetornoPoder(null);setPadre({b:structuredClone(b),tipo,slot,destino});
+  const opciones=clasificacionesPara(tipo,categorias),ranura=SLOTS.find(s=>s.clave===slot);
+  setB({...vacio(),personal_de:destino?.tipo!=='nivel'&&b.tipo==='personaje'&&b.id?b.id:'',tipo,
+    clasificacion:opciones.length===1?opciones[0].clave:'',slot:tipo==='titulo'?'titulo':ranura?.tipos[0]||'ninguno'});
+  setError('');setAviso('');
+ }
+ function volverPadre(){if(padre){nuevaSesion();setCambiosPlantilla([]);setB(padre.b);setRetornoPoder(padre.destino||null);setPadre(null);setError('');}}
  /**
   * Guarda el borrador en La creación. Resuelve `true` solo si la fila quedó guardada; si la validación o el
   * guardado fallan, deja el motivo en `error` y resuelve `false` (nunca rechaza).
@@ -125,7 +135,16 @@ export default function Forja(){
   if(bloqueo.current)return false;if(imagenProcesando)return falla("Espera a que termine de prepararse la imagen.");setError("");
   if(!b.nombre.trim()||!opcionesClasificacion.some(c=>c.clave===b.clasificacion))return falla("Escribe un nombre y selecciona una subcategoría. Puedes crearlas en Estadísticas.");
   if(padre&&b.tipo!==padre.tipo)return falla(`Esta creación es para ${padre.b.nombre||"el personaje"}: debe ser ${padre.tipo==="titulo"?"un título":padre.tipo==="objeto"?"un objeto":`una ${padre.tipo}`}.`);
-  const falloMonstruo=validarMonstruo(monstruo?b.monstruo:null,activas as FuenteMonstruo[]);if(falloMonstruo)return falla(falloMonstruo);
+  const niveles = monstruo || ['habilidad', 'pasiva', 'objeto'].includes(b.tipo) ? b.niveles : null;
+  if(niveles){
+   const fallo=validarNiveles(niveles,{monstruo,maximo:monstruo?b.nivelMaximo:100,acciones:b.efectos.map(e=>e.id),catalogo:activas,id:b.id});
+   if(fallo)return falla(fallo);
+  }
+  if(padre?.destino?.tipo==='etapa'&&padre.destino.campo==='transformaciones'&&!b.efectos.some(e=>!!e.transformacion))
+   return falla('Configura una transformación para asignar esta habilidad a la etapa.');
+  if(padre?.destino?.tipo==='nivel'&&(b.personal_de||b.alma))return falla('Un poder que se desbloquea por nivel debe ser general y sin vínculo al alma.');
+  const configMonstruo=monstruo?prepararConfiguracionMonstruo(b.monstruo,b.equipamiento):null;
+  const falloMonstruo=validarMonstruo(configMonstruo,activas as FuenteMonstruo[]);if(falloMonstruo)return falla(falloMonstruo);
   const falloArtefacto=b.tipo==="objeto"&&b.artefacto?validarArtefacto(b.artefacto):null;if(falloArtefacto)return falla(falloArtefacto);
   const stats={...b.stats},rangos={...b.rangos};for(const a of disponibles){if(!(a.clave in stats))stats[a.clave]=a.valor_defecto??0;if(!(a.clave in rangos))rangos[a.clave]={min:a.valor_defecto??0,max:a.valor_defecto??0};}
   if(["objeto","habilidad"].includes(b.tipo))for(const clave of tecnicos){delete stats[clave];delete rangos[clave];}
@@ -143,7 +162,8 @@ export default function Forja(){
   try{
    if(b.tipo==="personaje" && !b.linea && b.formas.some(f=>!f.nombre.trim()||validarPortada(f.imagen)))throw Error("Revisa el nombre y la imagen de cada forma.");
    const errorLinea=b.tipo==="personaje"?validarLinea(b.linea):null;if(errorLinea)throw Error("Evolución y legado: "+errorLinea);
-   const payload={...(b.personal_de||creaciones.some(c=>"personal_de" in c)?{personal_de:b.tipo==="personaje"?null:b.personal_de||null}:{}),formas_historia:b.tipo==="personaje"?(b.linea?aFormasHistoria(b.linea):b.formas):[],...(b.linea||creaciones.some(c=>"linea_evolutiva" in c)?{linea_evolutiva:b.tipo==="personaje"?b.linea||null:null}:{}),icono:b.icono||null,naturaleza_vinculo:serializarVinculoNaturaleza(b),configuracion_monstruo:monstruo?b.monstruo:null,...(b.artefacto||creaciones.some(c=>"configuracion_artefacto" in c)?{configuracion_artefacto:b.tipo==="objeto"&&b.artefacto?normalizarArtefacto(b.artefacto):null}:{}),configuracion_invocacion:b.tipo==="habilidad"?b.invocacion:null,requisitos_uso:b.requisitos_uso,consumible:b.tipo==="objeto"&&b.consumible,nombre:b.nombre.trim(),tipo:b.clasificacion,tipo_creacion:b.tipo,descripcion:b.descripcion,historia:b.historia,requisitos:b.requisitos,defectos:b.defectos,imagen_url:b.imagen,es_grupo:mallaActiva,nivel_maximo:b.nivelMaximo,slot_tipo:b.tipo==="objeto"?b.slot:b.tipo==="titulo"?"titulo":"ninguno",stats:mallaActiva?{}:stats,stats_rango:mallaActiva?rangos:{},configuracion_dados:b.efectos,habilidades:b.tipo==="personaje"?b.habilidades:[],pasivas:b.tipo==="personaje"?b.pasivas:[],reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,equipamiento:b.tipo==="personaje"?b.equipamiento:{},ligado_al_alma:b.alma,es_vendible:b.venta,precio_sugerido:b.venta?b.precio:null,ubicacion:b.venta?"mercado":"forja"};
+   const textos=Object.fromEntries(Object.entries(b.textosPoderes||{}).map(([id,t])=>[id,t.trim()]).filter(([,t])=>t));
+   const payload={...(Object.keys(textos).length||creaciones.some(c=>"textos_poderes" in c)?{textos_poderes:textos}:{}),...(niveles||creaciones.some(c=>"niveles_creacion" in c)?{niveles_creacion:niveles||null}:{}),...(b.personal_de||creaciones.some(c=>"personal_de" in c)?{personal_de:b.tipo==="personaje"?null:b.personal_de||null}:{}),formas_historia:b.tipo==="personaje"?(b.linea?aFormasHistoria(b.linea):b.formas):[],...(b.linea||creaciones.some(c=>"linea_evolutiva" in c)?{linea_evolutiva:b.tipo==="personaje"?b.linea||null:null}:{}),icono:b.icono||null,naturaleza_vinculo:serializarVinculoNaturaleza(b),configuracion_monstruo:configMonstruo,...(b.artefacto||creaciones.some(c=>"configuracion_artefacto" in c)?{configuracion_artefacto:b.tipo==="objeto"&&b.artefacto?normalizarArtefacto(b.artefacto):null}:{}),configuracion_invocacion:b.tipo==="habilidad"?b.invocacion:null,requisitos_uso:b.requisitos_uso,consumible:b.tipo==="objeto"&&b.consumible,nombre:b.nombre.trim(),tipo:b.clasificacion,tipo_creacion:b.tipo,descripcion:b.descripcion,historia:b.historia,requisitos:b.requisitos,defectos:b.defectos,imagen_url:b.imagen,es_grupo:mallaActiva,nivel_maximo:b.nivelMaximo,slot_tipo:b.tipo==="objeto"?b.slot:b.tipo==="titulo"?"titulo":"ninguno",stats:mallaActiva?{}:stats,stats_rango:mallaActiva?rangos:{},configuracion_dados:b.efectos,habilidades:b.tipo==="personaje"?b.habilidades:[],pasivas:b.tipo==="personaje"?b.pasivas:[],reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,equipamiento:b.tipo==="personaje"?b.equipamiento:{},ligado_al_alma:b.alma,es_vendible:b.venta,precio_sugerido:b.venta?b.precio:null,ubicacion:b.venta?"mercado":"forja"};
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("Inicia sesión para guardar.");
    const resultado=await clasificarForja(session.access_token,{tipo:b.tipo,clasificacion:b.clasificacion,stats:valoresBorrador(b,true),efectos:payload.configuracion_dados,reglas:b.reglas,reglas_pasivas:b.reglas_pasivas,habilidades:payload.habilidades,pasivas:payload.pasivas,equipamiento:payload.equipamiento,slot:b.slot,consumible:b.consumible,id:b.id,nombre:b.nombre});
@@ -151,9 +171,22 @@ export default function Forja(){
    const r=b.id?await supabase.from("forja_maestra").update(clasificado).eq("id",b.id).select("*").single():await supabase.from("forja_maestra").insert({...clasificado,estado:"aprobado",creador_id:b.peticion?.user_id||null}).select("*").single();
    if(r.error)throw new Error(r.error.message);if(!r.data)throw new Error("No se confirmó el guardado.");
    if(b.peticion){const p=await supabase.from("creaciones_forja").update({estado:"aprobada"}).eq("id",b.peticion.id);if(p.error)setAviso("La creación se guardó, pero no se pudo marcar la petición como aprobada.");else setAviso("Creación y petición guardadas.");}else setAviso("Creación guardada. Las copias existentes conservan sus valores.");
-   if(padre){const vuelta=structuredClone(padre.b),id=r.data.id as string;
-    if(padre.tipo==='habilidad')vuelta.habilidades=[...new Set([...vuelta.habilidades,id])];else if(padre.tipo==='pasiva')vuelta.pasivas=[...new Set([...vuelta.pasivas,id])];else {const slot=padre.slot||SLOTS.find(s=>s.tipos.includes(b.slot)&&!vuelta.equipamiento[s.clave]&&(b.slot!=='dos_manos'||(!vuelta.equipamiento.mano_der&&!vuelta.equipamiento.mano_izq)))?.clave;if(slot){vuelta.equipamiento[slot]=id;if(b.slot==='dos_manos')delete vuelta.equipamiento[slot==='mano_der'?'mano_izq':'mano_der'];}}
-    setB(vuelta);setPadre(null);setPestana('yunque');setAviso(vuelta.habilidades.includes(id)||vuelta.pasivas.includes(id)||Object.values(vuelta.equipamiento).includes(id)?'Creación guardada y asignada al personaje.':'Creación guardada. Ya está disponible en la colección para asignarla.');
+   if(padre){
+    let vuelta=structuredClone(padre.b);
+    const id=r.data.id as string;
+    let asignada=false;
+    if(padre.tipo==='habilidad'||padre.tipo==='pasiva'){
+     vuelta=asignarPoderCreado(vuelta,padre.tipo,id,padre.destino);
+     asignada=true;
+    }else{
+     const slot=padre.slot||SLOTS.find(s=>s.tipos.includes(b.slot)&&!vuelta.equipamiento[s.clave]&&(b.slot!=='dos_manos'||(!vuelta.equipamiento.mano_der&&!vuelta.equipamiento.mano_izq)))?.clave;
+     if(slot){
+      vuelta.equipamiento[slot]=id;asignada=true;
+      if(b.slot==='dos_manos')delete vuelta.equipamiento[slot==='mano_der'?'mano_izq':'mano_der'];
+     }
+    }
+    setB(vuelta);setRetornoPoder(padre.destino||null);setPadre(null);setPestana('yunque');
+    setAviso(asignada?'Creación guardada y asignada al destino.':'Creación guardada. Ya está disponible en la colección para asignarla.');
    }else if(sesion.current===sesionGuardada){const id=r.data.id as string;const guardado={...b,id};base.current=guardado;setB(actual=>actual===b?guardado:{...actual,id});}
    await cargar(false);
    return true;
@@ -204,7 +237,7 @@ export default function Forja(){
    <optgroup label="Borradores abiertos">{Object.entries(reservas).filter(([,v])=>!v.id).map(([id,v])=><option key={id} value={id}>{v.nombre||"Sin nombre"} · {v.tipo}</option>)}</optgroup>
    {b.tipo==="personaje"&&<optgroup label="Asociadas al personaje">{activas.filter(asociada).map(f=><option key={f.id} value={f.id}>{f.nombre}</option>)}</optgroup>}
    <optgroup label="Otras creaciones">{activas.filter(f=>f.id!==b.id&&!asociada(f)).map(f=><option key={f.id} value={f.id}>{f.nombre} · {tipoDe(f,categorias)}</option>)}</optgroup>
-  </select></>} onNuevo={nuevo} onEditarVinculo={cambiar} b={b} setB={setB} ctx={ctxTaller} onGuardar={guardar} guardando={guardando||imagenProcesando} error={error} crearDentro={crearDentro} hijo={!!padre} onNuevaSesion={nuevaSesion}/></LimiteYunque>
+  </select></>} onNuevo={nuevo} onEditarVinculo={cambiar} b={b} setB={setB} ctx={ctxTaller} onGuardar={guardar} guardando={guardando||imagenProcesando} error={error} crearDentro={crearDentro} regreso={padre?null:retornoPoder} nodoInicial={!padre&&retornoPoder?nodoDeDestinoPoder(retornoPoder):undefined} hijo={!!padre} onNuevaSesion={nuevaSesion}/></LimiteYunque>
  </div>}
  <NavyCompanera activo={pestana==="yunque"} contexto={{nombre:b.nombre,tipo:b.tipo,clasificacion:b.clasificacion,descripcion:b.descripcion,efectos:b.efectos.length,reglas:b.reglas.length,pasivas:b.reglas_pasivas.length,requisitos:Object.keys(b.requisitos_uso||{}).length>0,guardando}}/>
  </div></main>;

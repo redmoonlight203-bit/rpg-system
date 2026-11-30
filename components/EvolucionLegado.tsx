@@ -1,4 +1,6 @@
 "use client";
+import type {DestinoPoder} from '../lib/yunque-ficha';
+import {etapaVigenteLore} from '../lib/evolucion';
 // Evolución y legado: etapas de vida, evoluciones y su árbol, editados como en un RPG (sin JSON).
 // Se usa en la Forja (plantilla) y en la ficha del GM (instancia). La transformación temporal sigue en sus habilidades.
 import './evolucion.css';
@@ -20,7 +22,10 @@ import {
 export type OpcionCatalogo={id:string;nombre:string;tipo_creacion?:string;imagen_url?:string;descripcion?:string;clase?:string;slot_tipo?:string;configuracion_dados?:{efecto?:string}[]};
 type Atributo={clave:string;etiqueta:string};
 export type InstanciaEvolucion={etapa_actual:string;historial:RegistroEtapa[];hitos:Hitos};
+type CampoPoder=Extract<DestinoPoder,{tipo:'etapa'}>['campo'];
 type Props={
+ etapaSeleccionada?:string;
+ onCrearPoder?:(id:string,campo:CampoPoder)=>void;
  linea:LineaEvolutiva|null;
  onChange:(l:LineaEvolutiva|null)=>void;
  catalogo:OpcionCatalogo[];
@@ -46,9 +51,9 @@ function Retrato({e,clase=''}:{e:Pick<EtapaEvolutiva,'nombre'|'retrato'>;clase?:
 const subtitulo=(e:EtapaEvolutiva)=>[TIPOS_FORMA[e.tipo].nombre,e.edad!==undefined?`${e.edad} ${e.edad===1?'año':'años'}`:'',e.acontecimiento?.capitulo||''].filter(Boolean).join(' · ');
 
 export default function EvolucionLegado(props:Props){
- const {linea,onChange,catalogo,atributos,statsBase,nombre,formasAntiguas,instancia,onAplicar,claseEtapa,ocupado}=props;
+ const {linea,onChange,catalogo,atributos,statsBase,nombre,formasAntiguas,instancia,onAplicar,claseEtapa,ocupado,etapaSeleccionada,onCrearPoder}=props;
  const [vista,setVista]=useState<Vista>('tiempo');
- const [sel,setSel]=useState<string|null>(null);
+ const [sel,setSel]=useState<string|null>(etapaSeleccionada||null);
  const [selT,setSelT]=useState<string|null>(null);
  const error=useMemo(()=>validarLinea(linea),[linea]);
  if(!linea){
@@ -67,11 +72,11 @@ export default function EvolucionLegado(props:Props){
  const etapa=l.etapas.find(e=>e.id===sel)||null;
  const transicion=l.transiciones.find(t=>t.id===selT)||null;
  const vividas=new Set(instancia?.historial.map(h=>h.etapa_id)||[]);
- const actual=instancia?.etapa_actual??l.inicial;
+ const actual=instancia?.etapa_actual??etapaVigenteLore(l)?.id??l.inicial;
  const cambiarEtapa=(e:EtapaEvolutiva)=>onChange({...l,etapas:l.etapas.map(x=>x.id===e.id?e:x)});
  const cambiarT=(t:TransicionEvolutiva)=>onChange({...l,transiciones:l.transiciones.map(x=>x.id===t.id?t:x)});
  const eliminarEtapa=(id:string)=>{
-  if(id===l.inicial||id===instancia?.etapa_actual||vividas.has(id))return;
+  if(id===l.inicial||id===actual||vividas.has(id))return;
   onChange({...l,etapas:l.etapas.filter(e=>e.id!==id),transiciones:l.transiciones.filter(t=>t.desde!==id&&t.hasta!==id)});setSel(null);
  };
  const crearDesde=(id:string)=>{const r=crearEtapaDesde(l,id);onChange(r.linea);setSel(r.etapa.id);setSelT(null);};
@@ -88,6 +93,14 @@ export default function EvolucionLegado(props:Props){
     {([['tiempo','Línea temporal'],['arbol','Árbol evolutivo'],['comparar','Comparador']] as const).map(([v,t])=><button key={v} type="button" aria-pressed={vista===v} onClick={()=>setVista(v)}>{t}</button>)}
    </div>
   </div>
+  {!instancia&&<div className="evo-lore">
+   <Retrato e={etapaDe(l,actual)}/>
+   <label><span>Etapa vigente en el lore</span>
+    <select value={actual} onChange={e=>onChange({...l,actual_lore:e.target.value})}>
+     {l.etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}{e.edad!==undefined?` · ${e.edad} años`:''}</option>)}
+    </select>
+   </label>
+  </div>}
   {error&&<p role="alert" className="evo-aviso">{error}</p>}
   {vista==='tiempo'&&<LineaTemporal linea={l} actual={actual} vividas={vividas} sel={sel} onSel={id=>{setSel(id);setSelT(null);}}/>}
   {vista==='arbol'&&<ArbolEvolutivo linea={l} actual={actual} vividas={vividas} cerradas={instancia?.hitos.rutas_cerradas||[]} sel={sel} selT={selT}
@@ -108,8 +121,10 @@ export default function EvolucionLegado(props:Props){
    </div>)}
   </div>}
   {etapa&&<EditorEtapa key={etapa.id} etapa={etapa} linea={l} catalogo={catalogo} atributos={atributos} vivida={vividas.has(etapa.id)&&etapa.id!==instancia?.etapa_actual}
-    onChange={cambiarEtapa} onEliminar={()=>eliminarEtapa(etapa.id)} bloqueoEliminar={etapa.id===l.inicial||etapa.id===instancia?.etapa_actual||vividas.has(etapa.id)}
-    onInicial={()=>onChange({...l,inicial:etapa.id})} claseEtapa={claseEtapa}/>}
+    onChange={cambiarEtapa} onEliminar={()=>eliminarEtapa(etapa.id)} bloqueoEliminar={etapa.id===l.inicial||etapa.id===actual||vividas.has(etapa.id)}
+    onInicial={()=>onChange({...l,inicial:etapa.id})} claseEtapa={claseEtapa}
+    abrirPoderes={etapa.id===etapaSeleccionada}
+    crearPoder={onCrearPoder?campo=>onCrearPoder(etapa.id,campo):undefined}/>}
   {transicion&&<EditorTransicion key={transicion.id} t={transicion} linea={l} catalogo={catalogo} atributos={atributos} onChange={cambiarT}
     onEliminar={()=>{onChange({...l,transiciones:l.transiciones.filter(x=>x.id!==transicion.id)});setSelT(null);}}/>}
   <p className="evo-nota">Las etapas ya vividas guardan su propia copia en el historial: cambiar aquí una estadística no altera el pasado. En la Forja se configura la plantilla; cada personaje o criatura evoluciona sobre su propia copia.</p>
@@ -195,7 +210,7 @@ export function Comparador({linea,catalogo,atributos}:{linea:LineaEvolutiva;cata
  </div>;
 }
 
-function EditorEtapa({etapa,linea,catalogo,atributos,vivida,onChange,onEliminar,bloqueoEliminar,onInicial,claseEtapa}:{etapa:EtapaEvolutiva;linea:LineaEvolutiva;catalogo:OpcionCatalogo[];atributos:Atributo[];vivida:boolean;onChange:(e:EtapaEvolutiva)=>void;onEliminar:()=>void;bloqueoEliminar:boolean;onInicial:()=>void;claseEtapa?:Props['claseEtapa']}){
+function EditorEtapa({etapa,linea,catalogo,atributos,vivida,onChange,onEliminar,bloqueoEliminar,onInicial,claseEtapa,abrirPoderes,crearPoder}:{etapa:EtapaEvolutiva;linea:LineaEvolutiva;catalogo:OpcionCatalogo[];atributos:Atributo[];vivida:boolean;onChange:(e:EtapaEvolutiva)=>void;onEliminar:()=>void;bloqueoEliminar:boolean;onInicial:()=>void;claseEtapa?:Props['claseEtapa'];abrirPoderes?:boolean;crearPoder?:(campo:CampoPoder)=>void}){
  const [subiendo,setSubiendo]=useState<'retrato'|'sprite'|null>(null);
  const [errorImagen,setErrorImagen]=useState('');
  const [nuevo,setNuevo]=useState('');
@@ -240,12 +255,15 @@ function EditorEtapa({etapa,linea,catalogo,atributos,vivida,onChange,onEliminar,
    {Object.entries(etapa.recursos||{}).map(([k,v])=><div key={k} className="evo-req-fila"><span>{k}</span><input type="number" min={0} value={v} aria-label={`Máximo de ${k}`} onChange={e=>onChange({...etapa,recursos:{...etapa.recursos,[k]:Number(e.target.value)}})}/><button type="button" className="evo-boton" onClick={()=>{const r={...etapa.recursos};delete r[k];onChange({...etapa,recursos:r});}}>Quitar</button></div>)}
    <div className="evo-req-fila"><input placeholder="núcleo, energía lunar…" value={nuevo} onChange={e=>setNuevo(e.target.value)}/><button type="button" className="evo-boton" disabled={!/^[a-z_][a-z0-9_]{0,63}$/.test(nuevo)} onClick={()=>{onChange({...etapa,recursos:{...etapa.recursos,[nuevo]:0}});setNuevo('');}}>+ Recurso</button></div>
   </details>
-  <details><summary><b>Poderes</b> · {habilidadesEtapa(etapa).length} habilidades · {etapa.pasivas.length} pasivas</summary>
-   <SelectorCreacionVisual nombre="Habilidades" items={de('habilidad')} value={etapa.habilidades} onChange={habilidades=>onChange({...etapa,habilidades})}/>
-   <SelectorCreacionVisual nombre="Habilidades naturales" items={de('habilidad')} value={etapa.habilidades_naturales||[]} onChange={v=>onChange({...etapa,habilidades_naturales:v})}/>
-   <SelectorCreacionVisual nombre="MAGIA" items={de('habilidad')} value={etapa.magia||[]} onChange={v=>onChange({...etapa,magia:v})}/>
-   <SelectorCreacionVisual nombre="Pasivas" items={de('pasiva')} value={etapa.pasivas} onChange={pasivas=>onChange({...etapa,pasivas})}/>
-   <SelectorCreacionVisual nombre="Transformaciones disponibles en esta etapa" items={transformaciones} value={etapa.transformaciones||[]} onChange={v=>onChange({...etapa,transformaciones:v})}/>
+  <details open={abrirPoderes||undefined}><summary><b>Poderes</b> · {habilidadesEtapa(etapa).length} habilidades · {etapa.pasivas.length} pasivas</summary>
+   {([['habilidades','Habilidades'],['habilidades_naturales','Habilidades naturales'],['magia','Magia'],['pasivas','Pasivas'],
+       ['transformaciones','Transformaciones disponibles en esta etapa']] as const).map(([campo,nombre])=>{
+    const tipo=campo==='pasivas'?'pasiva':'habilidad';
+    return <SelectorCreacionVisual key={campo} nombre={nombre}
+      items={campo==='transformaciones'?transformaciones:de(tipo)} value={etapa[campo]||[]}
+      maximo={60} onChange={ids=>onChange({...etapa,[campo]:ids})}
+      onCrear={crearPoder?()=>crearPoder(campo):undefined} textoCrear={`Crear ${tipo}`}/>;
+   })}
   </details>
   <details><summary><b>Pasivas exclusivas de la etapa</b> · {etapa.reglas?.length||0}</summary><EditorReglas atributos={atributos} value={etapa.reglas||[]} onChange={reglas=>onChange({...etapa,reglas})}/></details>
   <details><summary><b>Resistencias e inmunidades</b> · {etapa.inmunidades?.length||0}</summary><EditorDefensas valor={etapa.inmunidades||[]} porTurnos={false} onChange={inmunidades=>onChange({...etapa,inmunidades})}/></details>
