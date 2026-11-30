@@ -1,0 +1,723 @@
+{
+ "generado": "2026-11-30",
+ "formas": {
+  "id": "eeab1125-5201-40af-84cc-000000000001",
+  "nombre": "Formas de Nebulización",
+  "descripcion": "Técnicas del Núcleo nublear; todas gastan la reserva de PH del núcleo, nunca la del lanzador.\n\nNubes: cada banco queda en el tablero. Dentro, tus aliados tienen +2 a la salvación; los enemigos sufren −2 (bajas), −3 (medias) o −4 (altas) al impacto. Al disiparse, los enemigos que sigan dentro tiran salvación o quedan cegados.\n\nCumulonimbus: tormenta que cuesta 1 PH por turno. Como acción adicional el núcleo gasta 1 PH para ganar 1 carga (máx. 3). Lluvia y viento cuestan 1 carga, granizo 2 y rayo 3.\n\nDensidad: al atacar puedes pagar PH extra para añadir +1d4 a +1d10 de daño.",
+  "configuracion_dados": [
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Nubes bajas",
+    "duracion": 0,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000114",
+    "nombre": "Estratos · banco de nubes",
+    "grupo_barra": "Nubes bajas",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "imagen": "/vfx/foundry/dust-puff-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cuadrado",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "todos"
+    },
+    "zona": {
+     "id": "nubes_bajas",
+     "nombre": "Nubes bajas",
+     "color": "blanco",
+     "aspecto": "nube",
+     "duracion": 3,
+     "max_activas": 2,
+     "aliados": {
+      "salvacion": 2
+     },
+     "enemigos": {
+      "bono_impacto": -2
+     },
+     "al_disiparse": {
+      "afecta": "enemigos",
+      "estado": "ciego",
+      "salvacion": {
+       "cd": 12,
+       "atributo": "salvacion"
+      }
+     },
+     "descripcion": "Percepción de masa y movimiento libre del lanzador dentro de la nube.",
+     "solo_zona": true
+    },
+    "descripcion": "Extiende un banco de nubes bajas de 3×3 casillas durante 3 turnos."
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Manto de estratos",
+    "duracion": 2,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000101",
+    "nombre": "Estratos · manto",
+    "grupo_barra": "Nubes bajas",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "bonos_estado": {
+     "armadura": 2
+    },
+    "imagen": "/vfx/foundry/dust-puff-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 5,
+     "tamano": 0,
+     "afecta": "aliados"
+    }
+   },
+   {
+    "cantidad": 1,
+    "caras": 6,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000102",
+    "nombre": "Cúmulos · ariete",
+    "grupo_barra": "Nubes bajas",
+    "efecto": "dano",
+    "imagen": "/vfx/foundry/bubble-burst-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 5,
+     "tamano": 0,
+     "afecta": "enemigos"
+    }
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Parapeto nublear",
+    "duracion": 2,
+    "coste_ph": 2,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000103",
+    "nombre": "Estratocúmulos · parapeto",
+    "grupo_barra": "Nubes bajas",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "bonos_estado": {
+     "armadura": 4
+    },
+    "imagen": "/vfx/foundry/ice-wall-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 5,
+     "tamano": 0,
+     "afecta": "aliados"
+    }
+   },
+   {
+    "cantidad": 1,
+    "caras": 6,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 2,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000105",
+    "nombre": "Altoestratos · velo grueso",
+    "grupo_barra": "Nubes medias",
+    "efecto": "dano",
+    "salvacion": {
+     "cd": 13,
+     "atributo": "salvacion",
+     "exito": "mitad"
+    },
+    "imagen": "/vfx/foundry/poison-cloud-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cuadrado",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "enemigos"
+    },
+    "zona": {
+     "id": "nubes_medias",
+     "nombre": "Nubes medias",
+     "color": "gris",
+     "aspecto": "nube",
+     "duracion": 2,
+     "max_activas": 1,
+     "aliados": {
+      "salvacion": 2
+     },
+     "enemigos": {
+      "bono_impacto": -3
+     },
+     "al_disiparse": {
+      "afecta": "enemigos",
+      "estado": "ciego",
+      "salvacion": {
+       "cd": 13,
+       "atributo": "salvacion"
+      }
+     }
+    },
+    "descripcion": "Golpea el área y deja nubes medias: los enemigos dentro tienen −3 al impacto."
+   },
+   {
+    "cantidad": 2,
+    "caras": 6,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 2,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000104",
+    "nombre": "Altocúmulos · proyectiles",
+    "grupo_barra": "Nubes medias",
+    "efecto": "dano",
+    "rafaga": true,
+    "animacion": "proyectil",
+    "imagen": "/vfx/foundry/magic-missile-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 5,
+     "tamano": 0,
+     "afecta": "enemigos"
+    }
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Mojado",
+    "duracion": 2,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000106",
+    "nombre": "Nimboestratos · lluvia",
+    "grupo_barra": "Nubes medias",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "estado_def": {
+     "id": "mojado",
+     "nombre": "Mojado",
+     "icono": "agua",
+     "origen": "agua",
+     "categoria": "elemental",
+     "duracion": {
+      "tipo": "turnos",
+      "turnos": 2
+     },
+     "efectos": [
+      {
+       "tipo": "vulnerabilidad_elemental",
+       "consume": true,
+       "reacciones": [
+        {
+         "nombre": "Conducción",
+         "elemento": "electricidad",
+         "multiplicador": 2
+        }
+       ]
+      }
+     ]
+    },
+    "imagen": "/vfx/foundry/thunder-cloud-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 5,
+     "tamano": 0,
+     "afecta": "enemigos"
+    }
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Nubes altas",
+    "duracion": 0,
+    "coste_ph": 2,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000109",
+    "nombre": "Cirroestratos · velo helado",
+    "grupo_barra": "Nubes altas",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "imagen": "/vfx/foundry/frozen-chill-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cuadrado",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "todos"
+    },
+    "zona": {
+     "id": "nubes_altas",
+     "nombre": "Nubes altas",
+     "color": "azul",
+     "aspecto": "nube",
+     "duracion": 2,
+     "max_activas": 1,
+     "aliados": {
+      "salvacion": 2
+     },
+     "enemigos": {
+      "bono_impacto": -4
+     },
+     "al_disiparse": {
+      "afecta": "enemigos",
+      "estado": "ciego",
+      "salvacion": {
+       "cd": 14,
+       "atributo": "salvacion"
+      }
+     },
+     "solo_zona": true
+    },
+    "descripcion": "Halos de luz que refractan: los enemigos dentro tienen −4 al impacto."
+   },
+   {
+    "cantidad": 1,
+    "caras": 10,
+    "modificador": 0,
+    "tipo_dano": "cortante",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000107",
+    "nombre": "Cirros · látigo",
+    "grupo_barra": "Nubes altas",
+    "efecto": "dano",
+    "imagen": "/vfx/foundry/frost-breath-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 3,
+     "tamano": 0,
+     "afecta": "enemigos"
+    }
+   },
+   {
+    "cantidad": 1,
+    "caras": 8,
+    "modificador": 0,
+    "tipo_dano": "hielo",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 2,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000108",
+    "nombre": "Cirrocúmulos · esquirlas",
+    "grupo_barra": "Nubes altas",
+    "efecto": "dano",
+    "elemento": "hielo",
+    "imagen": "/vfx/foundry/ice-shard-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "linea",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "enemigos"
+    }
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Cumulonimbus",
+    "duracion": 0,
+    "coste_ph": 3,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000110",
+    "nombre": "Formar cumulonimbus",
+    "grupo_barra": "Cumulonimbus",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "imagen": "/vfx/foundry/thunder-cloud-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cuadrado",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "todos"
+    },
+    "zona": {
+     "id": "cumulonimbus",
+     "nombre": "Cumulonimbus",
+     "color": "violeta",
+     "aspecto": "tormenta",
+     "duracion": 4,
+     "mantenimiento_ph": 1,
+     "max_activas": 1,
+     "aliados": {
+      "salvacion": 2
+     },
+     "enemigos": {
+      "bono_impacto": -3
+     },
+     "descripcion": "Tormenta con tres secciones (alta, media y baja). Cuesta 1 PH del núcleo por turno.",
+     "solo_zona": true
+    },
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": 1
+    },
+    "descripcion": "Forma la tormenta (nace con 1 carga). Mientras exista, el núcleo puede cargarla y gastar cargas."
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Tormenta cargada",
+    "duracion": 1,
+    "coste_ph": 1,
+    "naturaleza": "magica",
+    "id": "eeab1125-5201-40af-84cc-000000000115",
+    "nombre": "Cargar tormenta",
+    "grupo_barra": "Cumulonimbus",
+    "presupuesto": "adicional",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "requiere_zona": "cumulonimbus",
+    "imagen": "/vfx/foundry/electrified-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 0,
+     "tamano": 0,
+     "afecta": "yo"
+    },
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": 1
+    },
+    "descripcion": "Acción adicional: el núcleo gasta 1 PH y la tormenta gana 1 carga (máximo 3)."
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Mojado",
+    "duracion": 2,
+    "coste_ph": 0,
+    "naturaleza": "automatica",
+    "id": "eeab1125-5201-40af-84cc-000000000116",
+    "nombre": "Tormenta · lluvia",
+    "grupo_barra": "Cumulonimbus",
+    "requiere_zona": "cumulonimbus",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "estado_def": {
+     "id": "mojado",
+     "nombre": "Mojado",
+     "icono": "agua",
+     "origen": "agua",
+     "categoria": "elemental",
+     "duracion": {
+      "tipo": "turnos",
+      "turnos": 2
+     },
+     "efectos": [
+      {
+       "tipo": "vulnerabilidad_elemental",
+       "consume": true,
+       "reacciones": [
+        {
+         "nombre": "Conducción",
+         "elemento": "electricidad",
+         "multiplicador": 2
+        }
+       ]
+      }
+     ]
+    },
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": -1
+    },
+    "imagen": "/vfx/foundry/thunder-cloud-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cruz",
+     "alcance": 5,
+     "tamano": 1,
+     "afecta": "enemigos"
+    },
+    "descripcion": "1 carga: empapa (el rayo hace el doble)."
+   },
+   {
+    "cantidad": 1,
+    "caras": 8,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 0,
+    "naturaleza": "automatica",
+    "id": "eeab1125-5201-40af-84cc-000000000111",
+    "nombre": "Tormenta · viento caliente y frío",
+    "grupo_barra": "Cumulonimbus",
+    "requiere_zona": "cumulonimbus",
+    "efecto": "dano",
+    "salvacion": {
+     "cd": 13,
+     "atributo": "salvacion",
+     "exito": "anula"
+    },
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": -1
+    },
+    "imagen": "/vfx/foundry/leaf-storm-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "linea",
+     "alcance": 5,
+     "tamano": 3,
+     "afecta": "enemigos",
+     "desplazamiento": {
+      "tipo": "empujar",
+      "cuando": "fallo_salvacion",
+      "casillas": 3
+     }
+    },
+    "descripcion": "1 carga: si fallan, 1d8 y empujados 3 casillas."
+   },
+   {
+    "cantidad": 2,
+    "caras": 8,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 0,
+    "naturaleza": "automatica",
+    "id": "eeab1125-5201-40af-84cc-000000000112",
+    "nombre": "Tormenta · granizo",
+    "grupo_barra": "Cumulonimbus",
+    "requiere_zona": "cumulonimbus",
+    "efecto": "dano",
+    "elemento": "hielo",
+    "salvacion": {
+     "cd": 13,
+     "atributo": "salvacion",
+     "exito": "mitad"
+    },
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": -2
+    },
+    "imagen": "/vfx/foundry/blizzard-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "cruz",
+     "alcance": 5,
+     "tamano": 1,
+     "afecta": "enemigos"
+    },
+    "descripcion": "2 cargas: 2d8 contundente en cruz; mitad si superan la salvación."
+   },
+   {
+    "cantidad": 1,
+    "caras": 20,
+    "modificador": 0,
+    "tipo_dano": "electricidad",
+    "estado": "",
+    "duracion": 0,
+    "coste_ph": 0,
+    "naturaleza": "automatica",
+    "id": "eeab1125-5201-40af-84cc-000000000113",
+    "nombre": "Tormenta · rayo",
+    "grupo_barra": "Cumulonimbus",
+    "requiere_zona": "cumulonimbus",
+    "efecto": "dano",
+    "elemento": "electricidad",
+    "animacion": "proyectil",
+    "recurso": {
+     "nombre": "carga_tormenta",
+     "inicial": 0,
+     "cambio": -3
+    },
+    "imagen": "/vfx/foundry/lightning-strike-preview.png",
+    "tablero": {
+     "color": "azul",
+     "forma": "individual",
+     "alcance": 6,
+     "tamano": 0,
+     "afecta": "enemigos"
+    },
+    "descripcion": "3 cargas: 1d20 de rayo a un objetivo (necesita impactar; no ignora la ARM)."
+   },
+   {
+    "cantidad": 0,
+    "caras": 4,
+    "modificador": 0,
+    "tipo_dano": "contundente",
+    "estado": "Densidad",
+    "duracion": 0,
+    "coste_ph": 0,
+    "naturaleza": "automatica",
+    "id": "eeab1125-5201-40af-84cc-000000000117",
+    "nombre": "Densidad",
+    "efecto": "estado",
+    "estado_tipo": "narrativo",
+    "solo_pasivo": true,
+    "rasgo": {
+     "id": "densidad_nublear",
+     "nombre": "Densidad",
+     "origen": "adquirido",
+     "descripcion": "Compacta la nube para que golpee más fuerte.",
+     "recursos": [
+      {
+       "id": "carga_tormenta",
+       "nombre": "Carga de tormenta",
+       "tope": {
+        "tipo": "fijo",
+        "valor": 3
+       },
+       "inicial": 0,
+       "generacion": [],
+       "recuperacion": "vaciar",
+       "visible": "todos",
+       "color": "#a88bd8"
+      }
+     ],
+     "potenciadores": [
+      {
+       "id": "densidad_d4",
+       "nombre": "Densidad d4",
+       "acepta": [
+        "ataque"
+       ],
+       "coste": {
+        "ph": 1
+       },
+       "componentes_anadidos": [
+        {
+         "elemento": "ninguno",
+         "cantidad": 1,
+         "caras": 4
+        }
+       ],
+       "limite_por_uso": 1
+      },
+      {
+       "id": "densidad_d6",
+       "nombre": "Densidad d6",
+       "acepta": [
+        "ataque"
+       ],
+       "coste": {
+        "ph": 2
+       },
+       "componentes_anadidos": [
+        {
+         "elemento": "ninguno",
+         "cantidad": 1,
+         "caras": 6
+        }
+       ],
+       "limite_por_uso": 1
+      },
+      {
+       "id": "densidad_d8",
+       "nombre": "Densidad d8",
+       "acepta": [
+        "ataque"
+       ],
+       "coste": {
+        "ph": 3
+       },
+       "componentes_anadidos": [
+        {
+         "elemento": "ninguno",
+         "cantidad": 1,
+         "caras": 8
+        }
+       ],
+       "limite_por_uso": 1
+      },
+      {
+       "id": "densidad_d10",
+       "nombre": "Densidad d10",
+       "acepta": [
+        "ataque"
+       ],
+       "coste": {
+        "ph": 4
+       },
+       "componentes_anadidos": [
+        {
+         "elemento": "ninguno",
+         "cantidad": 1,
+         "caras": 10
+        }
+       ],
+       "limite_por_uso": 1
+      }
+     ]
+    },
+    "descripcion": "Al atacar con una nube puedes pagar PH extra: +1d4 (1 PH), +1d6 (2), +1d8 (3) o +1d10 (4)."
+   }
+  ]
+ },
+ "nucleo": {
+  "id": "eeab1125-5201-40af-84cc-000000000002",
+  "nombre": "Núcleo nublear",
+  "descripcion": "Núcleo de energía exclusivo de la Nebulización. ARM 15, 20 de vida y una reserva de 8 PH con la que crea y sostiene las nubes. No requiere concentración. Si cae, todas sus nubes se disipan. Tiene una acción adicional por turno (cargar la tormenta).",
+  "stats": {
+   "ph": 8,
+   "dano": 0,
+   "vida": 20,
+   "fatiga": 4,
+   "armadura": 15,
+   "salvacion": 0,
+   "iniciativa": 0,
+   "movimiento": 4,
+   "bono_impacto": 2,
+   "acciones_adicional": 1
+  }
+ },
+ "nebulizacion": {
+  "id": "eeab1125-5201-40af-84cc-000000000003",
+  "nombre": "Nebulización",
+  "descripcion": "Gastas 4 PH para crear un Núcleo nublear (ARM 15, 20 de vida, 8 PH propios) que dura 5 turnos. El núcleo crea y sostiene las nubes con su propia reserva; no necesitas concentración.\n\nDentro de tus nubes: +2 a la salvación (tú y tus aliados) y percepción de masa (sabes dónde está y qué tamaño tiene todo lo que hay dentro). Puedes caminar sobre la nube y moverte en vertical.\n\nDispersión: cuando una nube se disipa, los enemigos que sigan dentro tiran salvación o quedan cegados.\n\nA criterio del GM (narrativo): manipular la forma de las nubes (muros, suelos, escaleras), reclamar nubes o tormentas naturales cercanas y el terreno nublear (las nubes sostienen hasta 1.000 lb por casilla y caen si el núcleo desaparece).",
+  "configuracion_invocacion": {
+   "modo": "existente",
+   "costePh": 4,
+   "origenId": "eeab1125-5201-40af-84cc-000000000002",
+   "maxActivas": 1,
+   "claseMaxima": "S",
+   "duracionTurnos": 5,
+   "maxHabilidades": 1
+  }
+ }
+}

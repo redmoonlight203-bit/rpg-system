@@ -17,6 +17,7 @@ import {validarDefinicionElemento,type DefinicionElemento} from "./elementos";
 import {validarRasgo,ETIQUETAS,MAX_COMPONENTES,type Rasgo} from "./rasgos";
 import {validarConcepto,type ConceptoBasico} from "./conceptos-basicos";
 import {validarEsqueleto,esqueletoBase,type Esqueleto} from "./esqueletos";
+import {validarZona,type DefinicionZona} from "./zonas";
 export type TipoCreacion =
   "personaje" | "habilidad" | "objeto" | "titulo" | "pasiva" | "otro";
 export const TIPOS: { valor: TipoCreacion; nombre: string }[] = [
@@ -149,6 +150,10 @@ export type Efecto = {
   reaccion?: Reaccion;
   /** Primitiva «Visión»: habilidad ocular (puntos débiles, revelar, anticipar…). */
   vision?: Vision;
+  /** Primitiva «Zona»: el área de la acción queda en el tablero (nube, niebla…) con bonos para quien esté dentro. */
+  zona?: DefinicionZona;
+  /** Solo se puede usar mientras quien la usa mantiene una zona con esta clave (p. ej. «cumulonimbus»). */
+  requiere_zona?: string;
   /** Cuesta 0 PH mientras quien la usa está en esta forma (id de la transformación). */
   gratis_en_forma?:string;
   /** Grupo propio en la barra de combate («Axioma», «Danzas»…). */
@@ -452,6 +457,8 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     if (e.requisito_forma && (!/^[a-z_][a-z0-9_]*$/.test(e.requisito_forma.atributo) || !Number.isFinite(e.requisito_forma.minimo))) return 'Requisito de forma inválido.';
     if(e.aprendizaje&&(e.efecto!=='estado'||!Number.isInteger(e.aprendizaje.bono)||Math.abs(e.aprendizaje.bono)>100||!Number.isInteger(e.aprendizaje.cd)||e.aprendizaje.cd<1||e.aprendizaje.cd>100))return 'Revisa el bono y la CD de aprendizaje.';
     if(e.recurso?.descargar&&e.efecto!=='dano')return 'Descargar la reserva requiere una acción de daño.';
+    if (e.zona !== undefined) { const fallo = validarZona(e.zona); if (fallo) return `${e.nombre||'Zona'}: ${fallo}`; if (!e.tablero) return `${e.nombre||'Zona'}: una zona necesita alcance en el tablero.`; if (e.rafaga) return 'Un ataque múltiple no puede dejar una zona.'; }
+    if (e.requiere_zona !== undefined && (typeof e.requiere_zona !== 'string' || !/^[a-z_][a-z0-9_]{0,40}$/.test(e.requiere_zona))) return 'La zona requerida necesita una clave válida.';
     if (e.reaccion !== undefined) { const fallo = validarReaccion(e.reaccion); if (fallo) return `${e.nombre||'Reacción'}: ${fallo}`; }
     if (e.elemento && !ELEMENTOS.includes(e.elemento))
       return "Elemento inválido.";
@@ -546,7 +553,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
       )
     )
       return "Bonos inválidos.";
-    if (e.efecto === "estado" && !e.estado.trim())
+    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.estado.trim())
       return "Describe el estado que aplica la acción.";
   }
   return null;

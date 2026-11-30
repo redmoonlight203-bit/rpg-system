@@ -5,6 +5,7 @@ import {nuevaRegla,type Regla,type EfectoRegla,type CondicionRegla} from "./regl
 import type {ReglaPasiva} from "./pasivas";
 import {reaccionDe} from "./combate";
 import {nuevaVision} from "./vision";
+import {nuevaZona} from "./zonas";
 import {aGrafo,type Nodo,type Puerto,type Ruta,type TipoNodo} from "./yunque-grafo";
 import {normalizarReaccion} from "./reacciones";
 import {anotarEditados} from "./yunque-origen";
@@ -23,7 +24,7 @@ export type Operacion=
  |{op:'pegar';fragmento:Fragmento;padre?:string;etapa?:string;rama?:'exito'|'fallo'}
  |{op:'desplegar';plantilla:string}
  |{op:'desvincular';nodo:string};
-const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision'];
+const MODULOS:TipoNodo[]=['alcance','salvacion','estado','reaccion','transformacion','recurso','vfx','tabla_armas','vision','zona'];
 const PELIGROSAS=['__proto__','constructor','prototype'];
 const uuid=()=>crypto.randomUUID();
 const falla=(m:string):never=>{throw new Error(m);};
@@ -80,6 +81,9 @@ function aplicarModulo(e:Efecto,tipo:TipoNodo,datos:unknown):void{
   case 'recurso':e.recurso=d;return;
   case 'vfx':e.vfx=d;return;
   case 'vision':e.vision=d;return;
+  case 'zona':
+   if(e.efecto==='crear_arma')falla('Crear un arma no deja una zona en el tablero.');
+   e.zona=d;if(!e.tablero)e.tablero={alcance:5,forma:'circulo',tamano:1,afecta:'todos'};return;
   case 'tabla_armas':
    if(e.tablero)falla('Una tabla de armas no se combina con un alcance en el tablero: quita el alcance primero.');
    e.efecto='crear_arma';e.tabla_armas=d;if(e.duracion<1)e.duracion=1;if(e.cantidad<1)e.cantidad=1;return;
@@ -95,6 +99,7 @@ function defectoModulo(tipo:TipoNodo):unknown{
   case 'recurso':return {nombre:'Recurso',inicial:0,cambio:1};
   case 'vfx':return {};
   case 'vision':return nuevaVision();
+  case 'zona':return nuevaZona();
   case 'tabla_armas':return {caras:2,resultados:[1,2].map(cara=>({cara,nombre:`Arma ${cara}`,cantidad:1,caras:6,modificador:0,tipo_dano:'',arma_slot:'mano_der'}))};
  }
  return falla('Módulo desconocido.');
@@ -103,7 +108,7 @@ const tieneModulo=(e:Efecto,tipo:TipoNodo):boolean=>{
  switch(tipo){
   case 'alcance':return !!e.tablero;case 'salvacion':return !!e.salvacion;case 'estado':return e.efecto==='estado';
   case 'reaccion':return !!reaccionDe(normalizarReaccion(e));case 'transformacion':return !!e.transformacion||e.efecto==='transformacion';
-  case 'recurso':return !!e.recurso;case 'vfx':return !!e.vfx;case 'tabla_armas':return !!e.tabla_armas;case 'vision':return !!e.vision;
+  case 'recurso':return !!e.recurso;case 'vfx':return !!e.vfx;case 'tabla_armas':return !!e.tabla_armas;case 'vision':return !!e.vision;case 'zona':return !!e.zona;
  }
  return false;
 };
@@ -291,6 +296,7 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
     case 'recurso':delete e!.recurso;return r;
     case 'vfx':delete e!.vfx;return r;
     case 'vision':delete e!.vision;return r;
+    case 'zona':delete e!.zona;return r;
     case 'tabla_armas':delete e!.tabla_armas;if(e!.efecto==='crear_arma')e!.efecto='dano';return r;
     case 'invocacion':r.invocacion=null;return r;
     case 'requisitos':r.requisitos_uso={};return r;

@@ -127,3 +127,13 @@ test('patrón: al mover el cursor sobrepasa la dirección anterior y el clic con
  assert.deepEqual(JSON.parse(JSON.stringify(hechas[0])),{centro:alSureste});
  assert.equal(apuntes[0].id,undefined);
 });
+
+test('las zonas se pintan en sus casillas y se anuncian en la etiqueta',()=>{
+ const h=tablero(),p=base();
+ const v=h.render({...p,zonas:[{uid:'z',nombre:'Nubes bajas',color:'blanco',bando:'jugador',celdas:['2,1'],restantes:2,frase:'Deja «Nubes bajas» durante 2 turnos.'}]});
+ const celda=nodos(v).find(n=>n.type==='button'&&n.props['data-casilla']==='2,1');
+ assert.match(celda.props.className,/zona-celda zona-blanco/);
+ assert.match(celda.props['aria-label'],/dentro de Nubes bajas/);
+ const libre=nodos(v).find(n=>n.type==='button'&&n.props['data-casilla']==='5,1');
+ assert.doesNotMatch(libre.props.className,/zona-celda/);
+});

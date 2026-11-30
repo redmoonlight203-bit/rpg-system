@@ -9,6 +9,7 @@ import RequisitosYunque from '../../RequisitosYunque';
 import {EditorTransformacion} from '../../EditorTransformacion';
 import {TablaArmas} from '../../TablaArmas';
 import EditorVision from './EditorVision';
+import EditorZona from './EditorZona';
 import {Fichas,Rueda,type Opcion} from '../Controles';
 import {SelectorRegla} from '../../SelectorRegla';
 import EditorEstadoAccion from './EditorEstadoAccion';
@@ -81,6 +82,7 @@ export default function EditorModulo({b,nodo,operar,ctx,avisar,onAnimacion}:Prop
    </div>;
   }
   case 'vision':return e.vision?<EditorVision vision={e.vision} efecto={e} onChange={vision=>patch({vision})}/>:null;
+  case 'zona':return e.zona?<EditorZona zona={e.zona} onChange={zona=>patch({zona})}/>:null;
   case 'tabla_armas':{
    const armas=ctx.creaciones.filter(c=>(c.tipo_creacion??tipoDe(c,ctx.categorias))==='objeto'&&['mano','dos_manos'].includes(c.slot_tipo));
    return <div className="yq-editor yq-legado"><TablaArmas efecto={e} armas={armas} onChange={tabla=>{if(tabla)patch({tabla_armas:tabla});else operar({op:'quitar',nodo:nodo.id});}}/></div>;
