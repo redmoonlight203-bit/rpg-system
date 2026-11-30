@@ -1,4 +1,4 @@
-import {patronDesde,validarPatron} from './patron-area';
+import {patronDesde,validarPatron,validarAnclaPatron,patronDelLanzador,patronAnclado} from './patron-area';
 import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
 import type {ConfiguracionVFX} from "./vfx";
 import type {GeometriaVFX} from "./secuencia-vfx";
@@ -1443,6 +1443,7 @@ function resolverTurnoDescontrolado(c:Combate,actorId:string,rng:RNG){
    const p=posicionesTablero(c),area=ac.efecto.tablero;
    if(!area)continue;
    if(area.forma==='personalizada'){
+    if(!patronDelLanzador(area)&&!alcanceVisibleEntreFichas(actor!,p[actorId],{},p[t.id],area.alcance,c.mapa))continue;
     const celdas=new Set(areaDesdeFicha(actor!,p[actorId],p[t.id],area,dimensionesTablero(c),c.mapa).map(claveHuella));
     if(!casillasHuella(t,p[t.id]).some(q=>celdas.has(claveHuella(q))))continue;
    }else if(!alcanceVisibleEntreFichas(actor!,p[actorId],t,p[t.id],area.origen_area==='lanzador'?area.tamano:area.alcance,c.mapa))continue;
@@ -1518,14 +1519,14 @@ function destinoAtaqueMovil(c:Combate,a:Combatiente,t:Combatiente,m:NonNullable<
 }
 
 /** Calcula una embestida de recorrido o un aterrizaje en una casilla libre antes de gastar la acción. */
-function planearAtaqueDeArea(c:Combate,a:Combatiente,punto:Posicion,m:NonNullable<AlcanceHabilidad['movimiento_lanzador']>):{destino:Posicion;trayecto:Posicion[]}{
+function planearAtaqueDeArea(c:Combate,a:Combatiente,punto:Posicion,m:NonNullable<AlcanceHabilidad['movimiento_lanzador']>,recorrido=m.tipo==='carrera'):{destino:Posicion;trayecto:Posicion[]}{
  const posiciones=posicionesTablero(c),origen=posiciones[a.id],dim=dimensionesTablero(c);
  if(!origen)throw Error('El atacante no tiene posición.');
  const clave=(p:Posicion)=>p.x+','+p.y;
  const ocupados=new Set(casillasOtras(c.miembros,posiciones,a.id).map(claveHuella));
  const suelo=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>c.mapa?.celdas[clave(q)]==='muro');
  const libre=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>ocupados.has(clave(q))||c.mapa?.celdas[clave(q)]==='muro');
- if(m.tipo==='carrera'){
+ if(recorrido){
   const dx=punto.x-origen.x,dy=punto.y-origen.y,pasos=Math.max(Math.abs(dx),Math.abs(dy));
   if(!pasos)throw Error('Elige hacia dónde correr.');
   const trayecto:Posicion[]=[];let anterior=origen,coste=0,destino=origen;
@@ -1749,17 +1750,18 @@ function actuarBase(
   const objetivoEnAlcance=t&&tactica&&casillasHuella(t,posiciones[t.id])
     .filter(q=>alcanceVisibleEntreFichas(a,origen,{},q,tactica.alcance,n.mapa))
     .sort((p,q)=>distanciaEntreFichas(a,origen,{},p)-distanciaEntreFichas(a,origen,{},q))[0];
-  const patron=tactica?.forma==='personalizada';
-  const apuntaPatron=patron&&tactica.patron?.orientacion==='apuntar';
+  const patron=patronDelLanzador(tactica);
+  const patronAncla=tactica?.forma==='personalizada'&&!patron;
+  const apuntaPatron=patron&&tactica?.patron?.orientacion==='apuntar';
   const apuntado=apuntaPatron?(centro||(t&&t.id!==a.id?posiciones[t.id]:undefined))
     :tactica?.origen_area==='lanzador'?origen:centro || objetivoEnAlcance || (t?posiciones[t.id]:undefined);
   const dimensiones=dimensionesTablero(n);
   const requiereAreaMovil=tactica?.origen_area==='aterrizaje'||tactica?.origen_area==='recorrido';
-  const plan=requiereAreaMovil&&tactica?.movimiento_lanzador&&apuntado?planearAtaqueDeArea(n,a,apuntado,tactica.movimiento_lanzador):undefined;
+  const plan=requiereAreaMovil&&tactica?.movimiento_lanzador&&apuntado?planearAtaqueDeArea(n,a,apuntado,tactica.movimiento_lanzador,tactica.origen_area==='recorrido'):undefined;
   const punto=patron?origen:tactica?.origen_area==='aterrizaje'&&plan?plan.destino:apuntado;
   let objetivos=t?[t]:[];
   const geometria:GeometriaVFX|undefined=e.vfx?.secuencia&&origen?{
-    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||tactica?.forma==='linea',
+    origen,objetivo:apuntado??(t&&posiciones[t.id]),patron:patron||patronAncla||tactica?.forma==='linea',
     girar:apuntaPatron,tablero:dimensiones,impactos:[],
   }:undefined;
   if(geometria)geometriaPendiente.set(n,geometria);
@@ -1781,7 +1783,8 @@ function actuarBase(
     if(!patron&&!alcanceVisibleEntreFichas(a,origen,{},apuntado,tactica.alcance,n.mapa))throw Error('Un muro bloquea la trayectoria.');
     if(!punto||requiereAreaMovil&&!plan)throw Error('No hay un destino válido para el movimiento ofensivo.');
     const area=tactica.origen_area==='recorrido'&&plan
-      ?[...areaDeRecorrido(plan.trayecto.flatMap(p=>casillasHuella(a,p)),tactica.movimiento_lanzador?.ancho||0,dimensiones),...(distanciaCasillas(plan.trayecto[plan.trayecto.length-1],apuntado)<=(tactica.movimiento_lanzador?.alcance_golpe||0)?[apuntado]:[])]
+      ?[...areaDeRecorrido(plan.trayecto.flatMap(p=>casillasHuella(a,p)),tactica.movimiento_lanzador?.ancho||0,dimensiones),...(distanciaCasillas(plan.trayecto[plan.trayecto.length-1],apuntado)<=(tactica.movimiento_lanzador?.alcance_golpe||0)?[apuntado]:[]),
+        ...(patronAncla&&tactica.patron?patronAnclado(tactica.patron,origen,plan.destino,dimensiones).filter(p=>lineaVisible(plan.destino,p,n.mapa)):[])]
       :areaDesdeFicha(a,origen,patron?apuntado:punto,tactica,dimensiones,n.mapa);
     if(geometria)geometria.area=area;
     const celdas=new Set(area.map(claveHuella));
@@ -2375,13 +2378,13 @@ function animarAccion(c:Combate,n:Combate,actorId:string,efecto:Efecto|undefined
   const pos=posicionesTablero(c);
   const propio=efecto?.efecto==='transformacion'||efecto?.tablero?.afecta==='yo'||accionId==='volver_forma'||efecto?.vision?.modo==='abrir';
   const final=n.objetivo_final;delete n.objetivo_final;
-  const desde=pos[actorId],patron=efecto?.tablero?.forma==='personalizada';
+  const desde=pos[actorId],patron=patronDelLanzador(efecto?.tablero);
   const apuntaPatron=patron&&efecto?.tablero?.patron?.orientacion==='apuntar';
   const orientacion=apuntaPatron?centro||pos[objetivoId]||desde:desde;
   const hasta=patron||propio?desde:centro||pos[final||objetivoId]||desde;
   const area=efecto?.tablero&&hasta?(patron
     ?areaDesdeFicha(c.miembros.find(m=>m.id===actorId)||{},desde,orientacion,efecto.tablero,dimensionesTablero(c),c.mapa)
-    :areaDesde(desde,hasta,efecto.tablero,dimensionesTablero(c))):undefined;
+    :efecto.tablero.forma==='personalizada'?areaDesdeFicha({},desde,hasta,efecto.tablero,dimensionesTablero(c),c.mapa):areaDesde(desde,hasta,efecto.tablero,dimensionesTablero(c))):undefined;
   const geometria=n.evento_visual?.geometria_vfx;
   if(geometria&&!geometria.patron&&final&&pos[final])geometria.objetivo=pos[final];
   n.evento_visual={...n.evento_visual,id:n.evento_visual?.id||crypto.randomUUID(),nombre:efecto?.nombre||accionId,dados:n.evento_visual?.dados||[],animacion:efecto?.animacion||'impacto',vfx:efecto?.vfx,emisor:actorId,desde:pos[actorId],hasta,area,
@@ -3040,14 +3043,14 @@ export function validarTactica(e:Efecto):string|null {
  if(typeof t!=='object'||!Number.isInteger(t.alcance)||t.alcance<0||t.alcance>60||!Number.isInteger(t.tamano)||t.tamano<0||t.tamano>12||!['individual','personalizada'].includes(t.forma)&&t.tamano<1||!['individual','circulo','cuadrado','linea','cono','cruz','personalizada'].includes(t.forma)||!['enemigos','aliados','todos','yo'].includes(t.afecta)||e.efecto==='crear_arma')return 'Configuración de tablero inválida.';
  if(t.forma==='personalizada'){
   const error=validarPatron(t.patron);if(error)return error;
-  if(t.origen_area!=='lanzador'||t.alcance!==0||t.tamano!==0||t.movimiento_lanzador||e.portal||e.efecto==='desplazamiento')return 'El área personalizada nace del lanzador y no puede moverlo.';
+  const fallo=validarAnclaPatron(t,e);if(fallo)return fallo;
  }
  const avance=t.movimiento_lanzador;
  if(t.origen_area&&!['objetivo','lanzador','aterrizaje','recorrido'].includes(t.origen_area))return 'Origen del efecto inválido.';
  if(t.origen_area==='lanzador'&&t.alcance!==0)return 'Los rugidos y auras deben tener alcance 0.';
  if(avance&&(!['dash','salto','teletransporte','carrera'].includes(avance.tipo)||!Number.isInteger(avance.casillas)||avance.casillas<1||avance.casillas>30||!Number.isInteger(avance.alcance_golpe)||avance.alcance_golpe<0||avance.alcance_golpe>20||(avance.ancho!==undefined&&(!Number.isInteger(avance.ancho)||avance.ancho<0||avance.ancho>2))||(t.forma!=='individual'&&!['aterrizaje','recorrido'].includes(t.origen_area||''))||e.efecto!=='dano'))return 'Configura correctamente salto, carrera o ataque móvil.';
  if(t.origen_area==='aterrizaje'&&(!avance||avance.tipo==='carrera'))return 'El impacto de aterrizaje necesita movimiento del atacante.';
- if(t.origen_area==='recorrido'&&(!avance||avance.tipo!=='carrera'))return 'El daño de recorrido necesita una carrera.';
+ if(t.origen_area==='recorrido'&&(!avance||!['carrera','dash'].includes(avance.tipo)))return 'El daño de recorrido necesita un dash o una carrera.';
  if(avance?.tipo==='carrera'&&t.origen_area!=='recorrido')return 'Las carreras deben atacar el recorrido.';
  const d=t.desplazamiento;
  if(d&&(!['atraer','empujar'].includes(d.tipo)||!Number.isInteger(d.casillas)||d.casillas<1||d.casillas>12||!['siempre','fallo_salvacion'].includes(d.cuando)))return 'Desplazamiento inválido.';
@@ -3066,6 +3069,13 @@ export function alcanceDesdeFicha(m:FuenteHuella,origen:Posicion,t:AlcanceHabili
  return resultado;
 }
 export function areaDesdeFicha(m:FuenteHuella,origen:Posicion,centro:Posicion,t:AlcanceHabilidad,d:{columnas:number;filas:number},mapa?:MapaCombate,espejado=false):Posicion[]{
+ if(t.forma==='personalizada'&&!patronDelLanzador(t)){
+  // Dibujo anclado a la casilla apuntada (o al aterrizaje): el frente mira desde el lanzador hacia el ancla.
+  if(!t.patron)return [];
+  const espejo=(p:Posicion)=>({x:d.columnas-1-p.x,y:p.y});
+  const celdas=espejado?patronAnclado(t.patron,espejo(origen),espejo(centro),d).map(espejo):patronAnclado(t.patron,origen,centro,d);
+  return celdas.filter(p=>lineaVisible(centro,p,mapa));
+ }
  if(t.forma==='personalizada'){
   const espejo=(p:Posicion)=>({x:d.columnas-1-p.x,y:p.y});
   // La vista espejada conserva la esquina superior izquierda como referencia de la ficha,

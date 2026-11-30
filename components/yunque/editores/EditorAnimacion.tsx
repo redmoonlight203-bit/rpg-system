@@ -11,7 +11,7 @@ import {Fichas} from '../Controles';
 import {ESQUELETOS_BASE,esqueletoBase} from '../../../lib/esqueletos';
 import {areaDesdeFicha,esqueletoVisual,type EventoVisual,type Posicion} from '../../../lib/combate';
 import {EFECTOS_NOMBRE,type Efecto} from '../../../lib/creacion';
-import {DIRECCIONES_PATRON,MAX_RADIO_PATRON} from '../../../lib/patron-area';
+import {DIRECCIONES_PATRON,MAX_RADIO_PATRON,patronDelLanzador} from '../../../lib/patron-area';
 import {buscarVFX,CATALOGO_VFX,clipsDeConfiguracion,separarVFX,orientarVFX,transformacionVFX,type AnimacionEtapa,type AnimacionRegla} from '../../../lib/vfx';
 import {casillaDeClip,casillaRelativaVFX,DISPARADORES_VFX,MAX_CLIPS_VFX,MAX_DURACION_VFX,MAX_INICIO_VFX,rutasVFX,type DisparadorVFX,type GeometriaVFX,type PasoVFX} from '../../../lib/secuencia-vfx';
 import './editor-animacion.css';
@@ -92,7 +92,7 @@ function Compositor({efecto,onChange}:{efecto:Efecto;onChange:Props['onChange']}
  const {x,y}=DIRECCIONES_PATRON[direccion];
  const blanco={x:origen.x+x*distancia,y:origen.y+y*distancia};
  const propio=efecto.efecto==='transformacion'||alcance?.afecta==='yo'||efecto.vision?.modo==='abrir';
- const patron=alcance?.forma==='personalizada';
+ const patron=patronDelLanzador(alcance);
  const areaResuelta=alcance?areaDesdeFicha({},origen,alcance.origen_area==='lanzador'&&!['personalizada','linea','cono'].includes(alcance.forma)?origen:blanco,alcance,dimensiones):[];
  const area=new Set(areaResuelta.map(clave));
  const geometria:GeometriaVFX={
