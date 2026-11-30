@@ -205,12 +205,12 @@ export function paginasBestiario(lista:SeccionConfig[],tieneDatos:(clave:ClaveSe
 const NOMBRE_SLOT=(clave:string)=>SLOTS.find(s=>s.clave===clave)?.nombre||clave;
 const rango=(min:number,max:number)=>`${min}–${max}`;
 
-export type VarianteLegible={id:string;nombre:string;probabilidad:number;bonos:[string,number][];habilidades:string[];pasivas:string[];equipo:{espacio:string;texto:string}[]};
+export type VarianteLegible={id:string;nombre:string;probabilidad:number;imagen_url?:string;bonos:[string,number][];habilidades:string[];pasivas:string[];equipo:{espacio:string;texto:string}[]};
 export function variantesBestiario(config:ConfiguracionMonstruo|null|undefined,nombreDe:(id:string)=>string|null):VarianteLegible[]{
   const lista=config?.variantes||[];
   const total=lista.reduce((n,v)=>n+(Number(v.peso)||0),0);
   return lista.map(v=>({
-    id:v.id,nombre:v.nombre,
+    id:v.id,nombre:v.nombre,imagen_url:v.imagen_url,
     probabilidad:total>0?Math.round((Number(v.peso)||0)/total*1000)/10:0,
     bonos:Object.entries(v.bonos||{}).filter(([,n])=>n),
     habilidades:[...(v.habilidades||[])],pasivas:[...(v.pasivas||[])],

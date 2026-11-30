@@ -1,5 +1,8 @@
 'use client';
 
+import {useState} from 'react';
+import {Plus} from 'lucide-react';
+import IconoYugen from '../IconoYugen';
 import type {Borrador, Creacion} from '../../lib/yunque-borrador';
 import {CAMPOS_VINCULOS, EVENTOS_NIVEL, type DesbloqueosNivel, type EventoNivel, type NivelCreacion, type NivelesCreacion} from '../../lib/niveles-creaciones';
 
@@ -14,6 +17,8 @@ type Props = {
 
 export default function EditorNiveles({b, monstruo, catalogo, atributos, onChange}: Props) {
   const config = b.niveles;
+  const [elegido,setElegido]=useState(0);
+  const seleccion=Math.min(elegido,(config?.niveles.length||1)-1);
   const maximo = monstruo ? b.nivelMaximo : 100;
   const inicial: NivelCreacion = {nivel: 1, ...(monstruo ? {} : {meta: 0})};
   const opciones = catalogo.filter(c => c.id !== b.id && !c.ligado_al_alma && !c.personal_de);
@@ -63,9 +68,8 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
       </details>}
     </div>;
   }
-  return <section className="yq-ficha-seccion space-y-3" id="yq-ficha-niveles">
-    <h3 className="yq-ficha-titulo">Progresión por nivel</h3>
-    <label className="flex items-center gap-2"><input type="checkbox" checked={!!config}
+  return <section className="yq-editor yq-niveles-editor" aria-label="Configurar progresión por nivel">
+    <label className="yq-ficha-checkbox"><input type="checkbox" checked={!!config}
       onChange={e => onChange(e.target.checked ? {niveles: [inicial], ...(monstruo ? {} : {evento: b.tipo === 'pasiva' ? 'activar_regla' : 'uso'})} : null)}/>
       {monstruo ? 'Configurar desbloqueos por nivel' : 'Activar progreso por copia'}</label>
     {config && <>
@@ -74,10 +78,25 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
           {Object.entries(EVENTOS_NIVEL).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
         </select>
       </label>}
-      <p className="yq-nota">Las acciones asignadas se desbloquean en su nivel. Las acciones sin asignar están disponibles desde el nivel 1.</p>
-      {config.niveles.map((fila, i) => <details key={i} className="rounded border border-neutral-700 p-3">
-        <summary>Nivel {fila.nivel}{!monstruo && i > 0 ? ` · ${fila.meta} puntos` : ''}</summary>
-        <div className="mt-2 space-y-3">
+      <p className="yq-nota">El nivel 1 incluye las acciones que no asignes a un desbloqueo.</p>
+      <div className="yq-ruta-niveles" aria-label="Niveles configurados" role="group">
+        {config.niveles.map((fila,i)=>{
+          const premios=CAMPOS_VINCULOS.reduce((n,c)=>n+(fila[c]?.length||0),fila.acciones?.length||0)+Object.keys(fila.stats||{}).length;
+          return <button type="button" aria-pressed={i===seleccion} key={i} onClick={()=>setElegido(i)}>
+            <span className="yq-nivel-medalla"><IconoYugen id={fila.evoluciones?.length?'alma':i===0?'libro':'rayo'} size={18}/>{fila.nivel}</span>
+            <span>{i===0?'Inicial':monstruo?`Nivel ${fila.nivel}`:`${fila.meta} puntos`}</span>
+            {(premios>0||!!fila.evoluciones?.length)&&<small>{premios>0?`${premios} desbloqueos`:''}{fila.evoluciones?.length?` ${fila.evoluciones.length} evoluciones`:''}</small>}
+          </button>;
+        })}
+        {config.niveles.length<30&&(config.niveles.at(-1)?.nivel||1)<maximo&&<button type="button" className="yq-nivel-nuevo" onClick={()=>{
+          const ultimo=config.niveles[config.niveles.length-1];
+          setElegido(config.niveles.length);
+          onChange({...config,niveles:[...config.niveles,{nivel:ultimo.nivel+1,...(monstruo?{}:{meta:(ultimo.meta||0)+5})}]});
+        }}><span className="yq-nivel-medalla"><Plus size={20}/></span><span>Añadir nivel</span></button>}
+      </div>
+      {config.niveles.map((fila,i)=>i===seleccion&&<div key={i} className="yq-nivel-detalle">
+        <h4>Nivel {fila.nivel}</h4>
+        <div className="space-y-3">
           {i > 0 && <div className="grid grid-cols-2 gap-2">
             <label className="yq-campo"><span>Nivel</span><input type="number" min={2} max={maximo} value={fila.nivel}
               onChange={e => actualizar(i, {...fila, nivel: Number(e.target.value)})}/></label>
@@ -94,13 +113,12 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
           </fieldset>)}
           {!monstruo && (fila.evoluciones?.length || 0) < 6 && <button type="button" className="yq-boton"
             onClick={() => actualizar(i, {...fila, evoluciones: [...fila.evoluciones || [], {id: crypto.randomUUID(), nombre: ''}]})}>Añadir evolución</button>}
-          {i > 0 && <button type="button" className="yq-boton" onClick={() => onChange({...config, niveles: config.niveles.filter((_, j) => j !== i)})}>Quitar nivel</button>}
+          {i > 0 && <button type="button" className="yq-boton is-peligro" onClick={()=>{
+            setElegido(i-1);
+            onChange({...config,niveles:config.niveles.filter((_,j)=>j!==i)});
+          }}>Quitar nivel</button>}
         </div>
-      </details>)}
-      {config.niveles.length < 30 && (config.niveles.at(-1)?.nivel || 1) < maximo && <button type="button" className="yq-boton" onClick={() => {
-        const ultimo = config.niveles[config.niveles.length - 1];
-        onChange({...config, niveles: [...config.niveles, {nivel: ultimo.nivel + 1, ...(monstruo ? {} : {meta: (ultimo.meta || 0) + 5})}]});
-      }}>Añadir nivel</button>}
+      </div>)}
     </>}
   </section>;
 }

@@ -77,6 +77,7 @@ export type Fuente = {
 export type Config = {
   progresion?: ProgresionCombate;
   huella?: Huella;
+  imagen_variante?: string;
   habilidades_conocidas?:string[];
   tabla_botin_id?: string;
   exp_recompensa?: number;

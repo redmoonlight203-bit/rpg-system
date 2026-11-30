@@ -72,7 +72,7 @@ import {
 } from "../../../lib/combate";
 import EditorHuella from "../../../components/EditorHuella";
 import EvolucionCombateGM from "../../../components/EvolucionCombateGM";
-import type {LineaEvolutiva} from "../../../lib/evolucion";
+import {etapaVigenteLore,type LineaEvolutiva} from "../../../lib/evolucion";
 import {huellaDe} from "../../../lib/huellas-combate";
 import {EditorEquipoCombate,consultarEquipo,type ContextoEquipo} from "../../../components/EditorEquipoCombate";
 import { formula } from "../../../lib/creacion";
@@ -225,7 +225,7 @@ export default function CampoCombate() {
   }, []);
   const claveRetrato = useCallback((m: Combatiente) => m.personaje_id ? `jugador:${m.personaje_id}` : `forja:${m.forja_id || m.id}`, []);
   const fotoDe = useCallback((m: Combatiente) =>
-    m.transformacion?.imagen_etapa || (m.evolucion||m.etapa_historica ? m.configuracion.imagen_url : undefined) || retratos[claveRetrato(m)] || m.configuracion.imagen_url, [claveRetrato, retratos]);
+    m.transformacion?.imagen_etapa || (m.evolucion||m.etapa_historica ? m.configuracion.imagen_url : undefined) || m.configuracion.imagen_variante || retratos[claveRetrato(m)] || m.configuracion.imagen_url, [claveRetrato, retratos]);
   function configurarRetrato(m: Combatiente, value: string) {
     const url = value.trim();
     if (url && !/^https?:\/\//i.test(url) && !/^\/(?!\/)/.test(url)) {
@@ -504,7 +504,7 @@ export default function CampoCombate() {
   }
   async function guardar(next: Combate, deshacer=false) {
     if(!next.evento_visual||next.evento_visual.id===c.evento_visual?.id)next=registrarCambiosVida(c,next);
-    next = {...next, miembros: next.miembros.map(m=>({...m, configuracion:{...m.configuracion, imagen_url:((m.evolucion||m.etapa_historica)&&m.configuracion.imagen_url) || retratos[claveRetrato(m)] || m.configuracion.imagen_url || catalogo.find(p=>p.id===m.forja_id)?.imagen_url}}))};
+    next = {...next, miembros: next.miembros.map(m=>({...m, configuracion:{...m.configuracion, imagen_url:((m.evolucion||m.etapa_historica)&&m.configuracion.imagen_url) || m.configuracion.imagen_variante || retratos[claveRetrato(m)] || m.configuracion.imagen_url || catalogo.find(p=>p.id===m.forja_id)?.imagen_url}}))};
     const r = {data:await segura.ejecutar({
       p_id: id,
       p_nombre: nombre,
@@ -616,7 +616,7 @@ export default function CampoCombate() {
       const perfiles=conVariantes&&seleccion==='una_de_cada'?config!.variantes.map(v=>v.id):Array.from({length:cantidad},()=>seleccion);
       if(c.miembros.length+perfiles.length>100)throw Error('Máximo cien participantes.');
       const lineaPlantilla=lineas[origenId];
-      const etapa=lineaPlantilla&&etapasSeleccionadas[origenId]?lineaPlantilla.etapas.find(e=>e.id===etapasSeleccionadas[origenId]):undefined;
+      const etapa=lineaPlantilla?.etapas.find(e=>e.id===etapasSeleccionadas[origenId])||etapaVigenteLore(lineaPlantilla);
       const necesitaCatalogo=conVariantes||!!plantilla.niveles_creacion||!!etapa;
       const fuentes=necesitaCatalogo?await catalogoFuentes():[];
       let next=c;
@@ -631,11 +631,20 @@ export default function CampoCombate() {
         huella:normalizarHuella(plantilla.naturaleza_vinculo?.huella??f.configuracion.huella),
         stats_base:{...(f.configuracion.stats_base||f.stats),...escaladas,nivel},
        }};
+       const baseDelNivel=copia.configuracion.stats_base!;
        if(plantilla.niveles_creacion)copia=prepararNivelMonstruo(copia,plantilla.niveles_creacion,nivel,fuentes as FuenteMonstruo[]);
-       if(conVariantes)copia=prepararVariante(copia,elegirVariante(config!,perfil),fuentes as FuenteMonstruo[]);
+       const variante=conVariantes?elegirVariante(config!,perfil):undefined;
+       if(variante)copia=prepararVariante(copia,variante,fuentes as FuenteMonstruo[]);
        next=agregar(next,copia,bando);
-       // Generada desde una etapa evolutiva: la misma evolución del combate, sin vínculo con ninguna ficha real.
-       if(etapa&&etapa.id!==lineaPlantilla!.inicial){const nuevo=next.miembros[next.miembros.length-1];next=evolucionarEnCombate(next,nuevo.id,etapa,{action_id:crypto.randomUUID(),catalogo:fuentes});next={...next,miembros:next.miembros.map(x=>x.id===nuevo.id?{...x,nombre:`${x.nombre} · ${etapa.nombre}`}:x)};}
+       if(etapa&&(etapa.id!==lineaPlantilla?.inicial||!!lineaPlantilla.actual_lore)){
+        const nuevo=next.miembros[next.miembros.length-1];
+        const ajustadas=Object.fromEntries(Object.entries(etapa.stats).map(([k,v])=>
+          [k,v+(copia.configuracion.stats_base?.[k]||0)-(baseDelNivel[k]||0)]));
+        const destino={...etapa,stats:ajustadas,huella:variante?.huella||etapa.huella,
+          ...(variante?.imagen_url?{retrato:variante.imagen_url,sprite:variante.imagen_url}:{})};
+        next=evolucionarEnCombate(next,nuevo.id,destino,{action_id:crypto.randomUUID(),catalogo:fuentes,recuperacion:{modo:'completa'}});
+        next={...next,miembros:next.miembros.map(x=>x.id===nuevo.id?{...x,nombre:`${x.nombre} · ${etapa.nombre}`}:x)};
+       }
       }
       await guardar(next);
       mostrarIniciativa(next.miembros[next.miembros.length - 1]);
@@ -1204,7 +1213,7 @@ export default function CampoCombate() {
                       </label>}
                     </div>
                   </div>}
-                  {p.origen==='forja'&&lineas[p.id]&&<label className="block text-xs">Etapa evolutiva<select aria-label={`Etapa evolutiva de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={etapasSeleccionadas[p.id]||lineas[p.id].inicial} onChange={e=>setEtapasSeleccionadas({...etapasSeleccionadas,[p.id]:e.target.value})}>{lineas[p.id].etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}</option>)}</select></label>}
+                  {p.origen==='forja'&&lineas[p.id]&&<label className="block text-xs">Etapa evolutiva<select aria-label={`Etapa evolutiva de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={etapasSeleccionadas[p.id]||etapaVigenteLore(lineas[p.id])?.id||lineas[p.id].inicial} onChange={e=>setEtapasSeleccionadas({...etapasSeleccionadas,[p.id]:e.target.value})}>{lineas[p.id].etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}{e.id===etapaVigenteLore(lineas[p.id])?.id?' · Lore actual':''}</option>)}</select></label>}
                   {!!p.configuracion_monstruo?.variantes?.length&&<label className="block text-xs">Variante<select aria-label={`Variante de ${p.nombre}`} className="w-full rounded border border-neutral-700 bg-well p-2" value={variantesSeleccionadas[p.id]||'aleatorio'} onChange={e=>setVariantesSeleccionadas({...variantesSeleccionadas,[p.id]:e.target.value})}><option value="aleatorio">Sortear variante por aparición</option><option value="una_de_cada">Una de cada variante</option>{p.configuracion_monstruo.variantes.map(v=><option key={v.id} value={v.id}>{v.nombre}</option>)}</select></label>}
                   {(p.es_grupo||!!p.configuracion_monstruo?.variantes?.length)&&variantesSeleccionadas[p.id]!=='una_de_cada'&&<label className="block text-xs">Cantidad
                     <input type="number" min={1} max={20} value={cantidadesSeleccionadas[p.id]||1}

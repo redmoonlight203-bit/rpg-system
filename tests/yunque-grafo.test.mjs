@@ -16,14 +16,16 @@ const cuenta=(g,tipo)=>g.nodos.filter(n=>n.tipo===tipo).length;
 const por=(g,id)=>g.nodos.find(n=>n.id===id);
 const conectado=(g,d,h)=>g.cables.some(c=>c.desde.nodo===d&&c.hasta.nodo===h);
 
-test('objeto: núcleo + 2 acciones + módulos presentes y nada más',()=>{
+test('objeto: núcleo, acciones, módulos y ficha de progresión',()=>{
  const g=aGrafo(F.objeto,ctx);
  assert.equal(por(g,'nucleo').frase,`objeto · ${F.objeto.clasificacion}`);
  assert.equal(por(aGrafo({...F.objeto,clasificacion:''},ctx),'nucleo').frase,'objeto');
  const esperado={nucleo:1,accion:2,alcance:1,salvacion:1,reaccion:1,estado:0,transformacion:0,recurso:0,vfx:1,tabla_armas:0,cuando:0,si:0,entonces:0,pasiva:0,vinculo:0,invocacion:0};
  for(const [t,n] of Object.entries(esperado))assert.equal(cuenta(g,t),n,t);
  assert.equal(cuenta(g,'requisitos'),1);
- assert.equal(g.nodos.length,1+2+4+1);
+ assert.equal(g.nodos.length,1+2+4+1+2);
+ assert.ok(conectado(g,'nucleo','ficha'));
+ assert.ok(conectado(g,'ficha','ficha:niveles'));
  assert.ok(conectado(g,'nucleo','accion:e-lanzada'));
  assert.ok(conectado(g,'accion:e-lanzada','alcance:e-lanzada'));
  assert.ok(conectado(g,'accion:e-lanzada','reaccion:e-lanzada'));
@@ -240,4 +242,31 @@ test('el núcleo de un monstruo muestra su presupuesto y un objeto no',()=>{
  const malla={...mon,malla:true,stats:{},rangos:{acciones_legendaria:{min:2,max:2}}};
  assert.equal(por(aGrafo(malla,ctx),'nucleo').insignia,'Acciones: 1 principal · 0 adicionales · 2 legendarias');
  assert.equal(por(aGrafo({...clon(F.objeto),stats:{acciones_legendaria:3}},ctx),'nucleo').insignia,undefined);
+});
+
+test('la ficha de una especie conecta el legado, el tamaño y cada rama de la variante',()=>{
+ const monstruo={...clon(F.personaje),ramaMonstruo:true,huella:{ancho:2,alto:2},naturalezaVinculo:{naturaleza_id:'tierra'},
+  linea:{version:1,inicial:'cria',actual_lore:'adulta',etapas:[{id:'cria',nombre:'Cría'},{id:'adulta',nombre:'Adulta'}],transiciones:[]},
+  monstruo:{variantes:[{id:'vigia',nombre:'Vigía',peso:1,bonos:{vida:5},habilidades:[F.habilidad.id],pasivas:[],
+    equipamiento:{mano_der:{modo:'catalogo',opciones:[F.objeto.id]}}}]}};
+ const g=aGrafo(monstruo,{...ctx,naturalezas:[{id:'tierra',nombre:'Tierra'}]});
+ assert.match(por(g,'ficha:legado').frase,/Adulta/);
+ assert.match(por(g,'ficha:naturaleza').frase,/Tierra/);
+ assert.match(por(g,'ficha:variante:vigia:tamano').frase,/2 × 2 de la especie/);
+ assert.ok(conectado(g,'ficha:variantes','ficha:variante:vigia'));
+ for(const hijo of ['tamano','atributos','equipo','poderes'])assert.ok(conectado(g,'ficha:variante:vigia','ficha:variante:vigia:'+hijo));
+ assert.ok(conectado(g,'ficha:variante:vigia:equipo','ficha:variante:vigia:pieza:mano_der'));
+ assert.ok(conectado(g,'ficha:variante:vigia:poderes','ficha:variante:vigia:habilidades:'+F.habilidad.id));
+});
+
+test('enlazar un poder o equipo de una variante modifica solo su propia rama',()=>{
+ const {enlaceDeVariante,idNodoVariante}=cargarDependencia('yunque-ficha');
+ const v={id:'vigia',nombre:'Vigía',peso:1,bonos:{},habilidades:[],pasivas:[],equipamiento:{}};
+ const id=idNodoVariante(v.id);
+ const h={id:'h1',nombre:'Emboscada',tipo:'habilidad'},obj={id:'o1',nombre:'Yelmo',tipo:'objeto',slot_tipo:'casco'};
+ assert.deepEqual(json(enlaceDeVariante(v,id+':poderes',h)),{habilidades:['h1']});
+ assert.deepEqual(json(enlaceDeVariante(v,id+':pieza:casco',obj)),{equipamiento:{casco:{modo:'catalogo',opciones:['o1']}}});
+ assert.equal(enlaceDeVariante(v,id+':pieza:mano_der',obj),null);
+ assert.equal(v.habilidades.length,0);
+ assert.deepEqual(v.equipamiento,{});
 });

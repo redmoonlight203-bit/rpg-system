@@ -52,7 +52,7 @@ export function ListaPasivas<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T
   const etiqueta=(k:string)=>ctx.props.etiqueta(ctx.item,k);
   return <>{(ctx.item.reglas_pasivas||[]).map(r=>{
     const [evento,condicion,...efectos]=cadenaPasiva(r,etiqueta);
-    return <div className="cg-rule" key={r.id}><strong>{r.nombre}</strong><p>{evento.texto} · {condicion.texto}</p>{efectos.length>0&&<p>{efectos.map(x=>x.texto).join(" · ")}</p>}</div>;
+    return <div className="cg-rule" key={r.id}><strong>{r.nombre}</strong>{r.descripcion&&<p>{r.descripcion}</p>}<p>{evento.texto} · {condicion.texto}</p>{efectos.length>0&&<p>{efectos.map(x=>x.texto).join(" · ")}</p>}</div>;
   })}</>;
 }
 
@@ -61,6 +61,7 @@ export function Ritual<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T>}){
   const etiqueta=(k:string)=>ctx.props.etiqueta(ctx.item,k);
   return <>{(ctx.item.reglas_pasivas||[]).map(r=><div className="cx-ritual-bloque" key={r.id}>
     <strong className="cx-ritual-nombre">{r.nombre}</strong>
+    {r.descripcion&&<p>{r.descripcion}</p>}
     <ol className="cx-ritual">{cadenaPasiva(r,etiqueta).map((paso,i)=><li key={i} data-paso={paso.tipo}><span className="cx-ritual-tipo">{{evento:"Cuando",condicion:"Si",efecto:"Entonces"}[paso.tipo]}</span>{paso.texto}</li>)}</ol>
   </div>)}</>;
 }

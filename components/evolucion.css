@@ -14,9 +14,10 @@
 
 /* Línea temporal */
 .evo-tiempo{display:flex;gap:0;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x mandatory}
-.evo-hito{position:relative;flex:0 0 150px;scroll-snap-align:start;display:grid;justify-items:center;gap:6px;padding:0 6px;background:none;border:0;color:inherit;cursor:pointer;text-align:center}
+.evo-tiempo>li{flex:0 0 150px;scroll-snap-align:start}
+.evo-hito{position:relative;width:100%;display:grid;justify-items:center;gap:6px;padding:0 6px;background:none;border:0;color:inherit;cursor:pointer;text-align:center}
 .evo-hito::before{content:"";position:absolute;top:44px;left:-50%;width:100%;height:2px;background:linear-gradient(90deg,var(--color-line),var(--color-gold-soft))}
-.evo-hito:first-child::before{display:none}
+.evo-tiempo>li:first-child .evo-hito::before{display:none}
 .evo-retrato{position:relative;z-index:1;width:88px;height:88px;border-radius:50%;overflow:hidden;border:2px solid var(--color-line-strong);background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--color-arcane) 35%,var(--color-ink)),var(--color-ink));display:grid;place-items:center;font:600 28px var(--font-display);color:var(--color-gold-soft)}
 .evo-retrato img{width:100%;height:100%;object-fit:cover}
 .evo-hito[aria-current=true] .evo-retrato{border-color:var(--color-gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-gold) 30%,transparent),0 0 26px color-mix(in srgb,var(--color-gold) 45%,transparent);animation:evo-latido 2.6s ease-in-out infinite}
@@ -83,3 +84,9 @@
 @keyframes evo-destello{50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.evo-previa .is-antes,.evo-previa .is-despues,.evo-previa::after{animation-duration:.01s}}
 @media (max-width:640px){.evo-hito{flex-basis:118px}.evo-retrato{width:72px;height:72px}.evo-hito::before{top:36px}}
+
+.evo-lore {display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--color-line-strong);background:linear-gradient(110deg,color-mix(in srgb,var(--color-gold) 15%,var(--color-raised)),var(--color-well))}
+.evo-lore .evo-retrato {width:42px;height:42px;font-size:17px;color:var(--color-gold-bright);border-color:var(--color-gold)}
+.evo-lore label {display:grid;gap:3px;min-width:0}
+.evo-lore label span {font:600 12px var(--font-display);color:var(--color-gold-soft)}
+.evo-lore select {max-width:100%;padding:5px 8px;background:var(--color-well);color:var(--color-text);border:1px solid var(--color-line)}

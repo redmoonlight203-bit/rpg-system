@@ -20,3 +20,12 @@ test('la variante hereda o reemplaza la huella sin mutar el catálogo y conserva
  assert.throws(()=>m.prepararVariante(f,{...v(),huella:{ancho:2.5,alto:1}},[]),/huella/);
  assert.throws(()=>m.prepararVariante(f,{...v(),huella:{ancho:1,alto:7}},[]),/huella/);
 });
+test('el retrato y la huella de la variante se guardan en el ejemplar',()=>{
+ const f=ficha(),variante={...v('Vigía'),imagen_url:'/arte/vigia.webp',huella:{ancho:3,alto:2}};
+ const preparada=m.prepararVariante(f,variante,[]);
+ assert.equal(preparada.configuracion.imagen_url,'/arte/vigia.webp');
+ assert.equal(preparada.configuracion.imagen_variante,'/arte/vigia.webp');
+ assert.equal(preparada.configuracion.huella.ancho,3);
+ assert.equal(f.configuracion.imagen_url,undefined);
+ assert.throws(()=>m.prepararVariante(f,{...variante,imagen_url:'//dominio.invalid/imagen.png'},[]),/URL/);
+});

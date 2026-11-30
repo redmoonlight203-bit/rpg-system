@@ -203,3 +203,11 @@ test('bestiario: el marcador de progresión y la ficha muestran las capacidades 
  assert.match(html,/<h4>Nivel 1<\/h4>.*Tajo.*<h4>Nivel 3<\/h4>.*Paso furtivo.*<h4>Nivel 5<\/h4>.*Emboscada/s);
  assert.equal((html.match(/Emboscada/g)||[]).length,1);
 });
+
+test('bestiario: la etapa del lore es la forma seleccionada al abrir la ficha',()=>{
+ const etapa=(id,nombre,retrato)=>({id,nombre,retrato,tipo:'etapa_vida',stats:{},habilidades:[],pasivas:[]});
+ const html=vista(monstruo({linea_evolutiva:{version:1,inicial:'cria',actual_lore:'adulto',transiciones:[],
+  etapas:[etapa('cria','Cría','/cria.webp'),etapa('adulto','Adulto','/adulto.webp')]}}));
+ assert.match(html,/<option value="1" selected="">Adulto · Lore actual<\/option>/);
+ assert.match(html,/src="\/adulto.webp"/);
+});

@@ -25,6 +25,8 @@ import type {VinculoNaturaleza} from "../lib/yunque-borrador";
 import type {InvocacionEditor} from "./EditorInvocacion";
 
 export type PiezaGaleria = {
+  linea_evolutiva?: import('../lib/evolucion').LineaEvolutiva | null;
+  textos_poderes?: Record<string,string> | null;
   formas_historia?: import("./FormasHistoria").FormaHistoria[];
   personal_de?: string | null;
   alma_en_uso?:boolean;icono?: string | null; id: string; nombre: string; tipo: string; tipo_creacion?: TipoCreacion;

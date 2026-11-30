@@ -1,4 +1,5 @@
 "use client";
+import {etapaVigenteLore} from '../lib/evolucion';
 // Evolución y legado: etapas de vida, evoluciones y su árbol, editados como en un RPG (sin JSON).
 // Se usa en la Forja (plantilla) y en la ficha del GM (instancia). La transformación temporal sigue en sus habilidades.
 import './evolucion.css';
@@ -67,11 +68,11 @@ export default function EvolucionLegado(props:Props){
  const etapa=l.etapas.find(e=>e.id===sel)||null;
  const transicion=l.transiciones.find(t=>t.id===selT)||null;
  const vividas=new Set(instancia?.historial.map(h=>h.etapa_id)||[]);
- const actual=instancia?.etapa_actual??l.inicial;
+ const actual=instancia?.etapa_actual??etapaVigenteLore(l)?.id??l.inicial;
  const cambiarEtapa=(e:EtapaEvolutiva)=>onChange({...l,etapas:l.etapas.map(x=>x.id===e.id?e:x)});
  const cambiarT=(t:TransicionEvolutiva)=>onChange({...l,transiciones:l.transiciones.map(x=>x.id===t.id?t:x)});
  const eliminarEtapa=(id:string)=>{
-  if(id===l.inicial||id===instancia?.etapa_actual||vividas.has(id))return;
+  if(id===l.inicial||id===actual||vividas.has(id))return;
   onChange({...l,etapas:l.etapas.filter(e=>e.id!==id),transiciones:l.transiciones.filter(t=>t.desde!==id&&t.hasta!==id)});setSel(null);
  };
  const crearDesde=(id:string)=>{const r=crearEtapaDesde(l,id);onChange(r.linea);setSel(r.etapa.id);setSelT(null);};
@@ -88,6 +89,14 @@ export default function EvolucionLegado(props:Props){
     {([['tiempo','Línea temporal'],['arbol','Árbol evolutivo'],['comparar','Comparador']] as const).map(([v,t])=><button key={v} type="button" aria-pressed={vista===v} onClick={()=>setVista(v)}>{t}</button>)}
    </div>
   </div>
+  {!instancia&&<div className="evo-lore">
+   <Retrato e={etapaDe(l,actual)}/>
+   <label><span>Etapa vigente en el lore</span>
+    <select value={actual} onChange={e=>onChange({...l,actual_lore:e.target.value})}>
+     {l.etapas.map(e=><option key={e.id} value={e.id}>{e.nombre}{e.edad!==undefined?` · ${e.edad} años`:''}</option>)}
+    </select>
+   </label>
+  </div>}
   {error&&<p role="alert" className="evo-aviso">{error}</p>}
   {vista==='tiempo'&&<LineaTemporal linea={l} actual={actual} vividas={vividas} sel={sel} onSel={id=>{setSel(id);setSelT(null);}}/>}
   {vista==='arbol'&&<ArbolEvolutivo linea={l} actual={actual} vividas={vividas} cerradas={instancia?.hitos.rutas_cerradas||[]} sel={sel} selT={selT}
@@ -108,7 +117,7 @@ export default function EvolucionLegado(props:Props){
    </div>)}
   </div>}
   {etapa&&<EditorEtapa key={etapa.id} etapa={etapa} linea={l} catalogo={catalogo} atributos={atributos} vivida={vividas.has(etapa.id)&&etapa.id!==instancia?.etapa_actual}
-    onChange={cambiarEtapa} onEliminar={()=>eliminarEtapa(etapa.id)} bloqueoEliminar={etapa.id===l.inicial||etapa.id===instancia?.etapa_actual||vividas.has(etapa.id)}
+    onChange={cambiarEtapa} onEliminar={()=>eliminarEtapa(etapa.id)} bloqueoEliminar={etapa.id===l.inicial||etapa.id===actual||vividas.has(etapa.id)}
     onInicial={()=>onChange({...l,inicial:etapa.id})} claseEtapa={claseEtapa}/>}
   {transicion&&<EditorTransicion key={transicion.id} t={transicion} linea={l} catalogo={catalogo} atributos={atributos} onChange={cambiarT}
     onEliminar={()=>{onChange({...l,transiciones:l.transiciones.filter(x=>x.id!==transicion.id)});setSelT(null);}}/>}

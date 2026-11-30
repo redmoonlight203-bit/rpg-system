@@ -6,35 +6,22 @@ import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
 import IconoYugen from '../IconoYugen';
-import EvolucionLegado,{type OpcionCatalogo} from '../EvolucionLegado';
-import ClaseEtapa from './ClaseEtapa';
-import EditorHuella from '../EditorHuella';
-import EditorMonstruo from '../EditorMonstruo';
-import EditorNiveles from './EditorNiveles';
 import {Interruptor} from './Controles';
-import NaturalezaAdquirida from './NaturalezaAdquirida';
 import PruebaBalance, {type useBalanceBorrador} from './PruebaBalance';
-import {activas,atributosVisibles,esMonstruoB,valoresBorrador,type ContextoTaller} from './contexto';
-import type {FuenteMonstruo} from '../../lib/monstruos';
+import {textosVinculados} from '../../lib/yunque-ficha';
+import {describirEfecto,describirRegla} from '../../lib/descripciones';
+import type {ContextoTaller} from './contexto';
 import type {Borrador} from '../../lib/yunque-borrador';
 
-type Props={balance:ReturnType<typeof useBalanceBorrador>;b:Borrador;patch:(p:Partial<Borrador>)=>void;ctx:ContextoTaller;abierto:boolean;onCerrar:()=>void;
- /** Al abrir, el foco va a esta sección (id) o, sin ella, al botón de cerrar. */
- ancla?:string|null};
-const NATURALEZA={seccion:'yq-ficha-seccion',titulo:'yq-ficha-titulo',ayuda:'yq-nota',etiqueta:'yq-campo',campo:'',aviso:'yq-nota is-aviso'};
+type Props={balance:ReturnType<typeof useBalanceBorrador>;b:Borrador;patch:(p:Partial<Borrador>)=>void;ctx:ContextoTaller;abierto:boolean;onCerrar:()=>void};
 
-export default function CajonFicha({b,patch,ctx,abierto,onCerrar,ancla,balance}:Props){
+export default function CajonFicha({b,patch,ctx,abierto,onCerrar,balance}:Props){
  const cerrar=useRef<HTMLButtonElement>(null);
- // Al abrirse (o cambiar de ancla), el foco entra en el cajón; tras pintar, para que ya no sea `inert`.
  useEffect(()=>{
   if(!abierto)return;
-  const raf=requestAnimationFrame(()=>{
-   const destino=ancla?document.getElementById(ancla):null;
-   if(destino){destino.scrollIntoView({block:'start'});destino.querySelector<HTMLElement>('button,input,select,textarea')?.focus({preventScroll:true});}
-   else cerrar.current?.focus();
-  });
-  return ()=>cancelAnimationFrame(raf);
- },[abierto,ancla]);
+  const foco=requestAnimationFrame(()=>cerrar.current?.focus());
+  return ()=>cancelAnimationFrame(foco);
+ },[abierto]);
  // Escape lo cierra esté donde esté el foco (también en el lienzo), salvo que otro control ya lo haya usado.
  const cerrarRef=useRef(onCerrar);
  useEffect(()=>{cerrarRef.current=onCerrar;},[onCerrar]);
@@ -43,15 +30,15 @@ export default function CajonFicha({b,patch,ctx,abierto,onCerrar,ancla,balance}:
   const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();cerrarRef.current();}};
   window.addEventListener('keydown',tecla);return ()=>window.removeEventListener('keydown',tecla);
  },[abierto]);
- const monstruo=esMonstruoB(b,ctx);
+
  // En el cuerpo del documento: la página del taller lleva un `transform` (entrada de escena) que anclaría `position:fixed` a ella.
  const cliente=useSyncExternalStore(sinCambios,()=>true,()=>false);
  if(!cliente)return null;
- return createPortal(<aside id="yq-ficha" className={`yq-cajon${abierto?' is-abierto':''}`} aria-label="Ficha de la creación" inert={!abierto} aria-hidden={!abierto}>
+ return createPortal(<aside id="yq-ficha" className={`yq-cajon${abierto?' is-abierto':''}`} aria-label="Textos de la creación" inert={!abierto} aria-hidden={!abierto}>
   <header className="yq-cajon-cab">
    <IconoYugen id="libro" size={20}/>
-   <div><small>Ficha</small><h2>{b.nombre.trim()||'Nueva creación'}</h2></div>
-   <button ref={cerrar} type="button" aria-label="Cerrar la ficha" onClick={onCerrar}><X size={18}/></button>
+   <div><small>Textos de la ficha</small><h2>{b.nombre.trim()||'Nueva creación'}</h2></div>
+   <button ref={cerrar} type="button" aria-label="Cerrar textos de la ficha" onClick={onCerrar}><X size={18}/></button>
   </header>
   <div className="yq-cajon-cuerpo yq-desplazable">
    <section className="yq-ficha-clase" aria-label="Clase calculada">
@@ -66,22 +53,7 @@ export default function CajonFicha({b,patch,ctx,abierto,onCerrar,ancla,balance}:
    </section>
    <label className="yq-campo"><span>Descripción</span><textarea rows={3} maxLength={5000} value={b.descripcion} onChange={e=>patch({descripcion:e.target.value})} placeholder="Qué es, a simple vista."/></label>
    <label className="yq-campo"><span>Historia</span><textarea rows={5} value={b.historia} onChange={e=>patch({historia:e.target.value})} placeholder="Su origen, sus hazañas y su lugar en Yugen…"/></label>
-   {b.tipo==='personaje'&&<section className="yq-ficha-seccion" id="yq-ficha-evolucion"><h3 className="yq-ficha-titulo">Evolución y legado</h3>
-    <EvolucionLegado linea={b.linea??null} onChange={linea=>patch({linea})} nombre={b.nombre} formasAntiguas={b.formas}
-     catalogo={activas(ctx) as OpcionCatalogo[]} atributos={atributosVisibles(b,ctx)} statsBase={valoresBorrador(b,ctx)}
-     claseEtapa={(etapa,registrar)=>abierto?<ClaseEtapa b={b} ctx={ctx} etapa={etapa} registrar={registrar}/>:null}/>
-    {monstruo&&<p className="yq-nota">Variante: configuración alternativa de la especie. Evolución: cambio permanente de una criatura concreta. Transformación: cambio temporal (habilidad).</p>}
-   </section>}
-   {b.tipo==='personaje'&&<section className="yq-ficha-seccion"><EditorHuella titulo={monstruo?'Tamaño base de la especie':'Tamaño en combate'} valor={b.huella} defecto="Normal (1 × 1)" onChange={huella=>patch({huella})}/></section>}
-   {b.tipo==='personaje'&&<NaturalezaAdquirida valor={b.naturalezaVinculo} onChange={naturalezaVinculo=>patch({naturalezaVinculo})} catalogo={ctx.naturalezas??[]} clases={NATURALEZA}/>}
-   {monstruo&&<section className="yq-ficha-seccion yq-ficha-especie" id="yq-ficha-especie"><EditorMonstruo value={b.monstruo} onChange={m=>patch({monstruo:m})} catalogo={activas(ctx) as FuenteMonstruo[]} atributos={atributosVisibles(b,ctx)}/></section>}
-   {(monstruo || ['habilidad', 'pasiva', 'objeto'].includes(b.tipo)) && <EditorNiveles b={b} monstruo={monstruo}
-    catalogo={activas(ctx)} atributos={atributosVisibles(b,ctx)} onChange={niveles=>patch({niveles})}/>}
-   <section className="yq-ficha-seccion">
-    <h3 className="yq-ficha-titulo">Requisitos y limitaciones</h3>
-    <label className="yq-campo"><span>Requisitos narrativos</span><input value={b.requisitos} onChange={e=>patch({requisitos:e.target.value})} placeholder="Solo quien juró ante la llama…"/></label>
-    <label className="yq-campo"><span>Limitaciones o defectos</span><input value={b.defectos} onChange={e=>patch({defectos:e.target.value})}/></label>
-   </section>
+   {abierto&&<TextosPoderes b={b} ctx={ctx} patch={patch}/>}
    <section className="yq-ficha-seccion">
     <h3 className="yq-ficha-titulo">Tienda</h3>
     <Interruptor etiqueta="Disponible para venta" valor={b.venta} onChange={venta=>patch({venta})}/>
@@ -97,3 +69,38 @@ export default function CajonFicha({b,patch,ctx,abierto,onCerrar,ancla,balance}:
  </aside>,document.body);
 }
 const sinCambios=()=>()=>{};
+
+
+function TextosPoderes({b,ctx,patch}: Pick<Props,'b'|'ctx'|'patch'>){
+ const vinculados=textosVinculados(b,ctx.creaciones);
+ const efectos=b.efectos.map((e,i)=>({
+  id:e.id,nombre:e.nombre||'Acción sin nombre',tipo:e.solo_pasivo?'Pasiva':e.reaccion||e.defensa?'Reacción':'Acción',
+  descripcion:e.descripcion,porDefecto:describirEfecto({...e,descripcion:undefined}).resumen,
+  editar:(descripcion:string)=>patch({efectos:b.efectos.map((x,j)=>i===j?{...x,descripcion}:x)}),
+ }));
+ const pasivas=b.reglas_pasivas.map((r,i)=>({
+  id:r.id,nombre:r.nombre||'Pasiva sin nombre',tipo:'Pasiva',descripcion:r.descripcion,porDefecto:'',
+  editar:(descripcion:string)=>patch({reglas_pasivas:b.reglas_pasivas.map((x,j)=>i===j?{...x,descripcion}:x)}),
+ }));
+ const reglas=b.reglas.map((r,i)=>({
+  id:r.id,nombre:r.nombre||'Regla sin nombre',tipo:b.tipo==='pasiva'?'Pasiva':'Regla',descripcion:r.descripcion,
+  porDefecto:describirRegla({...r,descripcion:undefined}).resumen,
+  editar:(descripcion:string)=>patch({reglas:b.reglas.map((x,j)=>i===j?{...x,descripcion}:x)}),
+ }));
+ const propios=[...efectos,...pasivas,...reglas];
+ if(!propios.length&&!vinculados.length)return null;
+ return <section className="yq-ficha-seccion">
+  <h3 className="yq-ficha-titulo">Habilidades y pasivas</h3>
+  {propios.length>0&&<details className="yq-textos-grupo" open><summary>Poderes propios <small>{propios.length}</small></summary>
+   {propios.map((p,i)=><label className="yq-texto-poder" key={p.id+':'+i}><span><b>{p.nombre}</b><small>{p.tipo}</small></span>
+    <textarea rows={2} maxLength={2000} value={p.descripcion||''} placeholder={p.porDefecto||'Escribe una descripción.'} onChange={e=>p.editar(e.target.value)}/>
+   </label>)}
+  </details>}
+  {vinculados.map((g,i)=><details className="yq-textos-grupo" key={g.nombre+i} open={i===0||undefined}><summary>{g.nombre} <small>{g.entradas.length}</small></summary>
+   {g.entradas.map(p=><label className="yq-texto-poder" key={p.clave}><span><b>{p.nombre}</b><small>{p.tipo}</small></span>
+    <textarea rows={2} maxLength={2000} value={b.textosPoderes?.[p.clave]||''} placeholder={p.descripcion||'Descripción en esta ficha'}
+      onChange={e=>{const textosPoderes={...b.textosPoderes};if(e.target.value)textosPoderes[p.clave]=e.target.value;else delete textosPoderes[p.clave];patch({textosPoderes});}}/>
+   </label>)}
+  </details>)}
+ </section>;
+}
