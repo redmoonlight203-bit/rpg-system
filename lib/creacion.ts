@@ -250,6 +250,8 @@ export type Efecto = {
   inmunidades?: Inmunidad[];
   /** No es una acción de combate: solo concede defensas, rasgos o conceptos básicos al portador. */
   solo_pasivo?: boolean;
+  /** En un arma, esta acción aparece como técnica de equipo. */
+  omitir_ataque_basico?: boolean;
   /** Rasgo combinable (recursos + potenciadores) que concede al portador. */
   rasgo?: Rasgo;
   /** Uso interno del motor: estados que añade un potenciador a la técnica potenciada. */

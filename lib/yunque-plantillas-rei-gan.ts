@@ -1,7 +1,5 @@
 import {nuevoEfecto,type Efecto} from './creacion';
 import {definicionBase} from './estados';
-import {EJEMPLO_BIOELECTRICIDAD} from './rasgos';
-import {EJEMPLO_CB} from './recursos';
 import type {Vision} from './vision';
 import type {Plantilla} from './yunque-plantillas';
 import type {ConfiguracionInvocacion} from './invocaciones';
@@ -9,6 +7,9 @@ import type {DefinicionTransformacion} from './transformaciones';
 
 const icono=(id:string)=>`/arte/rei-gan/iconos/${id}.png`;
 const vfx=(id:string)=>`rei-gan-${id}`;
+// Entrada compartida y aprobada de la Forja. La técnica solo configura su propia animación.
+const BIOELECTRICIDAD_KURO='cbdc9356-cf83-4d4f-8f6d-8e9007a6f67c';
+const CLAVOS='cuatro-clavos-bioelectricos';
 const fase=(minimo:number)=>({atributo:'fase_rei_gan',minimo});
 const objetivo={alcance:8,forma:'individual',tamano:0,afecta:'enemigos'} as const;
 const trance:NonNullable<DefinicionTransformacion['etapas'][number]['al_cruzar_miradas']>={
@@ -56,19 +57,17 @@ export const FASES_REI_GAN:DefinicionTransformacion={
 };
 
 const clavo=tecnica('clavo-impulsado',{nombre:'Clavo impulsado',cantidad:1,caras:6,coste_ph:0,
- coste_fatiga:1,naturaleza:'fisica',tipo_dano:'perforante',tablero:{...objetivo,alcance:6},
- vfx:{lanzamiento:vfx('clavos-bioelectricos'),recorrido:vfx('clavo-impulsado')},
- descripcion:'Proyecta un clavo de hierro. Carga eléctrica puede conducir la bioelectricidad al impacto.',
+ coste_fatiga:1,naturaleza:'fisica',tipo_dano:'perforante',tablero:{...objetivo,alcance:6},omitir_ataque_basico:true,
+ vfx:{lanzamiento:vfx('clavos-bioelectricos'),recorrido:vfx('clavo-impulsado'),
+  impacto_potenciado:{'bioelectricidad:estatica':vfx('descarga-conductora')}},
+ descripcion:'Proyecta un clavo de hierro. Estática, de Bioelectricidad Kuro, puede añadir daño eléctrico al impacto.',
 });
-const bioelectricidad=EJEMPLO_BIOELECTRICIDAD(EJEMPLO_CB);
-bioelectricidad.potenciadores[0]={...bioelectricidad.potenciadores[0],animacion:{impacto:{id:vfx('descarga-conductora')}}};
-const rasgo=tecnica('clavos-bioelectricos',{nombre:'Bioelectricidad Kuro',solo_pasivo:true,cantidad:0,rasgo:bioelectricidad});
 
 const clon:ConfiguracionInvocacion={
  modo:'plantilla_temporal',claseMaxima:'C',maxHabilidades:0,duracionTurnos:3,maxActivas:2,costeFatiga:2,
  requisito_forma:fase(2),reflejar_apariencia:true,imagen:icono('clon-intacto'),
  plantilla:{nombre:'Copia de Cuatro Kuro',stats:{vida:12,armadura:2,fatiga:4,movimiento:4,bono_impacto:2},habilidades:[]},
- acciones:[clavo,rasgo],entrada:{id:vfx('espejo-de-obsidiana')},
+ reflejar_vinculos:{habilidades:[BIOELECTRICIDAD_KURO],plantillas_equipo:[CLAVOS]},entrada:{id:vfx('espejo-de-obsidiana')},
  al_caer:{
   radio:1,animacion:{id:vfx('derretimiento')},zona:{
    id:'llama_negra',nombre:'Llama negra',color:'violeta',aspecto:'llamas',duracion:3,
@@ -135,13 +134,13 @@ export const PLANTILLAS_REI_GAN:Plantilla[]=[
     reaccion:{naturaleza:'fisica',una_por_ronda:true,principal:{animacion:vfx('anticipacion-absoluta')},
      esquiva_opuesta:{caras:20,contra_caras:4,empate:'completo',al_fallar:'completo',contra_solo_adyacente:true}}}),
   ]},
- {id:'cuatro-espejo-obsidiana',version:1,nombre:'Cuatro Kuro · Espejo de Obsidiana',icono:'fuego',para:'habilidad',
+ {id:'cuatro-espejo-obsidiana',version:2,nombre:'Cuatro Kuro · Espejo de Obsidiana',icono:'fuego',para:'habilidad',
   imagen:icono('espejo-de-obsidiana'),descripcion:'Clon de Cuatro que revela fuego negro al caer. Para una creación personal.',
   fragmentos:[{tipo:'invocacion',datos:{...clon,id:'espejo-de-obsidiana'}}]},
  {id:'cuatro-cerbero-luto',version:1,nombre:'Cuatro Kuro · Cerbero de Luto',icono:'fuego',para:'habilidad',
   imagen:icono('cerbero-de-luto'),descripcion:'Evolución marchitada del Espejo de Obsidiana. Crea una criatura viva de tres cabezas.',
   fragmentos:[{tipo:'invocacion',datos:{...cerbero,id:'cerbero-de-luto'}}]},
- {id:'cuatro-clavos-bioelectricos',version:1,nombre:'Cuatro Kuro · Clavos bioeléctricos',icono:'rayo',para:'habilidad',
-  imagen:icono('clavos-bioelectricos'),descripcion:'Clavos de hierro que conducen su propia Carga Bioeléctrica.',
-  fragmentos:[{tipo:'accion',datos:clavo},{tipo:'accion',datos:rasgo}]},
+ {id:CLAVOS,version:2,nombre:'Cuatro Kuro · Clavos bioeléctricos',icono:'rayo',para:'objeto',slot:'mano',
+  imagen:icono('clavos-bioelectricos'),descripcion:'Arma de mano que concede Clavo impulsado al equiparla. Conduce la carga existente de Bioelectricidad Kuro.',
+  fragmentos:[{tipo:'accion',datos:clavo}]},
 ];
