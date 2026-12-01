@@ -2701,7 +2701,9 @@ function animarAccion(c:Combate,n:Combate,actorId:string,efecto:Efecto|undefined
   const desde=pos[actorId],patron=patronDelLanzador(efecto?.tablero);
   const apuntaPatron=patron&&efecto?.tablero?.patron?.orientacion==='apuntar';
   const orientacion=apuntaPatron?centro||pos[objetivoId]||desde:desde;
-  const hasta=patron||propio?desde:centro||pos[final||objetivoId]||desde;
+  // Al separar un objeto, el golpe final cae donde aparece (puede avanzar más allá de la casilla elegida).
+  const separado=efecto?.manifestacion?n.miembros.find(m=>m.manifestacion?.portador===actorId&&!m.manifestacion.unida):undefined;
+  const hasta=separado?posicionesTablero(n)[separado.id]||centro:patron||propio?desde:centro||pos[final||objetivoId]||desde;
   const area=efecto?.tablero&&hasta?(patron
     ?areaDesdeFicha(c.miembros.find(m=>m.id===actorId)||{},desde,orientacion,efecto.tablero,dimensionesTablero(c),c.mapa)
     :efecto.tablero.forma==='personalizada'?areaDesdeFicha({},desde,hasta,efecto.tablero,dimensionesTablero(c),c.mapa):areaDesde(desde,hasta,efecto.tablero,dimensionesTablero(c))):undefined;
@@ -3205,7 +3207,9 @@ function separarManifestacion(n:Combate,a:Combatiente,act:Accion,centro:Posicion
   portador.separado={manifestacion:id,slot};
   portador.accion_usada=true;
   if(act.enfriamiento)portador.cooldowns[act.id]=act.enfriamiento+1;
-  const geo=geometriaPendiente.get(n);if(geo)geometriaPendiente.set(r,geo);
+  // La animación de la acción sigue la trayectoria del objeto: del portador a su casilla, con un impacto por golpe.
+  const geo:GeometriaVFX|undefined=act.efecto.vfx?.secuencia?{origen:desde,objetivo:destino,area:recorrido.length?recorrido:[destino],patron:false,girar:false,tablero:dims,impactos:[]}:undefined;
+  if(geo)geometriaPendiente.set(r,geo);
   n=r;
   anotarTrayecto(n,id,[desde,...recorrido.length?recorrido:[destino]]);
   if(def.lanzamiento)n.evento_visual={...(n.evento_visual||{id:crypto.randomUUID(),nombre:pieza.nombre,dados:[]}),movimientos:[...(n.evento_visual?.movimientos||[]),{id,desde,hasta:destino,tipo:'dash'}]};
@@ -3352,6 +3356,8 @@ function danarAlLanzar(n:Combate,m:Combatiente,portador:Combatiente,camino:Posic
     let v=Math.max(0,dados(n,l.cantidad,l.caras,rng,dano.nombre)+(l.modificador||0));
     if(l.salvacion&&salvacion(n,t,l.salvacion.cd,l.salvacion.atributo,rng)){v=Math.floor(v/2);log(n,`${t.nombre} esquiva en parte el lanzamiento.`);}
     log(n,`${m.nombre} golpea a ${t.nombre} al pasar: ${v}.`);
+    const geo=geometriaPendiente.get(n);
+    if(geo&&geo.impactos.length<576)geo.impactos.push(casillasHuella(t,pos[t.id]));
     recibir(n,m,t,dano,v,[],rng);
   }
 }
@@ -4029,8 +4035,10 @@ export function cambiosVida(antes:Pick<Combate,'miembros'>,despues:Pick<Combate,
 export function registrarCambiosVida(antes:Combate,despues:Combate):Combate{
  const previas=posicionesTablero(antes),actuales=posicionesTablero(despues);
  const movimientos:MovimientoVisual[]=despues.miembros.flatMap(m=>{
-  const desde=previas[m.id],hasta=actuales[m.id];
-  return desde&&hasta&&(desde.x!==hasta.x||desde.y!==hasta.y)?[{id:m.id,desde,hasta,tipo:'forzado' as const}]:[];
+  // Un objeto recién separado sale desde la casilla de su portador.
+  const nueva=!!m.manifestacion&&!antes.miembros.some(x=>x.id===m.id);
+  const desde=nueva?previas[m.manifestacion!.portador]:previas[m.id],hasta=actuales[m.id];
+  return desde&&hasta&&(desde.x!==hasta.x||desde.y!==hasta.y)?[{id:m.id,desde,hasta,tipo:nueva?'dash' as const:'forzado' as const}]:[];
  });
  const transformaciones:AparicionVisual[]=despues.miembros.flatMap(m=>{
   const previa=antes.miembros.find(x=>x.id===m.id)?.transformacion,actual=m.transformacion;

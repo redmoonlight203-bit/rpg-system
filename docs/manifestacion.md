@@ -80,6 +80,8 @@ Todas son configurables o se pueden cambiar en un solo sitio si el creador decid
   recta hasta la casilla elegida, daña una vez a cada criatura de la trayectoria con su propio daño (salvación
   para la mitad) y aparece al final; si esa casilla está ocupada sigue hasta la siguiente libre. Los muros impiden
   el lanzamiento. No cuenta como «atravesar»: en su primer turno la Danza puede volver a dañar a los mismos.
+  La animación de la acción («Editar animación») acompaña al objeto: el trayecto va del portador a la casilla final,
+  hay un impacto por cada criatura golpeada y la ficha del objeto sale volando desde su portador.
 - **Atravesar**: camino más corto por casillas sin muro; daña al pasar (no al portador) una vez por criatura y
   turno de la manifestación. Si acaba en casilla ocupada sigue en la misma dirección hasta una libre (esas casillas
   también cuentan como atravesadas); sin casilla libre, el movimiento no se permite. Nunca atraviesa muros.
