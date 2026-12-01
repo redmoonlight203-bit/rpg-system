@@ -1,6 +1,6 @@
 // Una sola lista de secciones por rol: el riel de escritorio y la navegación móvil leen de aquí,
 // así nunca vuelven a tener nombres, iconos u orden distintos.
-import {Home,Hammer,Users,UsersRound,Shield,Swords,Trophy,TrendingUp,GitBranch,Sliders,Sparkles,Store,Gem,Handshake,Dices,Package} from 'lucide-react';
+import {Home,Hammer,Users,UsersRound,Shield,Swords,Trophy,TrendingUp,GitBranch,Sliders,Sparkles,Store,Gem,Handshake,Dices,Package,Orbit} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 
 export type Seccion={href:string;nombre:string;icono:LucideIcon;
@@ -20,6 +20,7 @@ export const SECCIONES_GM:Seccion[]=[
  {href:'/dm/arbol',nombre:'Árboles de habilidades',icono:GitBranch,movil:'mas'},
  {href:'/dm/reglas',nombre:'Estadísticas y reglas',icono:Sliders,movil:'mas'},
  {href:'/dm/estados',nombre:'Grimorio de estados y elementos',icono:Sparkles,movil:'mas'},
+ {href:'/dm/dimensiones',nombre:'Dimensiones de bolsillo',icono:Orbit,movil:'mas'},
  {href:'/dm/mercado',nombre:'Tiendas',icono:Store,movil:'pestaña'},
  {href:'/dm/tienda-almas',nombre:'Tienda de almas',icono:Gem,movil:'mas'},
  {href:'/dm/deudas',nombre:'Pactos y deudas',icono:Handshake,movil:'mas'},
@@ -34,6 +35,7 @@ export const SECCIONES_JUGADOR:Seccion[]=[
  {href:'/ficha/tiradas',nombre:'Mesa de dados',icono:Dices,movil:'mas'},
  {href:'/ficha/experiencia',nombre:'Árbol de habilidades',icono:GitBranch,movil:'mas'},
  {href:'/ficha/alma',nombre:'Baúl del alma',icono:Package,movil:'mas'},
+ {href:'/ficha/dimensiones',nombre:'Dimensiones de bolsillo',icono:Orbit,movil:'mas'},
  {href:'/ficha/tienda',nombre:'Tienda',icono:Store,movil:'pestaña'},
  {href:'/ficha/deudas',nombre:'Pactos con Kuroi',icono:Handshake,movil:'mas'},
  {href:'/ficha/logros',nombre:'Logros y títulos',icono:Trophy,movil:'mas'},

@@ -28,10 +28,12 @@ export function mapaVacio(nombre = 'Campo de batalla', columnas = 16, filas = 12
  * Forja de escenarios v4: genera por bioma, decora con suelos y piezas pintadas y aplica.
  * Sirve para encuentros y para dimensiones de bolsillo (`biomas` limita la lista).
  */
-export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Forja de escenarios', textoAplicar = 'Aplicar al encuentro', biomas = BIOMAS_V4, onEditorClasico, conPisos = true }: {
+export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Forja de escenarios', textoAplicar = 'Aplicar al encuentro', biomas = BIOMAS_V4, onEditorClasico, conPisos = true, tamanoFijo = false }: {
     mapa: MapaCombate; ocupado: boolean; onAplicar: (m: MapaCombate) => Promise<void>; titulo?: string; textoAplicar?: string; biomas?: BiomaV4[]; onEditorClasico?: () => void;
     /** Ofrece generar cielo, subsuelo y agua (las dimensiones de bolsillo no los usan). */
     conPisos?: boolean;
+    /** El tamaño lo decide otro (p. ej. el GM en una dimensión): no se ofrece cambiarlo. */
+    tamanoFijo?: boolean;
 }) {
     const inicial = useMemo(() => {
         if (mapa.procedural?.generatorVersion === '4.0.0') return mapa;
@@ -106,7 +108,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
                 <label>Nombre<input maxLength={120} value={borrador.nombre} onChange={e => setBorrador({ ...borrador, nombre: e.target.value })} /></label>
                 <label>Lugar<select value={bioma} onChange={e => setBioma(e.target.value as BiomaV4)}>{biomas.map(b => <option key={b} value={b}>{NOMBRE_BIOMA[b]}</option>)}</select></label>
                 <label>Semilla<input maxLength={120} value={semilla} onChange={e => setSemilla(e.target.value)} /></label>
-                {(['columnas', 'filas'] as const).map(k => <label key={k}>{k === 'columnas' ? 'Ancho' : 'Alto'}<select value={borrador[k]} onChange={e => generar(false, { [k]: Number(e.target.value) })}>{[8, 10, 12, 14, 16, 18, 20, 22, 24].map(n => <option key={n} value={n}>{n}</option>)}</select></label>)}
+                {!tamanoFijo && (['columnas', 'filas'] as const).map(k => <label key={k}>{k === 'columnas' ? 'Ancho' : 'Alto'}<select value={borrador[k]} onChange={e => generar(false, { [k]: Number(e.target.value) })}>{[8, 10, 12, 14, 16, 18, 20, 22, 24].map(n => <option key={n} value={n}>{n}</option>)}</select></label>)}
                 <label>Densidad · {Math.round(densidad * 100)}%<input type="range" min="0" max="1" step=".05" value={densidad} onChange={e => setDensidad(Number(e.target.value))} /></label>
                 <div className="map-generate-actions"><button type="button" className="map-primary" onClick={() => generar()}><WandSparkles size={17} />Generar</button><button type="button" onClick={() => generar(true)}>Otra variante</button>{onEditorClasico && <button type="button" onClick={onEditorClasico}>Editor clásico</button>}</div>
             </div>
