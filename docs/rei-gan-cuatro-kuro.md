@@ -2,6 +2,8 @@
 
 La colección incluye 40 iconos PNG y 40 animaciones WebP con transparencia. La galería `/arte/rei-gan/vista-previa.html` permite reproducir y descargar cada recurso desde la aplicación. Las cinco láminas originales se conservan en `public/arte/rei-gan/laminas`.
 
+El **Rei-Gan** es una sola habilidad de la Forja con herencia automática para el linaje Kuro. Cada portador tiene su propia maestría y acceso a las fases comunes. El poder único de la cristalización se crea como habilidad personal del portador, con un requisito de fase activa. Un Kuro puede usar las técnicas oculares comunes aunque su poder personal aún no esté definido.
+
 ## Cuatro Kuro
 
 | Técnica | Regla |
@@ -16,10 +18,10 @@ Para las pruebas, los clones duran tres turnos propios, cuestan 2 Fatiga y puede
 
 ## Montaje en el Yunque
 
-- **Rei-Gan · Fases oculares** incorpora la curva 0–10, la revelación al nivel 5 y el grafo de fases. El GM puede elegir el linaje desde Requisitos y activar la herencia con la entrada real del catálogo.
+- **Rei-Gan · Fases oculares** configura el linaje Kuro y la herencia automática al desplegarse. En el catálogo de campaña se usa la entrada general **Rei-Gan**, con el umbral del despertar y la revelación en combate al nivel 5.
 - Despliega **Cuatro Kuro · Clavos bioeléctricos** en un borrador de objeto y equípalo en la ficha. Vincula la **Bioelectricidad Kuro** aprobada de la Forja como habilidad de Cuatro. **Espejo de Obsidiana** y **Cerbero de Luto** son habilidades personales. En Requisitos, enlaza Espejo de Obsidiana como habilidad previa del Cerbero.
 - La configuración del motor incluye la migración SQL `20261201143506_progresion_latente_de_creaciones.sql`. Las funciones Edge se publican mediante el flujo de GitHub del repositorio. La migración de la base de datos se gestiona por separado.
-- Abre la ficha de Cuatro Kuro en la Forja y entra en la Arena del Yunque para probar el personaje con los clavos equipados, Bioelectricidad Kuro y sus tres poderes personales. El laboratorio simula la maestría de las habilidades con requisitos de fase. La experiencia de la campaña se conserva por separado.
+- Abre la ficha de Cuatro Kuro en la Forja y entra en la Arena del Yunque para probar los clavos equipados, Bioelectricidad Kuro, Rei-Gan heredado y sus dos poderes personales. El laboratorio simula la maestría de las habilidades con requisitos de fase. La experiencia de la campaña se conserva por separado.
 
 ## Alcance del laboratorio
 

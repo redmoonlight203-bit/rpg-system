@@ -90,15 +90,17 @@ const cerbero:ConfiguracionInvocacion={
 };
 
 export const PLANTILLAS_REI_GAN:Plantilla[]=[
- {id:'rei-gan-fases',version:2,nombre:'Rei-Gan · Fases oculares',icono:'ojo',para:'habilidad',
-  imagen:icono('despertado'),descripcion:'Ojo de linaje con despertar, cristalización y marchitación.',
+ {id:'rei-gan-fases',version:3,nombre:'Rei-Gan · Fases oculares',icono:'ojo',para:'habilidad',
+  imagen:icono('despertado'),descripcion:'Habilidad ocular que heredan los Kuros. Incluye las técnicas comunes de las tres fases.',
+  requisitos_uso:{razas:['kuro'],herencia:true},
   niveles:{inicial:0,visible_desde:5,evento:'fin_combate',eventos:[
    {evento:'fin_combate',puntos:3,maximo:1},{evento:'recibir_dano',puntos:1,maximo:3},
    {evento:'reaccion',puntos:2,maximo:2,nivel_minimo:5},
    {evento:'sobrevivir_impacto',puntos:4,maximo:1},
   ],tope_encuentro:15,niveles:[0,4,10,20,35,60,140,400,1800,7500,40000].map((meta,nivel)=>({nivel,meta}))},
   fragmentos:[
-   accion('despertado',{nombre:'Abrir Rei-Gan',efecto:'transformacion',cantidad:0,transformacion:FASES_REI_GAN}),
+   accion('despertado',{nombre:'Abrir Rei-Gan',efecto:'transformacion',cantidad:0,transformacion:FASES_REI_GAN,
+    descripcion:'Abre el ojo del linaje Kuro y habilita sus fases según la maestría del Rei-Gan. Cada cristalización desarrolla su propio poder en una habilidad personal.'}),
    accion('ilusion-ocular',{nombre:'Ilusión ocular',efecto:'estado',cantidad:0,requisito_forma:fase(1),estado:'Hipnotizado',
     estado_def:definicionBase('hipnotizado'),contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:2,duracion:2,salvacion:{cd:12,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('ilusion-ocular')}}),
    accion('falsa-percepcion',{nombre:'Falsa percepción',efecto:'estado',cantidad:0,requisito_forma:fase(2),
@@ -135,7 +137,7 @@ export const PLANTILLAS_REI_GAN:Plantilla[]=[
      esquiva_opuesta:{caras:20,contra_caras:4,empate:'completo',al_fallar:'completo',contra_solo_adyacente:true}}}),
   ]},
  {id:'cuatro-espejo-obsidiana',version:2,nombre:'Cuatro Kuro · Espejo de Obsidiana',icono:'fuego',para:'habilidad',
-  imagen:icono('espejo-de-obsidiana'),descripcion:'Clon de Cuatro que revela fuego negro al caer. Para una creación personal.',
+  imagen:icono('espejo-de-obsidiana'),descripcion:'Poder personal de la cristalización de Cuatro. Su clon revela fuego negro al caer.',
   fragmentos:[{tipo:'invocacion',datos:{...clon,id:'espejo-de-obsidiana'}}]},
  {id:'cuatro-cerbero-luto',version:1,nombre:'Cuatro Kuro · Cerbero de Luto',icono:'fuego',para:'habilidad',
   imagen:icono('cerbero-de-luto'),descripcion:'Evolución marchitada del Espejo de Obsidiana. Crea una criatura viva de tres cabezas.',

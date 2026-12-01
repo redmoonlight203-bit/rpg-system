@@ -1,5 +1,6 @@
 import {PLANTILLAS_REI_GAN} from './yunque-plantillas-rei-gan';
 import type {NivelesCreacion} from './niveles-creaciones';
+import type {RequisitosUso} from './combate';
 import {nuevoEfecto,type Efecto,type TipoCreacion} from "./creacion";
 import {nuevaRegla,type Regla} from "./reglas";
 import {PLANTILLAS_REACCION} from "./reacciones";
@@ -11,7 +12,7 @@ import type {OrigenPlantilla} from "./yunque-origen";
  * motor ya resuelve (el número entre paréntesis) y de las cinco defensas de Kion (`PLANTILLAS_REACCION`).
  * Los ids son fijos: `pegar` los regenera cada vez que una plantilla entra en un borrador.
  */
-export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];niveles?:NivelesCreacion;imagen?:string;slot?:string;
+export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];niveles?:NivelesCreacion;imagen?:string;slot?:string;requisitos_uso?:RequisitosUso;
  /** Icono del Grimorio. */
  icono:string;
  /** Tipo de creación para el que está pensada (y en el que el motor la hace actuar). */
