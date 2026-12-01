@@ -6,12 +6,19 @@ const db = new PGlite();
 const uuid = n => `00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const [dana, eli, habilidad, regalo, rama, otraRama, usuario] = [1,2,3,4,5,6,7].map(uuid);
 const path = '../supabase/migrations/20261130140301_niveles_creaciones.sql';
+const latencia = '../supabase/migrations/20261201143506_progresion_latente_de_creaciones.sql';
 try {
   await db.exec(`
     create role anon;
     create role authenticated;
     create schema private;
     create schema yugen_interno;
+    create schema auth;
+    grant usage on schema private to authenticated;
+    create function auth.uid() returns uuid language sql stable as
+      'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
+    create function private.tienda_es_gm() returns boolean language sql stable as
+      'select coalesce(current_setting(''request.jwt.claim.rol'',true)=''GM'',false)';
     create table public.personajes(id bigint primary key, user_id uuid);
     create table public.forja_maestra(
       id uuid primary key, nombre text, estado text default 'aprobado', tipo_creacion text, personal_de uuid,
@@ -67,5 +74,49 @@ try {
   const aprendidas = await db.query('select personaje_id from public.inventario_jugador where forja_id=$1',[regalo]);
   assert.deepEqual(aprendidas.rows,[{personaje_id:1}]);
   assert.equal((await db.query("select has_table_privilege('authenticated','private.progreso_creaciones','UPDATE') as permitida")).rows[0].permitida,false);
-  console.log('PostgreSQL: progreso por copia, evolución y aprendizaje tras aprobar un encuentro oficial.');
+  await db.exec(`
+    alter table public.personajes add column estado_vida text default 'vivo';
+    alter table public.personajes add column estado_aprobacion text default 'aprobado';
+    alter table public.personajes add column linaje_habilitado boolean default true;
+    alter table public.forja_maestra add column tipo text default 'habilidad';
+    create table public.clanes(id uuid,nombre text);
+    create table public.clan_miembros(clan_id uuid,personaje_id bigint);
+    create function private.herencia_cumple(jsonb,bigint) returns boolean language sql stable as
+      'select coalesce(($1->>''herencia'')::boolean,false) and linaje_habilitado from public.personajes where id=$2';
+    alter table public.forja_maestra enable row level security;
+    alter table public.inventario_jugador enable row level security;
+    grant select on public.forja_maestra,public.inventario_jugador to authenticated;
+    create policy base_forja on public.forja_maestra for select to authenticated using(true);
+    create policy base_inventario on public.inventario_jugador for select to authenticated using(true);
+  `);
+  await db.exec(readFileSync(new URL(latencia,import.meta.url),'utf8'));
+  const ojo=uuid(8),copiaOjo=uuid(9);
+  const niveles={inicial:0,visible_desde:5,evento:'fin_combate',tope_encuentro:15,
+    niveles:[{nivel:0,meta:0},{nivel:1,meta:4},{nivel:5,meta:60}],
+    eventos:[{evento:'fin_combate',puntos:3,maximo:1}]};
+  await db.query("insert into public.forja_maestra(id,nombre,tipo_creacion,niveles_creacion,requisitos_uso) values($1,'Ojo','habilidad',$2,$3)",[ojo,niveles,{herencia:true,razas:['Kuro']}]);
+  await db.query('insert into public.inventario_jugador(id,user_id,personaje_id,forja_id,es_activo,configuracion) values($1,$2,1,$3,true,$4)',
+    [copiaOjo,usuario,ojo,{heredada:true}]);
+  await db.query('insert into private.progreso_creaciones(copia_id,puntos) values($1,59)',[copiaOjo]);
+  const visible=async(rol='REENCARNADO')=>{
+    await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.rol',$2,false)",[usuario,rol]);
+    await db.exec("set role authenticated");
+    try{
+      return (await db.query(`select exists(select 1 from public.forja_maestra where id=$1) as ficha,
+        exists(select 1 from public.inventario_jugador where id=$2) as copia,
+        exists(select 1 from public.forja_maestra where id=$3) as normal`,[ojo,copiaOjo,regalo])).rows[0];
+    }finally{await db.exec('reset role');}
+  };
+  assert.deepEqual(await visible(),{ficha:false,copia:false,normal:true});
+  assert.deepEqual(await visible('GM'),{ficha:true,copia:true,normal:true});
+  await db.query('update private.progreso_creaciones set puntos=60 where copia_id=$1',[copiaOjo]);
+  assert.deepEqual(await visible(),{ficha:true,copia:true,normal:true});
+  await db.exec('update public.personajes set linaje_habilitado=false where id=1; select private.herencia_sincronizar(1)');
+  assert.deepEqual(await visible(),{ficha:false,copia:false,normal:true});
+  await db.exec('update public.personajes set linaje_habilitado=true where id=1; select private.herencia_sincronizar(1)');
+  assert.deepEqual(await visible(),{ficha:true,copia:true,normal:true});
+  const instancia=(await db.query('select id from public.inventario_jugador where forja_id=$1 and personaje_id=1',[ojo])).rows;
+  assert.deepEqual(instancia,[{id:copiaOjo}]);
+  assert.equal((await db.query('select puntos from private.progreso_creaciones where copia_id=$1',[copiaOjo])).rows[0].puntos,60);
+  console.log('PostgreSQL: permisos, progreso y copia heredada estable tras cambiar de linaje.');
 } finally { await db.close(); }

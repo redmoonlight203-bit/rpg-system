@@ -119,6 +119,9 @@ export type Reaccion = {
   /** Las principales se prueban de mayor a menor prioridad; la primera que se paga resuelve el golpe. */
   prioridad?: number;
   una_por_ronda?:boolean;
+  dado_menor?:boolean;
+  interrumpir_oposicion?:boolean;
+  observar_tecnica?:boolean;
   esquiva_opuesta?:{caras:number;contra_caras:number;
     /** Dados del contraataque (por defecto 1). */
     contra_cantidad?:number;
@@ -187,10 +190,19 @@ export type Efecto = {
   usos_encuentro?: number;
   /** El estado al impactar solo se aplica si el objetivo falla la salvación. */
   estado_solo_fallo?: boolean;
+  salvacion_estado_impacto?:{cd:number;atributo:string};
   /** Primitiva «Zona»: el área de la acción queda en el tablero (nube, niebla…) con bonos para quien esté dentro. */
   zona?: DefinicionZona;
   /** Solo se puede usar mientras quien la usa mantiene una zona con esta clave (p. ej. «cumulonimbus»). */
   requiere_zona?: string;
+  contacto_visual?:boolean;
+  requiere_control_fuente?:boolean;
+  requiere_punto_debil?:boolean;
+  transfiere_ph?:boolean;
+  drenaje_impacto?:{cantidad:number;caras:number;cd:number};
+  inmunidad_ocular?:string;
+  sostiene_estado_en_forma?:boolean;
+  no_replicable?:boolean;
   /** Cuesta 0 PH mientras quien la usa está en esta forma (id de la transformación). */
   gratis_en_forma?:string;
   /** Grupo propio en la barra de combate («Axioma», «Danzas»…). */
@@ -388,8 +400,8 @@ export function validarReaccion(r: unknown): string | null {
     const claves = (Object.keys(x.principal) as (keyof NonNullable<Reaccion['principal']>)[]).filter(k => x.principal![k] !== undefined && k !== 'permite_seguimiento');
     const ajena = claves.find(k => !permitidos.includes(k as ClaveResultado));
     if (ajena) return `«${ajena.replace('_', ' ')}» no se puede usar en una reacción «${nombre}».`;
-    if (!claves.some(k => !ACOMPANANTES.includes(k as ClaveResultado)) && !x.esquiva_opuesta) return `Elige qué hace la reacción «${nombre}».`;
-    if (disparador === 'despues_ser_atacado' && !x.principal.reducir) return 'Elige cómo reduce el daño: a la mitad o una cantidad fija.';
+    if (!claves.some(k => !ACOMPANANTES.includes(k as ClaveResultado)) && !x.esquiva_opuesta&&!x.dado_menor&&!x.interrumpir_oposicion&&!x.observar_tecnica) return `Elige qué hace la reacción «${nombre}».`;
+    if (disparador === 'despues_ser_atacado' && !x.principal.reducir&&!x.esquiva_opuesta&&!x.dado_menor) return 'Elige cómo reduce el daño: a la mitad o una cantidad fija.';
     if (x.principal.repetir_tirada !== undefined && (typeof x.principal.repetir_tirada !== 'object' || x.principal.repetir_tirada === null)) return 'Repetir tirada inválido.';
     if (x.principal.interponerse !== undefined && (typeof x.principal.interponerse !== 'object' || x.principal.interponerse === null)) return 'Interponerse inválido.';
     if (x.principal.intercambiar !== undefined && (typeof x.principal.intercambiar !== 'object' || x.principal.intercambiar === null)) return 'Intercambiar inválido.';
@@ -450,6 +462,17 @@ export function validarEfectos(efectos: Efecto[]): string | null {
         const errorVFX=validarAnimacion(etapa.vfx);if(errorVFX)return errorVFX;
         const errorOjo=validarVision(etapa.vision);if(errorOjo)return `${etapa.nombre}: ${errorOjo}`;
         if(etapa.reglas!==undefined){if(!Array.isArray(etapa.reglas))return 'Las pasivas de etapa deben ser reglas válidas.';const error=validarReglas(etapa.reglas);if(error)return `${etapa.nombre}: ${error}`;}
+        if(etapa.nivel_creacion_minimo!==undefined&&(!Number.isInteger(etapa.nivel_creacion_minimo)||etapa.nivel_creacion_minimo<0||etapa.nivel_creacion_minimo>100))return 'Nivel requerido de la creación inválido.';
+        if(etapa.bonos&&Object.values(etapa.bonos).some(v=>!Number.isFinite(v)||Math.abs(v)>1000))return 'Bonos de la etapa inválidos.';
+        if(etapa.dominio&&(![etapa.dominio.ancho,etapa.dominio.alto].every(n=>Number.isInteger(n)&&n>=1&&n<=24)||
+          !Number.isInteger(etapa.dominio.cd)||etapa.dominio.cd<1||etapa.dominio.cd>100||!/^[a-z_][a-z0-9_]*$/.test(etapa.dominio.atributo)))return 'Configura el tamaño, atributo y dificultad del dominio.';
+        const mantenimiento=etapa.mantenimiento;
+        if(mantenimiento){
+          if(d.tipo!=='poder')return 'El mantenimiento compuesto solo se usa en transformaciones de poder.';
+          if(mantenimiento.fase_anterior&&!d.etapas.some(f=>f.id===mantenimiento.fase_anterior&&f.id!==etapa.id))return 'Elige una fase anterior distinta.';
+          const numeros=Object.entries(mantenimiento).filter(([clave])=>clave!=='fase_anterior');
+          if(numeros.some(([,v])=>typeof v!=='number'||!Number.isInteger(v)||v<0||v>100))return 'Coste, porcentaje o nivel de mantenimiento inválido.';
+        }
         if(etapa.descontrolada!==undefined&&typeof etapa.descontrolada!=='boolean')return 'Control de etapa inválido.';
         if(etapa.curacion_entrada!==undefined&&(!Number.isInteger(etapa.curacion_entrada)||etapa.curacion_entrada<0||etapa.curacion_entrada>1000000))return 'Curación de posesión inválida.';
         if(etapa.vida_maxima_posesion!==undefined&&(!Number.isInteger(etapa.vida_maxima_posesion)||etapa.vida_maxima_posesion<1||etapa.vida_maxima_posesion>1000000))return 'HP máximos de posesión inválidos.';

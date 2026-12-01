@@ -9,6 +9,11 @@ export type ClaseYugen=typeof CLASES_YUGEN[number];
 export type CreacionInvocable = Omit<PiezaArena, 'tipo_creacion'> & {
  tipo?:string; equipamiento?:Record<string,string>; clase?: string; tipo_creacion?: string; habilidades?: string[]; pasivas?: string[];
 };
+export type EfectoCaidaInvocacion = {
+ radio: number;
+ zona: import('./zonas').DefinicionZona;
+ animacion?: import('./vfx').AnimacionRegla;
+};
 export type ConfiguracionInvocacion={
  claseMaxima:ClaseYugen;
  maxHabilidades:number;
@@ -17,6 +22,13 @@ export type ConfiguracionInvocacion={
  duracionTurnos:number;
  maxActivas?:number;costePh?:number;costeFatiga?:number;
  rangos?:Record<string,{min:number;max:number}>;
+ plantilla?:{nombre:string;stats:Record<string,number>;habilidades:string[]};
+ acciones?:import('./creacion').Efecto[];
+ requisito_forma?: {atributo: string; minimo: number};
+ imagen?: string;
+ reflejar_apariencia?: boolean;
+ entrada?: import('./vfx').AnimacionRegla;
+ al_caer?: EfectoCaidaInvocacion;
 };
 export type PropuestaInvocacion={
  nombre:string;apariencia?:string;stats:Record<string,number>;habilidades:string[];pasivas:string[];

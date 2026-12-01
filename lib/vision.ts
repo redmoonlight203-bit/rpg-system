@@ -69,6 +69,7 @@ export type Vision = {
   alcance: number;
   /** Ve a través de muros. */
   atraviesa_muros?: boolean;
+  omnidireccional?: boolean;
   apariencia: AparienciaOjo;
   revelar?: RevelarOcular;
   puntos_debiles?: {

@@ -9,11 +9,12 @@ import './editor-yunque.css';
 import {DISPARADORES,NOMBRE_DISPARADOR,RESULTADOS_POR_DISPARADOR,CON_ALCANCE,PLANTILLAS_REACCION,disparadorDe,lineaCosteReaccion,type ClaveResultado,type DisparadorReaccion} from '../lib/reacciones';
 
 const NOMBRE_PLANTILLA:Record<string,string>={inercia:'Inercia',absorcion:'Absorción',reflejo:'Reflejo',reciproco:'Recíproco',ancla:'Ancla'};
-const ICONO:Record<DisparadorReaccion,typeof Shield>={antes_ser_atacado:ShieldAlert,despues_ser_atacado:Shield,tras_fallar_ataque:RotateCcw,tras_fallar_prueba:RotateCcw,aliado_atacado:Users,aliado_ataca:Swords,aliado_cae:HeartCrack,apuntado_por_area:Crosshair,fin_de_turno:Hourglass};
+const ICONO:Record<DisparadorReaccion,typeof Shield>={antes_ser_atacado:ShieldAlert,despues_ser_atacado:Shield,tras_fallar_ataque:RotateCcw,tras_fallar_prueba:RotateCcw,aliado_atacado:Users,aliado_ataca:Swords,aliado_cae:HeartCrack,apuntado_por_area:Crosshair,fin_de_turno:Hourglass,declaracion_energetica:Crosshair};
 type Principal=NonNullable<Reaccion['principal']>;
 /** Reacción nueva con un resultado que el disparador sí resuelve. */
 function inicial(d:DisparadorReaccion,previa?:Reaccion):Reaccion{
  const base:Reaccion={disparador:d==='despues_ser_atacado'?undefined:d,coste:previa?.coste,usos:previa?.usos,enfriamiento:previa?.enfriamiento,naturaleza:['tras_fallar_ataque','tras_fallar_prueba'].includes(d)?undefined:previa?.naturaleza};
+ if(d==='declaracion_energetica')return {...base,alcance:8,observar_tecnica:true,principal:{}};
  const p=RESULTADOS_POR_DISPARADOR[d];
  const principal:Principal=p.includes('repetir_tirada')?{repetir_tirada:{}}:p.includes('interponerse')?{interponerse:{}}:p.includes('reducir')?{reducir:{modo:'fijo',valor:3}}:{contraatacar:{cantidad:1,caras:6}};
  return JSON.parse(JSON.stringify({...base,principal}));
@@ -46,6 +47,14 @@ export default function EditorReaccion({valor,onChange,costeAccion=0,onPlantilla
     <p className="yq-reaccion-linea">{lineaCosteReaccion(r,costeAccion)}</p>
    </fieldset>
    {CON_ALCANCE.includes(disparador)&&<label>Alcance (casillas)<input type="number" min={1} max={30} value={r.alcance??1} onChange={ev=>set({alcance:numero(ev.target.value,1,30)})}/></label>}
+   {disparador==='declaracion_energetica'&&<label>Respuesta<select value={r.interrumpir_oposicion?'interrumpir':'replicar'}
+    onChange={e=>set({interrumpir_oposicion:e.target.value==='interrumpir'||undefined,observar_tecnica:e.target.value==='replicar'||undefined})}>
+    <option value="replicar">Replicar la técnica temporalmente</option>
+    <option value="interrumpir">Interrumpir con una tirada enfrentada</option>
+   </select></label>}
+   {disparador==='despues_ser_atacado'&&<label><input type="checkbox" checked={!!r.dado_menor}
+    onChange={e=>set(e.target.checked?{dado_menor:true,esquiva_opuesta:undefined,principal:{animacion:r.principal?.animacion}}:
+     {dado_menor:undefined,principal:{reducir:{modo:'fijo',valor:3}}})}/> Repetir el d20 y conservar el menor</label>}
    {!['tras_fallar_ataque','tras_fallar_prueba'].includes(disparador)&&<label>Naturaleza<select value={r.naturaleza||''} onChange={ev=>set({naturaleza:(ev.target.value||undefined) as Reaccion['naturaleza']})}><option value="">Cualquier golpe</option><option value="fisica">Solo físicos</option><option value="magica">Solo mágicos</option></select></label>}
    <SelectorRegla tipo="forma" opcional textoOpcional="En cualquier forma" etiqueta="Solo en la forma" valor={r.forma||''} onChange={forma=>set({forma:forma||undefined})}/>
    {r.sin_forma&&<SelectorRegla tipo="forma" opcional textoOpcional="Sin excepción" etiqueta="Nunca en la forma" valor={r.sin_forma} onChange={sin_forma=>set({sin_forma:sin_forma||undefined})}/>}
@@ -64,7 +73,7 @@ export default function EditorReaccion({valor,onChange,costeAccion=0,onPlantilla
      <label>A cuántas casillas<input type="number" min={1} max={10} value={r.esquiva_opuesta.protege.alcance} onChange={ev=>set({esquiva_opuesta:{...r.esquiva_opuesta!,protege:{...r.esquiva_opuesta!.protege!,alcance:Number(ev.target.value)}}})}/></label>
     </>}
    </fieldset>}
-   {principal&&!r.esquiva_opuesta&&<>
+   {principal&&!r.esquiva_opuesta&&!r.dado_menor&&<>
     {permite('repetir_tirada')&&<p className="yq-nota"><RotateCcw size={14} aria-hidden="true"/> Repetir tirada: vuelve a tirar y se queda con la segunda.</p>}
     {permite('interponerse')&&<label><input type="checkbox" checked={!!r.principal!.interponerse} onChange={ev=>setP({interponerse:ev.target.checked?{}:undefined})}/> <ArrowLeftRight size={14} aria-hidden="true"/> Interponerse: recibe el ataque en lugar del aliado</label>}
     {permite('intercambiar')&&<label><input type="checkbox" checked={!!r.principal!.intercambiar} onChange={ev=>setP({intercambiar:ev.target.checked?{}:undefined})}/> <ArrowLeftRight size={14} aria-hidden="true"/> Intercambiar con su objeto separado: el ataque va a él</label>}

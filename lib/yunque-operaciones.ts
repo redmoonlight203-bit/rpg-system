@@ -50,6 +50,11 @@ function nuevosIdsEfecto(e:Efecto):Efecto{
   c.transformacion.id=uuid();
   c.transformacion.etapas.forEach(et=>{const n=uuid();mapa[et.id]=n;et.id=n;});
   if(c.transformacion.posesion)c.transformacion.posesion.etapa_id=mapa[c.transformacion.posesion.etapa_id]??c.transformacion.posesion.etapa_id;
+  for(const etapa of c.transformacion.etapas)if(etapa.mantenimiento?.fase_anterior)
+   etapa.mantenimiento.fase_anterior=mapa[etapa.mantenimiento.fase_anterior]??etapa.mantenimiento.fase_anterior;
+  for(const t of c.transformacion.transiciones||[]){
+   t.id=uuid();t.desde=mapa[t.desde]??t.desde;t.hasta=mapa[t.hasta]??t.hasta;
+  }
  }
  return c;
 }
@@ -277,6 +282,8 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
   case 'desplegar':{
    const p=plantillaPorId(o.plantilla)??falla('Esa plantilla ya no existe.');
    for(const f of desplegar(p))insertar(r,f.tipo,regenerarFragmento(f),'nucleo');
+   if(p.niveles&&!r.niveles)r.niveles=clon(p.niveles);
+   if(p.imagen&&!r.imagen)r.imagen=p.imagen;
    return r;
   }
   case 'desvincular':{
