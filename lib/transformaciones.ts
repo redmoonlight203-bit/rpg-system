@@ -18,6 +18,12 @@ export function validarEmpujeHuella(valor:unknown):string|null {
   return null;
 }
 export type TipoTransformacion = 'forma' | 'poder';
+export type MantenimientoEtapa = {
+  ph?:number; ph_gratis_desde?:number; vida_pct?:number; fatiga?:number;
+  umbral_vida_pct?:number; fase_anterior?:string;
+  merma_maxima_pct_por_turno?:number; merma_maxima_tope_pct?:number; fatiga_por_turno?:number;
+};
+
 export type EtapaTransformacion = {
   /** Si no se configura, conserva la huella base del actor. */
   huella?:Huella;
@@ -28,6 +34,11 @@ export type EtapaTransformacion = {
   nombre:string;
   stats:Record<string,number>;
   habilidades?:string[];
+  bonos?:Record<string,number>;
+  nivel_creacion_minimo?:number;
+  mantenimiento?:MantenimientoEtapa;
+  dominio?:{ancho:number;alto:number;cd:number;atributo:string;animacion?:import('./vfx').AnimacionRegla};
+  al_cruzar_miradas?:{cd:number;alcance:number;estado:import('./estados').DefinicionEstado};
   /** Retrato opcional de esta etapa (URL o imagen optimizada). */
   imagen_url?:string;
   /** Pasivas automáticas que solo están activas en esta etapa. */
@@ -43,11 +54,13 @@ export type EtapaTransformacion = {
 };
 export type DefinicionTransformacion = {
   id:string;
+  familia?:string;
   nombre:string;
   tipo:TipoTransformacion;
   etapas:EtapaTransformacion[];
   duracion_turnos?:number;
   coste_ph?:number;
+  descenso_libre?:boolean;
   /** Grafo de formas: cómo se pasa de una etapa a otra (`_realidad` es el cuerpo
    * original). Sin transiciones, las etapas son una cadena lineal. */
   transiciones?:import('./transformaciones-grafo').Transicion[];

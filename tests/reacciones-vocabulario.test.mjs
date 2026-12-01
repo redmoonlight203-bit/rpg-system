@@ -5,8 +5,8 @@ import {cargarDependencia} from './helpers/cargar-ts.mjs';
 const {validarReaccion}=cargarDependencia('creacion');
 const {DISPARADORES,RESULTADOS_POR_DISPARADOR}=cargarDependencia('reacciones');
 
-test('los nueve disparadores existen',()=>{
- assert.deepEqual([...DISPARADORES],['antes_ser_atacado','despues_ser_atacado','tras_fallar_ataque','tras_fallar_prueba','aliado_atacado','aliado_ataca','aliado_cae','apuntado_por_area','fin_de_turno']);
+test('los disparadores originales y la declaración energética existen',()=>{
+ assert.deepEqual([...DISPARADORES],['antes_ser_atacado','despues_ser_atacado','tras_fallar_ataque','tras_fallar_prueba','aliado_atacado','aliado_ataca','aliado_cae','apuntado_por_area','fin_de_turno','declaracion_energetica']);
  for(const d of DISPARADORES)assert.ok(RESULTADOS_POR_DISPARADOR[d].length,d);
 });
 const validas={
@@ -19,6 +19,8 @@ const validas={
  aliado_cae:{disparador:'aliado_cae',principal:{contraatacar:{cantidad:2,caras:6}}},
  apuntado_por_area:{disparador:'apuntado_por_area',principal:{reducir:{modo:'todo'}}},
  fin_de_turno:{disparador:'fin_de_turno',alcance:1,principal:{contraatacar:{cantidad:1,caras:6}}},
+ declaracion_energetica:{disparador:'declaracion_energetica',alcance:8,observar_tecnica:true,principal:{}},
+
 };
 test('una combinación válida por disparador',()=>{
  for(const [d,r] of Object.entries(validas))assert.equal(validarReaccion(r),null,d);

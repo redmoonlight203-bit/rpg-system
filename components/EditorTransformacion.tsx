@@ -37,12 +37,13 @@ type PropEtapa = {
   tipo: TipoTransformacion;
   acciones: Efecto[];
   total: number;
+  alternativas:EtapaTransformacion[];
   onChange: (etapa:EtapaTransformacion)=>void;
   onEliminar: ()=>void;
   onAnimacion?:(id:string)=>void;
 };
 
-function EditorEtapa({etapa,numero,tipo,acciones,total,onChange,onEliminar,onAnimacion}:PropEtapa) {
+function EditorEtapa({etapa,numero,tipo,acciones,total,alternativas,onChange,onEliminar,onAnimacion}:PropEtapa) {
   const [nuevoAtributo,setNuevoAtributo]=useState("");
   const [error,setError]=useState("");
   const [procesandoImagen,setProcesandoImagen]=useState(false);
@@ -75,6 +76,13 @@ function EditorEtapa({etapa,numero,tipo,acciones,total,onChange,onEliminar,onAni
   ];
   const empuje=etapa.empuje_huella;
   const errorEmpuje=validarEmpujeHuella(empuje);
+  const mantenimiento=etapa.mantenimiento;
+  const costes=[
+    ['ph','PH por turno'],['ph_gratis_desde','PH gratuito desde nivel'],['vida_pct','HP por turno (%)'],
+    ['fatiga','Fatiga por turno'],['umbral_vida_pct','Retroceso con HP igual o menor a (%)'],
+    ['merma_maxima_pct_por_turno','Incremento de la merma por turno (%)'],
+    ['merma_maxima_tope_pct','Tope de merma por turno (%)'],['fatiga_por_turno','Incremento de Fatiga por turno'],
+  ] as const;
   const poderes = acciones.filter(a=>a.efecto!=="transformacion");
   return (
     <fieldset className="min-w-0 space-y-4 rounded-xl border border-neutral-700 bg-black/20 p-3 sm:p-4">
@@ -110,6 +118,48 @@ function EditorEtapa({etapa,numero,tipo,acciones,total,onChange,onEliminar,onAni
         </label>
         {(errorImagen||(etapa.imagen_url&&validarPortada(etapa.imagen_url)))&&<p role="alert" className="text-xs text-red-300">{errorImagen||validarPortada(etapa.imagen_url||"")}</p>}
       </fieldset>
+
+      {tipo==='poder'&&<details className="rounded-lg border border-violet-900/50 p-3">
+       <summary className="cursor-pointer font-semibold">Nivel, bonos y mantenimiento</summary>
+       <div className="my-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-sm">Nivel mínimo de la creación
+         <input className={campo} type="number" min={0} max={100} value={etapa.nivel_creacion_minimo??''}
+          onChange={e=>onChange({...etapa,nivel_creacion_minimo:e.target.value?Number(e.target.value):undefined})}/>
+        </label>
+        <label className="text-sm">Bono de armadura
+         <input className={campo} type="number" min={-1000} max={1000} value={etapa.bonos?.armadura??0}
+          onChange={e=>onChange({...etapa,bonos:{...etapa.bonos,armadura:Number(e.target.value)}})}/>
+        </label>
+       </div>
+       <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!mantenimiento} onChange={e=>onChange({...etapa,mantenimiento:e.target.checked?{}:undefined})}/>
+        Pagar al inicio de cada turno propio
+       </label>
+       {mantenimiento&&<div className="my-3 grid gap-3 sm:grid-cols-2">
+        {costes.map(([k,nombre])=><label className="text-sm" key={k}>{nombre}
+         <input className={campo} type="number" min={0} max={100} value={mantenimiento[k]??''}
+          onChange={e=>onChange({...etapa,mantenimiento:{...mantenimiento,[k]:e.target.value?Number(e.target.value):undefined}})}/>
+        </label>)}
+        <label className="text-sm">Fase de regreso
+         <select className={campo} value={mantenimiento.fase_anterior??''}
+          onChange={e=>onChange({...etapa,mantenimiento:{...mantenimiento,fase_anterior:e.target.value||undefined}})}>
+          <option value="">Forma base</option>
+          {alternativas.map(f=><option key={f.id} value={f.id}>{f.nombre}</option>)}
+         </select>
+        </label>
+       </div>}
+       <label className="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!etapa.dominio} onChange={e=>onChange({...etapa,dominio:e.target.checked?
+          {ancho:16,alto:16,cd:18,atributo:'salvacion'}:undefined})}/>
+        Dominio alrededor del portador
+       </label>
+       {etapa.dominio&&<div className="my-3 grid grid-cols-3 gap-2">
+        {([['ancho','Ancho',24],['alto','Alto',24],['cd','CD',100]] as const).map(([k,nombre,max])=><label className="text-sm" key={k}>{nombre}
+         <input className={campo} type="number" min={1} max={max} value={etapa.dominio![k]}
+          onChange={e=>onChange({...etapa,dominio:{...etapa.dominio!,[k]:Number(e.target.value)}})}/>
+        </label>)}
+       </div>}
+      </details>}
 
       <EditorHuella titulo="Tamaño durante esta etapa" valor={etapa.huella} defecto="Conservar el tamaño base del combatiente" onChange={huella=>onChange({...etapa,huella})}/>
       <fieldset className="space-y-3 rounded-lg border border-violet-900/70 bg-neutral-900/50 p-3">
@@ -237,7 +287,7 @@ export function EditorTransformacion({efecto,acciones,onChange,onAnimacion}:{efe
       const stats={...et.stats};
       if(nuevo==="poder"){delete stats.hp;delete stats.vida;}
       else if(stats.vida===undefined&&stats.hp===undefined)stats.vida=20;
-      return {...et,stats};
+      return {...et,stats,...(nuevo==='forma'?{mantenimiento:undefined}:{} )};
     })});
   };
   const grafo=migrarTransformacion(d);
@@ -257,11 +307,13 @@ export function EditorTransformacion({efecto,acciones,onChange,onAnimacion}:{efe
             <option value="poder">Poder: conserva su vida real</option>
           </select>
         </label>
+        {d.tipo==='poder'&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!d.descenso_libre}
+         onChange={e=>onChange({...d,descenso_libre:e.target.checked||undefined})}/> Bajar de fase o cerrar sin gastar una acción</label>}
         <p className="text-xs text-neutral-400">Forma: al agotar sus HP vuelve al cuerpo original. Poder: los HP no se restauran y puede morir. Cambiar de forma consume una acción. Las cadenas (solo hacia delante) se activan una vez por encuentro; el cambio libre con la forma base se puede repetir.</p>
       </div>
       <EditorFormas grafo={grafo} seleccionada={seleccion} onSeleccionar={setSeleccion}
         plantilla={plantillaForma(d,elegida)} onCambiar={g=>onChange(grafoADefinicion(g,d))}/>
-      {elegida?<EditorEtapa key={elegida.id} etapa={elegida} numero={indice+1} tipo={d.tipo} acciones={acciones} total={normal.etapas.length} onAnimacion={onAnimacion}
+      {elegida?<EditorEtapa key={elegida.id} etapa={elegida} numero={indice+1} tipo={d.tipo} acciones={acciones} total={normal.etapas.length} alternativas={normal.etapas.filter(f=>f.id!==elegida.id)} onAnimacion={onAnimacion}
           onChange={siguiente=>actualizar(elegida.id,siguiente)}
           onEliminar={()=>{const r=quitarForma(grafo,elegida.id);if(r.ok){onChange(grafoADefinicion(r.grafo,d));setSeleccion(ID_REALIDAD);}}}/>
         :<p className="text-sm text-neutral-400">La forma base es el cuerpo original del personaje, con sus propias estadísticas y poderes. Selecciona otra forma para editarla, o crea una nueva.</p>}

@@ -86,6 +86,10 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   return {id:DOLL,forja_id:null,nombre:b.nombre.trim()||'Portador',stats,configuracion:config};
  }
  const base:Record<string,number>={...DOLL_BASE,...doll};
+ if(b.tipo==='habilidad'&&b.niveles?.inicial===0){
+  config.progresion={catalogo:{[id]:{id,nombre,stats:{},tipo_creacion:'habilidad',niveles_creacion:b.niveles}},
+   copias:{[id]:id},avance:{[id]:{puntos:b.niveles.niveles.at(-1)?.meta||0}}};
+ }
  // La invocación del borrador viaja con la habilidad: así la Arena ofrece «Invocar» como el combate.
  if(b.tipo==='habilidad')config.habilidades=[{id,forja_id:b.id,nombre,stats:{...b.stats},efectos:b.efectos,reglas:b.reglas,tipo_creacion:'habilidad',imagen_url:b.imagen,...(b.invocacion?{configuracion_invocacion:b.invocacion}:{})}];
  else if(b.tipo==='pasiva')config.pasivas=[{id,nombre,reglas:b.reglas_pasivas,reglas_motor:b.reglas,inmunidades:inmunidadesPasiva(b.efectos)}];

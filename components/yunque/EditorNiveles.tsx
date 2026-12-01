@@ -85,7 +85,27 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
           {Object.entries(EVENTOS_NIVEL).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
         </select>
       </label>}
-      <p className="yq-nota">El nivel 1 incluye las acciones que no asignes a un desbloqueo.</p>
+      {!monstruo&&<div className="grid grid-cols-2 gap-2">
+        <label className="yq-campo"><span>Nivel inicial</span><select value={config.inicial??1} onChange={e=>{
+          const inicial=Number(e.target.value) as 0|1;
+          const niveles=config.niveles.filter((n,i)=>!i||n.nivel>inicial).map((n,i)=>i?n:{...n,nivel:inicial});
+          onChange({...config,inicial,niveles});
+        }}><option value={1}>1</option><option value={0}>0</option></select></label>
+        <label className="yq-campo"><span>Revelar desde nivel</span><input type="number" min={config.inicial??1} max={100}
+         value={config.visible_desde??''} onChange={e=>onChange({...config,visible_desde:e.target.value?Number(e.target.value):undefined})}/></label>
+      </div>}
+      {!!config.eventos?.length&&<fieldset className="space-y-2">
+        <legend>Premios por evento</legend>
+        <label className="yq-campo"><span>Tope por encuentro</span><input type="number" min={1} max={1000} value={config.tope_encuentro??''}
+         onChange={e=>onChange({...config,tope_encuentro:e.target.value?Number(e.target.value):undefined})}/></label>
+        {config.eventos.map((premio,i)=><div key={premio.evento} className="grid grid-cols-3 gap-2">
+          <span>{EVENTOS_NIVEL[premio.evento]}</span>
+          {(['puntos','maximo'] as const).map(k=><label className="yq-campo" key={k}><span>{k==='puntos'?'Puntos':'Máximo de usos'}</span>
+            <input type="number" min={1} max={k==='puntos'?100:1000} value={premio[k]} onChange={e=>onChange({...config,
+              eventos:config.eventos?.map((p,j)=>i===j?{...p,[k]:Number(e.target.value)}:p)})}/></label>)}
+        </div>)}
+      </fieldset>}
+      <p className="yq-nota">Las acciones sin desbloqueo se incluyen desde el nivel {config.inicial??1}.</p>
       <div className="yq-ruta-niveles" aria-label="Niveles configurados" role="group">
         {config.niveles.map((fila,i)=>{
           const premios=CAMPOS_VINCULOS.reduce((n,c)=>n+(fila[c]?.length||0),fila.acciones?.length||0)+Object.keys(fila.stats||{}).length;
@@ -105,7 +125,7 @@ export default function EditorNiveles({b, monstruo, catalogo, atributos, onChang
         <h4>Nivel {fila.nivel}</h4>
         <div className="space-y-3">
           {i > 0 && <div className="grid grid-cols-2 gap-2">
-            <label className="yq-campo"><span>Nivel</span><input type="number" min={2} max={maximo} value={fila.nivel}
+            <label className="yq-campo"><span>Nivel</span><input type="number" min={(config.inicial??1)+1} max={maximo} value={fila.nivel}
               onChange={e => actualizar(i, {...fila, nivel: Number(e.target.value)})}/></label>
             {!monstruo && <label className="yq-campo"><span>Meta acumulada</span><input type="number" min={1} max={100000}
               value={fila.meta ?? ''} onChange={e => actualizar(i, {...fila, meta: Number(e.target.value)})}/></label>}

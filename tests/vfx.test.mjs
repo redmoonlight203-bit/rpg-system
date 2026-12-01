@@ -11,11 +11,20 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/vfx.ts',impor
 const {planificarVFX,validarVFX}=exports;
 const vfx={lanzamiento:'kitsuwick-blink-step',recorrido:'foundry-blink-dash',impacto:'smoke-dust-polvo-1',escala:2};
 const evento={id:'e',nombre:'Paso',dados:[],creado_en:Date.now(),desde:{x:1,y:1},hasta:{x:6,y:1},vfx};
-test('catálogo conserva 185 efectos únicos, imágenes animadas y avisos de autoría',()=>{
- assert.equal(catalogo.length,185);assert.equal(new Set(catalogo.map(v=>v.id)).size,185);
+test('catálogo conserva los efectos originales y verifica sus recursos animados',()=>{
+ assert.equal(catalogo.filter(v=>!v.id.startsWith('rei-gan-')).length,185);
+ assert.equal(new Set(catalogo.map(v=>v.id)).size,catalogo.length);
  for(const v of catalogo){
   assert.ok(v.nombre&&v.categoria&&v.duracion>0);
-  for(const key of ['url','bucle']){const path=new URL('../public'+v[key],import.meta.url);assert.ok(existsSync(path));const png=readFileSync(path);assert.equal(png.subarray(1,4).toString(),'PNG');assert.ok(png.includes(Buffer.from('acTL')),v.id);}
+  for(const key of ['url','bucle']){
+   const path=new URL('../public'+v[key],import.meta.url);assert.ok(existsSync(path));
+   const archivo=readFileSync(path);
+   if(v[key].endsWith('.webp')){
+    assert.equal(archivo.subarray(8,12).toString(),'WEBP');assert.ok(archivo.includes(Buffer.from('ANIM')),v.id);
+   }else{
+    assert.equal(archivo.subarray(1,4).toString(),'PNG');assert.ok(archivo.includes(Buffer.from('acTL')),v.id);
+   }
+  }
  }
  assert.ok(readFileSync(new URL('../public/vfx/combat/LICENSE.txt',import.meta.url),'utf8').includes('CC BY 4.0'));
 });

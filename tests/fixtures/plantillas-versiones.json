@@ -78,5 +78,21 @@
  "rugido": {
   "version": 1,
   "huella": "01ef9940523f028d66121e1d473360f279e8ad52694893e60abac5ba09e1d604"
+ },
+ "rei-gan-fases": {
+  "version": 1,
+  "huella": "40408e296a95c27c435428b1676a37084a79610f9a58c8e852a8ffef6ba687b8"
+ },
+ "cuatro-espejo-obsidiana": {
+  "version": 1,
+  "huella": "661d5d5d4823b009544a0c358fcc5f11863f3ea36c7a36b8ef64bdd2777387b2"
+ },
+ "cuatro-cerbero-luto": {
+  "version": 1,
+  "huella": "e8eb32c52110bafa8c399cd60188d5c44a2e878fed407069e549330cfbc8f77d"
+ },
+ "cuatro-clavos-bioelectricos": {
+  "version": 1,
+  "huella": "56ec9181f7fdc0e64dddb937ae8163fca6bbb33504bc4c65f7d46b2747e56523"
  }
 }

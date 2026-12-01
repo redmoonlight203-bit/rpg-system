@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rei-Gan · Cuatro Kuro</title>
+<style>
+:root{color-scheme:dark;--bg:#110f13;--plate:#1c181e;--line:#3f333e;--ink:#f4e8e6;--muted:#beafb9;--accent:#ff9ca7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 46% 0%,#271b25,var(--bg) 40%);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1200px,calc(100% - 36px));margin:0 auto;padding:40px 0 72px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.026em}h1{font-size:clamp(36px,6vw,63px);line-height:1.08;margin:0 0 10px}h2{font-size:29px;margin:0 0 12px}p{color:var(--muted);margin:0 0 16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 26px}button, a{font:inherit}button{background:#262029;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 13px;cursor:pointer}button:hover,button[aria-pressed="true"]{border-color:var(--accent);color:#fff}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:minmax(230px,295px) minmax(0,1fr);gap:26px;align-items:start}.visor{position:sticky;top:20px;padding:15px;background:var(--plate);border:1px solid var(--line);border-radius:12px}
+.pantalla{display:grid;place-items:center;position:relative;aspect-ratio:1;background:#161219;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:13px}
+.pantalla>img{width:100%;height:100%;object-fit:contain}.controles{display:flex;gap:8px;flex-wrap:wrap}.visor h2{line-height:1.1}.visor a{color:var(--accent);font-size:14px}.formato{font-size:13px;margin:0 0 10px}
+.rejilla{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tarjeta{padding:0;overflow:hidden;text-align:left;display:grid;grid-template-rows:auto 1fr;min-width:0;height:100%}.tarjeta img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.tarjeta span{align-self:center;padding:7px 8px;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+@media(max-width:880px){.rejilla{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:630px){main{width:calc(100% - 24px);padding-top:24px}.layout{display:block}.visor{position:static;margin-bottom:18px;display:grid;grid-template-columns:minmax(128px,42%) 1fr;gap:12px;align-items:center}.pantalla{margin:0}.visor h2{font-size:23px}.rejilla{gap:7px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Rei-Gan de Cuatro Kuro</h1><p>Iconos y animaciones de las fases, los clavos y las llamas negras.</p></header>
+<nav id="filtros" aria-label="Familias de técnicas"></nav>
+<div class="layout">
+<section class="visor" aria-label="Animación seleccionada">
+ <div class="pantalla"><img id="visor" alt=""></div>
+ <div><h2 id="titulo" tabindex="-1"></h2><p class="formato" id="duracion"></p>
+ <div class="controles"><button id="reproducir" type="button">Reproducir</button><button id="icono" type="button">Ver icono</button></div>
+ <p><a id="descarga-vfx" download>WebP</a> · <a id="descarga-icono" download>PNG</a></p>
+ </div>
+</section>
+<div class="rejilla" id="rejilla" aria-label="Iconos de técnicas"></div>
+</div>
+</main>
+<script type="module">
+const response = await fetch('./manifiesto.json')
+if (!response.ok) throw new Error('No se pudo cargar el catálogo de efectos')
+const pistas = await response.json()
+const ids = (inicio,fin) => Array.from({length:fin-inicio},(_,i)=>inicio+i)
+const grupos = {
+ Todos:ids(0,pistas.length),
+ Fases:ids(0,4),
+ Despertado:ids(4,9),
+ Cristalizado:[...ids(9,18),26],
+ Marchitado:ids(18,26),
+ Invocaciones:ids(27,36),
+ Clavos:ids(36,40),
+}
+const rejilla = document.querySelector('#rejilla')
+const visor = document.querySelector('#visor')
+const filtros = document.querySelector('#filtros')
+let actual = 27
+let ciclo = 0
+function asset(path){return './' + path}
+function mostrarIcono(){
+ const item = pistas[actual]
+ visor.src = asset(item.icono)
+ visor.alt = item.nombre
+}
+function seleccionar(i){
+ actual = i
+ const item = pistas[i]
+ document.querySelector('#titulo').textContent = item.nombre
+ document.querySelector('#duracion').textContent = item.bucle ? 'Animación en bucle' : item.duracion_ms + ' ms'
+ document.querySelector('#descarga-vfx').href = asset(item.animacion)
+ document.querySelector('#descarga-icono').href = asset(item.icono)
+ mostrarIcono()
+ for(const b of rejilla.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.indice)===i))
+}
+function pintar(nombre){
+ const visibles = grupos[nombre]
+ rejilla.replaceChildren()
+ for(const i of visibles){
+  const item = pistas[i]
+  const boton = document.createElement('button')
+  boton.className='tarjeta'
+  boton.type='button'
+  boton.dataset.indice=String(i)
+  const img=document.createElement('img')
+  img.src=asset(item.icono)
+  img.alt=''
+  img.loading='lazy'
+  const texto=document.createElement('span')
+  texto.textContent=item.nombre
+  boton.append(img,texto)
+  boton.addEventListener('click',()=>seleccionar(i))
+  rejilla.append(boton)
+ }
+ for(const b of filtros.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.textContent===nombre))
+ seleccionar(visibles.includes(actual)?actual:visibles[0])
+}
+for(const nombre of Object.keys(grupos)){
+ const boton=document.createElement('button')
+ boton.type='button'
+ boton.textContent=nombre
+ boton.addEventListener('click',()=>pintar(nombre))
+ filtros.append(boton)
+}
+document.querySelector('#reproducir').addEventListener('click',()=>{
+ const item=pistas[actual]
+ visor.src=asset(item.animacion)+'?reproducir='+(++ciclo)
+ visor.alt='Animación de '+item.nombre
+})
+document.querySelector('#icono').addEventListener('click',mostrarIcono)
+pintar('Todos')
+</script>
+</body>
+</html>
