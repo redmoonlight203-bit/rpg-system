@@ -1,5 +1,6 @@
 "use client";
 import SelectorCreacionVisual from './SelectorCreacionVisual';
+import {SelectorRegla} from './SelectorRegla';
 import {useMemo} from "react";
 import {CLASES_YUGEN} from "../lib/clases";
 import {useEvaluacionInvocacion} from "./useEvaluacionInvocacion";
@@ -25,6 +26,39 @@ export default function EditorInvocacion({value,onChange,creaciones,atributos=[]
     <label className="text-sm">Duración (turnos)<input className={campo} type="number" min={1} value={v.duracionTurnos} onChange={e=>patch({duracionTurnos:Number(e.target.value)})}/></label>
    </div>
    <div className="grid gap-3 sm:grid-cols-3">{([['maxActivas','Máximo activas',1],['costePh','Coste PH',0],['costeFatiga','Coste Fatiga',0]] as const).map(([k,t,min])=><label key={k}>{t}<input className={campo} type="number" min={min} max={1000} value={v[k]??min} onChange={e=>patch({[k]:Number(e.target.value)})}/></label>)}</div>
+   <details className="space-y-3"><summary>Fase y efectos de la criatura</summary>
+    <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.requisito_forma}
+     onChange={e=>patch({requisito_forma:e.target.checked?{atributo:'fase_rei_gan',minimo:2}:undefined})}/> Requiere una fase activa</label>
+    {v.requisito_forma&&<div className="grid gap-3 sm:grid-cols-2">
+     <SelectorRegla tipo="atributo" etiqueta="Atributo de fase" valor={v.requisito_forma.atributo}
+      onChange={atributo=>patch({requisito_forma:{...v.requisito_forma!,atributo}})}/>
+     <label>Valor mínimo<input type="number" min={1} max={100} className={campo} value={v.requisito_forma.minimo}
+      onChange={e=>patch({requisito_forma:{...v.requisito_forma!,minimo:Number(e.target.value)}})}/></label>
+    </div>}
+    <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.reflejar_apariencia}
+     onChange={e=>patch({reflejar_apariencia:e.target.checked||undefined})}/> Copiar el retrato y el nombre de quien invoca</label>
+    <label className="block">Imagen de la criatura<input className={campo} value={v.imagen||''}
+     onChange={e=>patch({imagen:e.target.value||undefined})}/></label>
+    {v.acciones?.length&&<p className="text-xs text-neutral-400">Acciones de la plantilla: {v.acciones.map(a=>a.nombre).join(', ')}.</p>}
+    <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.al_caer}
+     onChange={e=>patch({al_caer:e.target.checked?{radio:1,zona:{id:'zona_derrota',nombre:'Zona al caer',duracion:3,color:'violeta'}}:undefined})}/>
+     Dejar una zona al ser destruida</label>
+    {v.al_caer&&<div className="grid gap-3 sm:grid-cols-2">
+     <label>Radio al caer<input className={campo} type="number" min={0} max={6} value={v.al_caer.radio}
+      onChange={e=>patch({al_caer:{...v.al_caer!,radio:Number(e.target.value)}})}/></label>
+     <label>Turnos en el suelo<input className={campo} type="number" min={1} max={20} value={v.al_caer.zona.duracion}
+      onChange={e=>patch({al_caer:{...v.al_caer!,zona:{...v.al_caer!.zona,duracion:Number(e.target.value)}}})}/></label>
+     {v.al_caer.zona.al_contacto&&<>
+      <label>Fatiga por un turno adicional<input className={campo} type="number" min={1} max={20} value={v.al_caer.zona.al_contacto.coste_fatiga_sostener??''}
+       onChange={e=>patch({al_caer:{...v.al_caer!,zona:{...v.al_caer!.zona,al_contacto:{...v.al_caer!.zona.al_contacto!,coste_fatiga_sostener:e.target.value?Number(e.target.value):undefined}}}})}/></label>
+      {v.al_caer.zona.al_contacto.estado.duracion.tipo==='turnos'&&<label>Turnos adherida al objetivo
+       <input className={campo} type="number" min={1} max={99} value={v.al_caer.zona.al_contacto.estado.duracion.turnos}
+        onChange={e=>patch({al_caer:{...v.al_caer!,zona:{...v.al_caer!.zona,al_contacto:{...v.al_caer!.zona.al_contacto!,
+          estado:{...v.al_caer!.zona.al_contacto!.estado,duracion:{tipo:'turnos',turnos:Number(e.target.value)}}}}}})}/>
+      </label>}
+     </>}
+    </div>}
+   </details>
    <details><summary>Rangos permitidos de estadísticas</summary><p className="text-xs text-neutral-400">Opcional: limita cada atributo además del presupuesto total de clase.</p>{atributos.map(a=><label className="block" key={a.clave}><input type="checkbox" checked={!!v.rangos?.[a.clave]} onChange={e=>{const rangos={...v.rangos};if(e.target.checked)rangos[a.clave]={min:0,max:Math.max(1,a.valor_defecto||10)};else delete rangos[a.clave];patch({rangos});}}/> {a.etiqueta}{v.rangos?.[a.clave]&&<span className="flex gap-2">{(['min','max'] as const).map(k=><input key={k} aria-label={`${a.etiqueta} ${k}`} className={campo} type="number" min={0} value={v.rangos![a.clave][k]} onChange={e=>patch({rangos:{...v.rangos,[a.clave]:{...v.rangos![a.clave],[k]:Number(e.target.value)}}})}/>)}</span>}</label>)}</details>
    {v.modo==="plantilla_temporal"&&<div>{atributos.map(a=><label className="block" key={a.clave}>{a.etiqueta}<input className={campo} type="number" min={["iniciativa","salvacion","bono_impacto","dano"].includes(a.clave)?undefined:0} value={v.plantilla?.stats[a.clave]??0} onChange={e=>patch({plantilla:{nombre:v.plantilla?.nombre||"",habilidades:v.plantilla?.habilidades||[],stats:{...v.plantilla?.stats,[a.clave]:Number(e.target.value)}}})}/></label>)}<p role="status">{evaluacion?.errores.join(' · ')||(evaluacion?'Plantilla dentro del límite de clase.':'Calculando clase…')}</p></div>}
    {v.modo==="existente"&&<SelectorCreacionVisual nombre="Personaje que aparecerá al invocar" multiple={false} items={personajes.filter(c=>clasePermitida(c.clase||"",v.claseMaxima))} value={v.origenId?[v.origenId]:[]} onChange={ids=>patch({origenId:ids[0]||''})}/>}

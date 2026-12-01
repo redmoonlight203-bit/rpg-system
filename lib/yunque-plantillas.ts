@@ -1,3 +1,5 @@
+import {PLANTILLAS_REI_GAN} from './yunque-plantillas-rei-gan';
+import type {NivelesCreacion} from './niveles-creaciones';
 import {nuevoEfecto,type Efecto,type TipoCreacion} from "./creacion";
 import {nuevaRegla,type Regla} from "./reglas";
 import {PLANTILLAS_REACCION} from "./reacciones";
@@ -9,7 +11,7 @@ import type {OrigenPlantilla} from "./yunque-origen";
  * motor ya resuelve (el número entre paréntesis) y de las cinco defensas de Kion (`PLANTILLAS_REACCION`).
  * Los ids son fijos: `pegar` los regenera cada vez que una plantilla entra en un borrador.
  */
-export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];
+export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];niveles?:NivelesCreacion;imagen?:string;
  /** Icono del Grimorio. */
  icono:string;
  /** Tipo de creación para el que está pensada (y en el que el motor la hace actuar). */
@@ -77,6 +79,7 @@ const MOVIMIENTO:Plantilla[]=[
 ];
 export const PLANTILLAS:Plantilla[]=[
  ...OJOS,
+ ...PLANTILLAS_REI_GAN,
  // 01 · Fuego de luz: el fuego deja una quemadura que arde cada turno hasta superar una salvación CD 12.
  {id:'golpe-quemadura',version:1,nombre:'Golpe con quemadura',descripcion:'Golpe de fuego que deja una quemadura persistente',icono:'fuego',para:'habilidad',
   fragmentos:[accion('fuego-de-luz',{nombre:'Fuego de luz',cantidad:1,caras:8,elemento:'fuego',naturaleza:'magica',coste_ph:2,tipo_dano:'fuego',

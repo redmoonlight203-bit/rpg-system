@@ -1,0 +1,362 @@
+[
+  {
+    "id": "cerrado",
+    "nombre": "Cerrado",
+    "icono": "iconos/cerrado.png",
+    "animacion": "vfx/cerrado.webp",
+    "fotograma": "vfx/cerrado-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "despertado",
+    "nombre": "Despertado",
+    "icono": "iconos/despertado.png",
+    "animacion": "vfx/despertado.webp",
+    "fotograma": "vfx/despertado-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "cristalizado",
+    "nombre": "Cristalizado",
+    "icono": "iconos/cristalizado.png",
+    "animacion": "vfx/cristalizado.webp",
+    "fotograma": "vfx/cristalizado-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "marchitado",
+    "nombre": "Marchitado",
+    "icono": "iconos/marchitado.png",
+    "animacion": "vfx/marchitado.webp",
+    "fotograma": "vfx/marchitado-poster.png",
+    "duracion_ms": 1320,
+    "bucle": false
+  },
+  {
+    "id": "percepcion-acelerada",
+    "nombre": "Percepción acelerada",
+    "icono": "iconos/percepcion-acelerada.png",
+    "animacion": "vfx/percepcion-acelerada.webp",
+    "fotograma": "vfx/percepcion-acelerada-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "comprension-energetica",
+    "nombre": "Comprensión energética",
+    "icono": "iconos/comprension-energetica.png",
+    "animacion": "vfx/comprension-energetica.webp",
+    "fotograma": "vfx/comprension-energetica-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "ruptura-energetica",
+    "nombre": "Ruptura energética",
+    "icono": "iconos/ruptura-energetica.png",
+    "animacion": "vfx/ruptura-energetica.webp",
+    "fotograma": "vfx/ruptura-energetica-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "trance-ocular",
+    "nombre": "Trance ocular",
+    "icono": "iconos/trance-ocular.png",
+    "animacion": "vfx/trance-ocular.webp",
+    "fotograma": "vfx/trance-ocular-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "ilusion-ocular",
+    "nombre": "Ilusión ocular",
+    "icono": "iconos/ilusion-ocular.png",
+    "animacion": "vfx/ilusion-ocular.webp",
+    "fotograma": "vfx/ilusion-ocular-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "superioridad-perceptiva",
+    "nombre": "Superioridad perceptiva",
+    "icono": "iconos/superioridad-perceptiva.png",
+    "animacion": "vfx/superioridad-perceptiva.webp",
+    "fotograma": "vfx/superioridad-perceptiva-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "anticipacion-absoluta",
+    "nombre": "Anticipación absoluta",
+    "icono": "iconos/anticipacion-absoluta.png",
+    "animacion": "vfx/anticipacion-absoluta.webp",
+    "fotograma": "vfx/anticipacion-absoluta-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "precision-quirurgica",
+    "nombre": "Precisión quirúrgica",
+    "icono": "iconos/precision-quirurgica.png",
+    "animacion": "vfx/precision-quirurgica.webp",
+    "fotograma": "vfx/precision-quirurgica-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "colapso-energetico",
+    "nombre": "Colapso energético",
+    "icono": "iconos/colapso-energetico.png",
+    "animacion": "vfx/colapso-energetico.webp",
+    "fotograma": "vfx/colapso-energetico-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "falsa-percepcion",
+    "nombre": "Falsa percepción",
+    "icono": "iconos/falsa-percepcion.png",
+    "animacion": "vfx/falsa-percepcion.webp",
+    "fotograma": "vfx/falsa-percepcion-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "dominacion-ocular",
+    "nombre": "Dominación ocular",
+    "icono": "iconos/dominacion-ocular.png",
+    "animacion": "vfx/dominacion-ocular.webp",
+    "fotograma": "vfx/dominacion-ocular-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "disrupcion-ocular",
+    "nombre": "Disrupción ocular",
+    "icono": "iconos/disrupcion-ocular.png",
+    "animacion": "vfx/disrupcion-ocular.webp",
+    "fotograma": "vfx/disrupcion-ocular-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "soberania-ocular",
+    "nombre": "Soberanía ocular",
+    "icono": "iconos/soberania-ocular.png",
+    "animacion": "vfx/soberania-ocular.webp",
+    "fotograma": "vfx/soberania-ocular-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "prediccion-fracaso",
+    "nombre": "Predicción del fracaso",
+    "icono": "iconos/prediccion-fracaso.png",
+    "animacion": "vfx/prediccion-fracaso.webp",
+    "fotograma": "vfx/prediccion-fracaso-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "tiempo-muerto",
+    "nombre": "Percepción del tiempo muerto",
+    "icono": "iconos/tiempo-muerto.png",
+    "animacion": "vfx/tiempo-muerto.webp",
+    "fotograma": "vfx/tiempo-muerto-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "percepcion-omnidireccional",
+    "nombre": "Percepción omnidireccional",
+    "icono": "iconos/percepcion-omnidireccional.png",
+    "animacion": "vfx/percepcion-omnidireccional.webp",
+    "fotograma": "vfx/percepcion-omnidireccional-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "dominio-marchito",
+    "nombre": "Dominio de la Marchitación",
+    "icono": "iconos/dominio-marchito.png",
+    "animacion": "vfx/dominio-marchito.webp",
+    "fotograma": "vfx/dominio-marchito-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "devoracion-energetica",
+    "nombre": "Devoración energética",
+    "icono": "iconos/devoracion-energetica.png",
+    "animacion": "vfx/devoracion-energetica.webp",
+    "fotograma": "vfx/devoracion-energetica-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "negacion-resultado",
+    "nombre": "Negación del resultado",
+    "icono": "iconos/negacion-resultado.png",
+    "animacion": "vfx/negacion-resultado.webp",
+    "fotograma": "vfx/negacion-resultado-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "movimiento-imposible",
+    "nombre": "Movimiento imposible",
+    "icono": "iconos/movimiento-imposible.png",
+    "animacion": "vfx/movimiento-imposible.webp",
+    "fotograma": "vfx/movimiento-imposible-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "reflejo-perfecto",
+    "nombre": "Reflejo perfecto",
+    "icono": "iconos/reflejo-perfecto.png",
+    "animacion": "vfx/reflejo-perfecto.webp",
+    "fotograma": "vfx/reflejo-perfecto-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "sueno-eterno",
+    "nombre": "Sueño eterno",
+    "icono": "iconos/sueno-eterno.png",
+    "animacion": "vfx/sueno-eterno.webp",
+    "fotograma": "vfx/sueno-eterno-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "memoria-energetica",
+    "nombre": "Memoria energética",
+    "icono": "iconos/memoria-energetica.png",
+    "animacion": "vfx/memoria-energetica.webp",
+    "fotograma": "vfx/memoria-energetica-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "espejo-de-obsidiana",
+    "nombre": "Espejo de Obsidiana",
+    "icono": "iconos/espejo-de-obsidiana.png",
+    "animacion": "vfx/espejo-de-obsidiana.webp",
+    "fotograma": "vfx/espejo-de-obsidiana-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "clon-intacto",
+    "nombre": "Clon intacto",
+    "icono": "iconos/clon-intacto.png",
+    "animacion": "vfx/clon-intacto.webp",
+    "fotograma": "vfx/clon-intacto-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "derretimiento",
+    "nombre": "Derretimiento del clon",
+    "icono": "iconos/derretimiento.png",
+    "animacion": "vfx/derretimiento.webp",
+    "fotograma": "vfx/derretimiento-poster.png",
+    "duracion_ms": 1320,
+    "bucle": false
+  },
+  {
+    "id": "llama-suelo",
+    "nombre": "Llama negra en el suelo",
+    "icono": "iconos/llama-suelo.png",
+    "animacion": "vfx/llama-suelo.webp",
+    "fotograma": "vfx/llama-suelo-poster.png",
+    "duracion_ms": 1100,
+    "bucle": true
+  },
+  {
+    "id": "llama-objetivo",
+    "nombre": "Llama adherida",
+    "icono": "iconos/llama-objetivo.png",
+    "animacion": "vfx/llama-objetivo.webp",
+    "fotograma": "vfx/llama-objetivo-poster.png",
+    "duracion_ms": 1100,
+    "bucle": true
+  },
+  {
+    "id": "sostener-llama",
+    "nombre": "Sostener llama",
+    "icono": "iconos/sostener-llama.png",
+    "animacion": "vfx/sostener-llama.webp",
+    "fotograma": "vfx/sostener-llama-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "extincion",
+    "nombre": "Extinción",
+    "icono": "iconos/extincion.png",
+    "animacion": "vfx/extincion.webp",
+    "fotograma": "vfx/extincion-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "cerbero-de-luto",
+    "nombre": "Cerbero de Luto",
+    "icono": "iconos/cerbero-de-luto.png",
+    "animacion": "vfx/cerbero-de-luto.webp",
+    "fotograma": "vfx/cerbero-de-luto-poster.png",
+    "duracion_ms": 1320,
+    "bucle": false
+  },
+  {
+    "id": "mordida-del-umbral",
+    "nombre": "Mordida del Umbral",
+    "icono": "iconos/mordida-del-umbral.png",
+    "animacion": "vfx/mordida-del-umbral.webp",
+    "fotograma": "vfx/mordida-del-umbral-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "clavos-bioelectricos",
+    "nombre": "Clavos bioeléctricos",
+    "icono": "iconos/clavos-bioelectricos.png",
+    "animacion": "vfx/clavos-bioelectricos.webp",
+    "fotograma": "vfx/clavos-bioelectricos-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "clavo-impulsado",
+    "nombre": "Clavo impulsado",
+    "icono": "iconos/clavo-impulsado.png",
+    "animacion": "vfx/clavo-impulsado.webp",
+    "fotograma": "vfx/clavo-impulsado-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "red-de-clavos",
+    "nombre": "Red de clavos",
+    "icono": "iconos/red-de-clavos.png",
+    "animacion": "vfx/red-de-clavos.webp",
+    "fotograma": "vfx/red-de-clavos-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  },
+  {
+    "id": "descarga-conductora",
+    "nombre": "Descarga conductora",
+    "icono": "iconos/descarga-conductora.png",
+    "animacion": "vfx/descarga-conductora.webp",
+    "fotograma": "vfx/descarga-conductora-poster.png",
+    "duracion_ms": 935,
+    "bucle": false
+  }
+]

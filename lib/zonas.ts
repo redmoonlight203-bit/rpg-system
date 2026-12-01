@@ -10,11 +10,13 @@
  * Módulo puro (el motor Edge lo incrusta).
  */
 import type {AnimacionRegla} from './vfx';
+import type {DefinicionEstado} from './estados';
+import {validarDefinicionEstado} from './estados';
 export type ColorZona='azul'|'gris'|'blanco'|'violeta'|'dorado'|'rojo'|'verde';
 export const COLORES_ZONA:ColorZona[]=['azul','gris','blanco','violeta','dorado','rojo','verde'];
 /** Cómo se dibuja en el tablero: nube con volumen, tormenta con relámpagos, niebla baja o cúpula de energía. */
-export type AspectoZona='nube'|'tormenta'|'niebla'|'campo';
-export const ASPECTOS_ZONA:AspectoZona[]=['nube','tormenta','niebla','campo'];
+export type AspectoZona='nube'|'tormenta'|'niebla'|'campo'|'llamas';
+export const ASPECTOS_ZONA:AspectoZona[]=['nube','tormenta','niebla','campo','llamas'];
 export type DisipacionZona={
  /** A quién afecta al disiparse: bando contrario al creador, el suyo o todos (nunca al propio creador). */
  afecta:'enemigos'|'aliados'|'todos';
@@ -43,13 +45,15 @@ export type DefinicionZona={
  /** La acción solo crea la zona: no necesita objetivos en el área ni les aplica su efecto. */
  solo_zona?:boolean;
  al_disiparse?:DisipacionZona;
+ /** Cada criatura que toca el suelo adquiere una sola vez este estado por instancia de la zona. */
+ al_contacto?:{estado:DefinicionEstado; coste_fatiga_sostener?:number; animacion_sostener?:AnimacionRegla};
  /** Efecto visual que se reproduce en el centro de la zona al disiparse. */
  animacion?:AnimacionRegla;
  descripcion?:string;
 };
 export type ZonaActiva={uid:string;def:DefinicionZona;creador:string;bando:string;celdas:string[];restantes:number;
  /** Turno del creador en que nació: no gasta duración ni mantenimiento en ese mismo turno. */
- turno_creacion:number};
+ turno_creacion:number; ronda_creacion?:number; contactos?:string[]; sostenida_en?:number};
 /** Atributos que una zona puede modificar (los mismos que usan los estados y el combate). */
 export const ATRIBUTOS_ZONA=['salvacion','bono_impacto','armadura','dano','movimiento','iniciativa'] as const;
 export const NOMBRE_ATRIBUTO_ZONA:Record<string,string>={salvacion:'Salvación',bono_impacto:'Impacto',armadura:'ARM',dano:'Daño',movimiento:'Movimiento',iniciativa:'Iniciativa'};
@@ -77,6 +81,13 @@ export function validarZona(z:DefinicionZona|undefined):string|null{
  if(z.max_activas!==undefined&&!entero(z.max_activas,1,6))return 'De 1 a 6 zonas activas a la vez.';
  const ea=validarBonos(z.aliados,'aliados');if(ea)return ea;
  const ee=validarBonos(z.enemigos,'enemigos');if(ee)return ee;
+ const contacto=z.al_contacto;
+ if(contacto!==undefined){
+  if(!contacto?.estado)return 'Al contacto: elige un estado.';
+  const fallo=validarDefinicionEstado(contacto.estado);if(fallo)return fallo;
+  if(contacto.estado.duracion.tipo!=='turnos')return 'El estado de contacto necesita una duración en turnos.';
+  if(contacto.coste_fatiga_sostener!==undefined&&!entero(contacto.coste_fatiga_sostener,1,20))return 'Sostener cuesta de 1 a 20 Fatiga.';
+ }
  const d=z.al_disiparse;
  if(d!==undefined){
   if(!d||!['enemigos','aliados','todos'].includes(d.afecta))return 'Al disiparse: elige a quién afecta.';
@@ -97,6 +108,8 @@ export function describirZona(z:DefinicionZona,nombreEstado:(id:string)=>string=
  if(z.mantenimiento_ph)partes.push(`cuesta ${z.mantenimiento_ph} PH por turno mantenerla`);
  if(z.aliados&&Object.keys(z.aliados).length)partes.push(`dentro, los aliados tienen ${bonos(z.aliados)}`);
  if(z.enemigos&&Object.keys(z.enemigos).length)partes.push(`los enemigos, ${bonos(z.enemigos)}`);
+ if(z.al_contacto)partes.push(`tocar el suelo aplica ${z.al_contacto.estado.nombre}`);
+ if(z.al_contacto?.coste_fatiga_sostener)partes.push(`cada turno adicional cuesta ${z.al_contacto.coste_fatiga_sostener} Fatiga`);
  if(z.max_activas)partes.push(`máximo ${z.max_activas} a la vez`);
  const d=z.al_disiparse;
  if(d)partes.push(`al disiparse, ${d.afecta==='enemigos'?'los enemigos':d.afecta==='aliados'?'los aliados':'todos'} dentro${d.salvacion?` que fallen una salvación CD ${d.salvacion.cd}`:''} quedan con ${nombreEstado(d.estado)}`);

@@ -4,7 +4,7 @@
  */
 import type {Efecto,Reaccion} from "./creacion";
 
-export const DISPARADORES=['antes_ser_atacado','despues_ser_atacado','tras_fallar_ataque','tras_fallar_prueba','aliado_atacado','aliado_ataca','aliado_cae','apuntado_por_area','fin_de_turno'] as const;
+export const DISPARADORES=['antes_ser_atacado','despues_ser_atacado','tras_fallar_ataque','tras_fallar_prueba','aliado_atacado','aliado_ataca','aliado_cae','apuntado_por_area','fin_de_turno','declaracion_energetica'] as const;
 export type DisparadorReaccion=typeof DISPARADORES[number];
 export const NOMBRE_DISPARADOR:Record<DisparadorReaccion,string>={
   antes_ser_atacado:'Antes de que me ataquen',
@@ -16,6 +16,7 @@ export const NOMBRE_DISPARADOR:Record<DisparadorReaccion,string>={
   aliado_cae:'Cuando cae un aliado',
   apuntado_por_area:'Al quedar dentro de un área',
   fin_de_turno:'Al terminar el turno de un enemigo cercano',
+  declaracion_energetica:'Al percibir una declaración energética',
 };
 /** Claves que el motor resuelve para cada disparador. `salvacion` y `animacion` acompañan; el resto son resultados. */
 export type ClaveResultado='reducir'|'devolver'|'reservar'|'salvacion'|'animacion'|'repetir_tirada'|'contraatacar'|'interponerse'|'intercambiar'|'esquiva_opuesta'|'seguimiento';
@@ -29,10 +30,11 @@ export const RESULTADOS_POR_DISPARADOR:Record<DisparadorReaccion,ClaveResultado[
   aliado_cae:['contraatacar','animacion'],
   apuntado_por_area:['reducir','salvacion','animacion'],
   fin_de_turno:['contraatacar','animacion'],
+  declaracion_energetica:['animacion'],
 };
 export const ACOMPANANTES:ClaveResultado[]=['salvacion','animacion'];
 /** Los disparadores que miran a otro combatiente usan un alcance (casillas); por defecto, adyacente. */
-export const CON_ALCANCE:DisparadorReaccion[]=['aliado_atacado','aliado_ataca','aliado_cae','fin_de_turno'];
+export const CON_ALCANCE:DisparadorReaccion[]=['aliado_atacado','aliado_ataca','aliado_cae','fin_de_turno','declaracion_energetica'];
 export const disparadorDe=(r:Reaccion):DisparadorReaccion=>r.disparador||'despues_ser_atacado';
 /**
  * Plantillas de reacción: datos listos para rellenar el editor. Las cinco primeras reproducen las defensas de Kion;

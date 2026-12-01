@@ -65,6 +65,7 @@ const ESTILO_CAPA:Record<AspectoZona,{cuerpo:number;luz:number;sombra:number;der
  tormenta:{cuerpo:.82,luz:.42,sombra:.6,deriva:18},
  niebla:{cuerpo:.45,luz:.25,sombra:.18,deriva:10},
  campo:{cuerpo:.24,luz:.5,sombra:0,deriva:0},
+ llamas:{cuerpo:.38,luz:.46,sombra:.56,deriva:0},
 };
 
 function Zona({z,columnas,filas,id}:{z:ZonaTablero;columnas:number;filas:number;id:string}){
@@ -76,6 +77,14 @@ function Zona({z,columnas,filas,id}:{z:ZonaTablero;columnas:number;filas:number;
  const svg=(clase:string,hijos:React.ReactNode,extra:React.CSSProperties={})=>
   <svg className={`capa-nube ${clase}`} viewBox={vb} preserveAspectRatio="none" overflow="visible" aria-hidden="true" style={extra}>{hijos}</svg>;
  const ruido=`${id}-ruido`,suave=`${id}-suave`,brillo=`${id}-brillo`;
+ if(z.aspecto==='llamas'){
+  return <div className="capa-nubes-zona aspecto-llamas" aria-hidden="true">
+   {svg('nube-cuerpo',z.celdas.map(k=>{
+    const [x,y]=k.split(',').map(Number);
+    return <image key={k} href="/arte/rei-gan/vfx/llama-suelo.webp" x={x*100-10} y={y*100-24} width={120} height={124}/>;
+   }))}
+  </div>;
+ }
  if(z.aspecto==='campo'){
   return <div className="capa-nubes-zona aspecto-campo" style={{transformOrigin:centro(z,columnas,filas)}}>
    {svg('nube-cuerpo',<>

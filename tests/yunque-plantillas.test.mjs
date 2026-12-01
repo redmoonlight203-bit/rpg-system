@@ -31,7 +31,7 @@ test('las plantillas pedidas están todas, con las cinco defensas de Kion',()=>{
 test('cada plantilla pasa su validador al pegarla en un borrador vacío del tipo adecuado',()=>{
  for(const p of PLANTILLAS){
   const b=pegar(borrador(p.para),p);
-  assert.equal(b.efectos.length+b.reglas.length+b.reglas_pasivas.length,p.fragmentos.length,p.id);
+  assert.equal(b.efectos.length+b.reglas.length+b.reglas_pasivas.length+(b.invocacion?1:0),p.fragmentos.length,p.id);
   assert.equal(validarEfectos(b.efectos),null,p.id);
   for(const e of b.efectos)assert.equal(validarTactica(e),null,p.id);
   assert.equal(validarReglas(b.reglas),null,p.id);
@@ -45,6 +45,10 @@ test('cada plantilla pasa su validador al pegarla en un borrador vacío del tipo
 
 test('pegar una plantilla dos veces genera ids distintos',()=>{
  for(const p of PLANTILLAS){
+  if(p.fragmentos.some(f=>f.tipo==='invocacion')){
+   assert.throws(()=>pegar(pegar(borrador(p.para),p),p),/Ya hay una invocación/);
+   continue;
+  }
   const b=pegar(pegar(borrador(p.para),p),p);
   const ids=[...b.efectos.map(e=>e.id),...b.reglas.map(r=>r.id),...b.reglas_pasivas.map(x=>x.id)];
   assert.equal(ids.length,p.fragmentos.length*2,p.id);

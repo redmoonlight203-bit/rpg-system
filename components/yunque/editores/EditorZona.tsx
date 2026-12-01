@@ -10,7 +10,7 @@ import './editor-zona.css';
 
 const NOMBRE_COLOR:Record<ColorZona,string>={azul:'Azul',gris:'Gris',blanco:'Blanco',violeta:'Violeta',dorado:'Dorado',rojo:'Rojo',verde:'Verde'};
 const COLORES:Opcion<ColorZona>[]=COLORES_ZONA.map(c=>({valor:c,nombre:NOMBRE_COLOR[c]}));
-const NOMBRE_ASPECTO:Record<AspectoZona,[string,string,string]>={nube:['Nube','agua','Masa con volumen que deriva'],tormenta:['Tormenta','rayo','Nube oscura con relámpagos'],niebla:['Niebla','ojo','Bancos bajos y alargados'],campo:['Campo','escudo','Cúpula de energía']};
+const NOMBRE_ASPECTO:Record<AspectoZona,[string,string,string]>={nube:['Nube','agua','Masa con volumen que deriva'],tormenta:['Tormenta','rayo','Nube oscura con relámpagos'],niebla:['Niebla','ojo','Bancos bajos y alargados'],campo:['Campo','escudo','Cúpula de energía'],llamas:['Llamas','fuego','Fuego bajo con un borde violeta']};
 const ASPECTOS:Opcion<AspectoZona>[]=ASPECTOS_ZONA.map(a=>({valor:a,nombre:NOMBRE_ASPECTO[a][0],icono:NOMBRE_ASPECTO[a][1],ayuda:NOMBRE_ASPECTO[a][2]}));
 const AFECTA:Opcion<DisipacionZona['afecta']>[]=[{valor:'enemigos',nombre:'Enemigos',icono:'espada'},{valor:'aliados',nombre:'Aliados',icono:'escudo'},{valor:'todos',nombre:'Todos',icono:'yugen'}];
 const clave=(t:string)=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').replace(/^(\d)/,'_$1').slice(0,40)||'zona';

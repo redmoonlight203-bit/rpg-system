@@ -6,6 +6,7 @@ export const EVENTOS_NIVEL = {
   proteger: 'La creación reduce daño al portador',
   activar_regla: 'Se activa una regla de la creación',
   recibir_dano: 'El portador recibe daño',
+  sobrevivir_impacto: 'Sobrevive a un impacto con 25 % de vida o menos',
   matar: 'El portador derrota a un enemigo',
   fin_combate: 'El portador termina el encuentro',
 } as const;
@@ -24,10 +25,13 @@ export type NivelCreacion = DesbloqueosNivel & {
   meta?: number;
   evoluciones?: RamaNivel[];
 };
-export type NivelesCreacion = {evento?: EventoNivel; niveles: NivelCreacion[]};
+export type PremioNivel = {evento:EventoNivel;puntos:number;maximo:number;nivel_minimo?:number};
+export type NivelesCreacion = {evento?: EventoNivel; niveles: NivelCreacion[];
+  inicial?:0|1;visible_desde?:number;eventos?:PremioNivel[];tope_encuentro?:number};
 export type AvanceCreacion = {
   puntos: number;
   ganados?: number;
+  premios?: Partial<Record<EventoNivel,number>>;
   elecciones?: Record<string, string>;
 };
 export type FuenteNivel = Fuente & {id: string; tipo_creacion: string; niveles_creacion?: NivelesCreacion | null};
@@ -39,7 +43,7 @@ export type ProgresionCombate = {
 export const CAMPOS_VINCULOS = ['habilidades', 'pasivas', 'ensena'] as const;
 
 export function resolverNiveles(config: NivelesCreacion, avance?: AvanceCreacion, nivelFijo?: number) {
-  let nivel = 1;
+  let nivel: number = config.inicial ?? 1;
   let pendiente: NivelCreacion | undefined;
   const desbloqueos: DesbloqueosNivel[] = [];
   const accionesConfiguradas = new Set<string>();
@@ -77,14 +81,23 @@ export function validarNiveles(config: NivelesCreacion, opciones: {
   const {monstruo, maximo, acciones, catalogo, id} = opciones;
   if (!monstruo && (!config.evento || !(config.evento in EVENTOS_NIVEL))) return 'Elige el evento que da progreso.';
   if (!Array.isArray(config.niveles) || !config.niveles.length || config.niveles.length > 30) return 'Configura de 1 a 30 niveles.';
-  let previo = 0;
+  const inicial=config.inicial??1;
+  if(![0,1].includes(inicial)||monstruo&&inicial!==1)return 'El nivel inicial debe ser 0 o 1.';
+  const entero=(v:number,min:number,max:number)=>Number.isInteger(v)&&v>=min&&v<=max;
+  if(config.visible_desde!==undefined&&!entero(config.visible_desde,inicial,maximo))return 'Nivel de revelación inválido.';
+  if(config.tope_encuentro!==undefined&&!entero(config.tope_encuentro,1,1000))return 'Tope por encuentro inválido.';
+  if(config.eventos&&(!Array.isArray(config.eventos)||!config.eventos.length||config.eventos.length>8||
+    new Set(config.eventos.map(e=>e.evento)).size!==config.eventos.length||
+    config.eventos.some(e=>!(e.evento in EVENTOS_NIVEL)||!entero(e.puntos,1,100)||!entero(e.maximo,1,1000)||
+      e.nivel_minimo!==undefined&&!entero(e.nivel_minimo,inicial,maximo))))return 'Revisa los eventos de progreso y sus topes.';
+  let previo = inicial-1;
   let meta = -1;
   for (const fila of config.niveles) {
-    if (!Number.isInteger(fila.nivel) || fila.nivel <= previo || fila.nivel > maximo || (previo === 0 && fila.nivel !== 1))
-      return 'Los niveles empiezan en 1 y deben aumentar sin superar el máximo.';
+    if (!Number.isInteger(fila.nivel) || fila.nivel <= previo || fila.nivel > maximo || (previo === inicial-1 && fila.nivel !== inicial))
+      return `Los niveles empiezan en ${inicial} y deben aumentar sin superar el máximo.`;
     previo = fila.nivel;
     if (!monstruo) {
-      if (!Number.isInteger(fila.meta) || (fila.nivel === 1 ? fila.meta !== 0 : fila.meta! <= meta) || fila.meta! > 100000)
+      if (!Number.isInteger(fila.meta) || (fila.nivel === inicial ? fila.meta !== 0 : fila.meta! <= meta) || fila.meta! > 100000)
         return 'Las metas son acumuladas. Deben empezar en 0 y aumentar hasta 100 000.';
       meta = fila.meta!;
     }

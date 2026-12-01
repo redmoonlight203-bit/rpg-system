@@ -1,0 +1,30 @@
+# YŪGEN · Rei-Gan de Cuatro Kuro
+
+La colección incluye 40 iconos PNG y 40 animaciones WebP con transparencia. La galería `/arte/rei-gan/vista-previa.html` permite reproducir y descargar cada recurso desde la aplicación. Las cinco láminas originales se conservan en `public/arte/rei-gan/laminas`.
+
+## Cuatro Kuro
+
+| Técnica | Regla |
+| --- | --- |
+| Clavo impulsado | Cuatro arroja un clavo de hierro. **Carga eléctrica** añade 1d6 eléctrico por cada unidad de Carga Bioeléctrica gastada, de 1 a 3. |
+| Espejo de Obsidiana | Con el ojo cristalizado o marchitado, Cuatro invoca una réplica de su aspecto. La réplica lanza clavos y usa su propia carga. Cuando un golpe la destruye, se derrite, prende a las criaturas cercanas y deja un foco en el suelo. |
+| Llama negra | La llama adherida inflige 1d4 de fuego al inicio de cada uno de los tres turnos del afectado. El foco del suelo dura tres turnos de Cuatro y también prende a las criaturas que lo pisan. Una misma zona prende una sola vez a cada criatura. Las llamas caducan si Cuatro deja vencer su duración. |
+| Sostener llama | Durante su turno, Cuatro elige un foco del suelo o una criatura afectada. Cada extensión paga 1 Fatiga, añade un turno al foco elegido y puede comprarse una vez por foco y turno de Cuatro. |
+| Cerbero de Luto | La marchitación permite dar vida a una criatura de tres cabezas directamente con llama negra. El Cerbero tiene turno y vida propios. Su Mordida del Umbral inflige 2d6 perforantes. |
+
+Para las pruebas, los clones duran tres turnos propios, cuestan 2 Fatiga y pueden coexistir dos. El Cerbero dura tres turnos propios, cuesta 4 Fatiga y tiene un límite de uno. El radio al caer es de una casilla y alcanza a criaturas de ambos bandos. Un clon que agota su duración se desvanece. Los dados, límites y costes son valores iniciales para el laboratorio.
+
+## Montaje en el Yunque
+
+- **Rei-Gan · Fases oculares** incorpora la curva 0–10, la revelación al nivel 5 y el grafo de fases. El GM puede elegir el linaje desde Requisitos y activar la herencia con la entrada real del catálogo.
+- **Cuatro Kuro · Clavos bioeléctricos**, **Espejo de Obsidiana** y **Cerbero de Luto** son plantillas para creaciones personales. Asocia las tres con el personaje Cuatro Kuro. En Requisitos, enlaza Espejo de Obsidiana como habilidad previa del Cerbero para vincular la evolución a su poder personal.
+- La configuración del motor incluye la migración SQL `20261201143506_progresion_latente_de_creaciones.sql`. Las funciones Edge se publican mediante el flujo de GitHub del repositorio. La migración de la base de datos se gestiona por separado.
+- La Arena abre la progresión de la plantilla de fases al nivel máximo de prueba. Para probar Cuatro completo, equípale las tres creaciones personales junto con el Rei-Gan en un escenario de entrenamiento.
+
+## Alcance del laboratorio
+
+Las fases aplican sus bonos de ARM individualmente. El despertar cobra 1 PH en niveles 5–6, la cristalización gasta HP y Fatiga y retrocede al 20 %, y la marchitación acumula merma de HP máximo mientras dura el encuentro. El dominio sigue al portador y usa área 16 × 16 y salvación CD 18. Liberar el dominio devuelve el control y la visión prestada. Las acciones temporales se eliminan al cerrar o terminar el encuentro y se recortan a la capacidad de la fase al descender.
+
+El coste de las llamas, las estadísticas de invocación, la CD 13 de réplica y el reemplazo de la copia más antigua son decisiones de este montaje. La merma máxima y el Sueño eterno se resuelven dentro del encuentro. La persistencia de secuelas, las dos reacciones excepcionales de Marchitado y los premios narrativos de XP quedan pendientes de definición y validación. Se incluyeron iconos y animaciones de esas reacciones. La Red de clavos tiene recurso visual y queda disponible como variante artística.
+
+Las pruebas específicas se ejecutan en TypeScript y en el motor que usa Supabase Edge. Las políticas de revelación se probaron en una base PostgreSQL local con usuarios simulados. La migración y las creaciones requieren validación en un entorno de pruebas antes de usarse en la campaña.
