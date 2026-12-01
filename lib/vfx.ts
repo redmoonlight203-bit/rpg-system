@@ -7,6 +7,8 @@ export type ConfiguracionVFX = {
  lanzamiento?:string;
  recorrido?:string;
  impacto?:string;
+ /** Capas de impacto para técnicas reforzadas, por clave `rasgo:potenciador`. */
+ impacto_potenciado?:Record<string,string>;
  escala?:number;
 };
 export function tieneClipsVFX(v?:ConfiguracionVFX){
@@ -53,6 +55,10 @@ export function validarVFX(config:ConfiguracionVFX|AnimacionEtapa|undefined):str
   if(id!==undefined&&(typeof id!=='string'||!buscarVFX(id)))return 'Selecciona una animación del catálogo.';
  }
  if(config.escala!==undefined&&(!Number.isFinite(config.escala)||config.escala<0.5||config.escala>4))return 'El tamaño de la animación debe estar entre 0.5 y 4 casillas.';
+ if('impacto_potenciado' in config&&config.impacto_potenciado!==undefined){
+  const capas=config.impacto_potenciado;
+  if(!capas||typeof capas!=='object'||Array.isArray(capas)||Object.entries(capas).some(([clave,id])=>!/^\w+:\w+$/.test(clave)||typeof id!=='string'||!buscarVFX(id)))return 'Selecciona una animación del catálogo para cada potenciador.';
+ }
  if('secuencia' in config&&config.secuencia!==undefined){
   const error=validarSecuenciaVFX(config.secuencia);if(error)return error;
   if(config.secuencia.clips.some(c=>!buscarVFX(c.recurso)))return 'Selecciona una animación del catálogo.';

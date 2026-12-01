@@ -281,6 +281,10 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
   }
   case 'desplegar':{
    const p=plantillaPorId(o.plantilla)??falla('Esa plantilla ya no existe.');
+   if(p.slot){
+    if(r.tipo!==p.para)falla('Esta plantilla se aplica a un borrador de objeto.');
+    if(r.slot==='ninguno')r.slot=p.slot;
+   }
    for(const f of desplegar(p))insertar(r,f.tipo,regenerarFragmento(f),'nucleo');
    if(p.niveles&&!r.niveles)r.niveles=clon(p.niveles);
    if(p.imagen&&!r.imagen)r.imagen=p.imagen;

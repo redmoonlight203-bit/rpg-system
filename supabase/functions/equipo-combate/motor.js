@@ -2201,7 +2201,8 @@ function potenciar(e, rasgos, elecciones) {
         if (p.efectos_extra?.estado)
             estados.push(p.efectos_extra.estado);
         for (const momento of Object.keys(MOMENTOS_CAPA)) {
-            const a = p.animacion?.[momento];
+            const impacto = momento === 'impacto' ? e.vfx?.impacto_potenciado?.[`${r.id}:${p.id}`] : undefined;
+            const a = impacto ? { ...p.animacion?.impacto, id: impacto } : p.animacion?.[momento];
             if (a?.id)
                 capas.push({ id: a.id, escala: escalaCapa(a.escala, unidades, k), momento });
         }
@@ -5294,7 +5295,7 @@ export function acciones(m) {
         const equipo = piezas(m);
         if (m.separado)
             delete equipo[m.separado.slot];
-        const ataqueArma = (p) => p?.efectos?.find(e => e.efecto === 'dano' && !e.solo_pasivo && !reaccionDe(normalizarReaccion(e)) && visibleRemoto(m, e));
+        const ataqueArma = (p) => p?.efectos?.find(e => e.efecto === 'dano' && !e.solo_pasivo && !e.omitir_ataque_basico && !reaccionDe(normalizarReaccion(e)) && visibleRemoto(m, e));
         const p = [equipo.mano_der, equipo.mano_izq].find(ataqueArma);
         if (p)
             lista.push({ id: 'ataque', nombre: `Atacar con ${p.nombre}`, efecto: ataqueArma(p), enfriamiento: 0, ilustracion: ilustracionFuente(p), progreso_id: m.configuracion.progresion?.copias[p.id || ''] ? p.id : undefined });
@@ -7420,6 +7421,14 @@ function activarEquipo(c, m, rng, ids) {
             ejecutarRegla(c, m, clave, regla, m, m, rng);
 }
 export function seleccionEquipo(m) { return Object.fromEntries(Object.entries(m.configuracion.equipamiento || {}).filter(([, p]) => p.id).map(([slot, p]) => [slot, p.id])); }
+function bonosDeEquipo(equipo) {
+    const bonos = {};
+    for (const p of Object.values(equipo))
+        for (const [k, v] of Object.entries(p.stats || {}))
+            if (!['peso', 'durabilidad', 'dados_dano', 'caras_dano', 'dano', 'vida_objeto_actual'].includes(k))
+                bonos[k] = (bonos[k] || 0) + v;
+    return bonos;
+}
 export function cambiarEquipo(c, actorId, seleccion, rng = dadoSeguro) {
     return registrar(c, () => {
         const n = copia(c), m = n.miembros.find(v => v.id === actorId);
@@ -7465,11 +7474,7 @@ export function cambiarEquipo(c, actorId, seleccion, rng = dadoSeguro) {
             m.motor.modificadores = m.motor.modificadores.filter(x => !retirar(x.origen));
             m.motor.habilidades = m.motor.habilidades.filter(x => !retirar(x.origen));
         }
-        const bonos = (equipo) => { const b = {}; for (const p of Object.values(equipo))
-            for (const [k, v] of Object.entries(p.stats || {}))
-                if (!['peso', 'durabilidad', 'dados_dano', 'caras_dano', 'dano', 'vida_objeto_actual'].includes(k))
-                    b[k] = (b[k] || 0) + v; return b; };
-        const viejos = bonos(anterior), actuales = bonos(elegido);
+        const viejos = bonosDeEquipo(anterior), actuales = bonosDeEquipo(elegido);
         for (const k of new Set([...Object.keys(viejos), ...Object.keys(actuales)])) {
             const delta = -(viejos[k] || 0) + (actuales[k] || 0);
             m.stats[k] = (m.stats[k] || 0) + delta;
@@ -7710,7 +7715,27 @@ export function incorporarInvocacion(c, actorId, habilidad, preparado, duracion,
     return registrar(c, () => {
         const posiciones = posicionesTablero(c);
         const temporal = { ...c, fase: "preparacion", miembros: c.miembros.map(m => ({ ...m, posicion: posiciones[m.id] })) };
-        const n = agregar(temporal, { ...preparado, id: crypto.randomUUID() }, actor.bando, rng);
+        const plantilla = { ...preparado, id: crypto.randomUUID() };
+        const vinculos = config.modo === 'plantilla_temporal' ? config.reflejar_vinculos : undefined;
+        if (vinculos) {
+            const base = plantilla.configuracion;
+            const idFuente = (f) => f.forja_id || f.id || '';
+            const conocidas = new Set(base.habilidades?.map(idFuente));
+            const habilidades = habilidadesDe(actor).filter(h => vinculos.habilidades?.includes(idFuente(h)) && !requisitosFuente(actor, h).length && !conocidas.has(idFuente(h)));
+            const equipo = Object.fromEntries(Object.entries(piezas(actor)).filter(([slot, p]) => !base.equipamiento?.[slot] && !(p.consumible || p.tipo_creacion !== 'objeto') && !actor.configuracion.consumidos?.includes(p.id || '') &&
+                p.efectos?.some(e => e.origen && vinculos.plantillas_equipo?.includes(e.origen.plantilla))));
+            const bonos = bonosDeEquipo(equipo);
+            plantilla.stats = { ...plantilla.stats };
+            const bonosTotales = { ...base.bonos_equipamiento };
+            for (const [k, v] of Object.entries(bonos)) {
+                plantilla.stats[k] = (plantilla.stats[k] || 0) + v;
+                bonosTotales[k] = (bonosTotales[k] || 0) + v;
+            }
+            plantilla.configuracion = { ...base, raza: actor.configuracion.raza, linaje_raza: actor.configuracion.linaje_raza,
+                habilidades: [...base.habilidades || [], ...copia(habilidades)], equipamiento: { ...base.equipamiento, ...copia(equipo) },
+                bonos_equipamiento: bonosTotales, reserva: [...base.reserva || Object.values(base.equipamiento || {}), ...copia(Object.values(equipo))] };
+        }
+        const n = agregar(temporal, plantilla, actor.bando, rng);
         n.fase = c.fase;
         const criatura = n.miembros[n.miembros.length - 1], p = posicionesTablero(n)[criatura.id];
         if (!p)

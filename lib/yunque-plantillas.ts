@@ -11,7 +11,7 @@ import type {OrigenPlantilla} from "./yunque-origen";
  * motor ya resuelve (el número entre paréntesis) y de las cinco defensas de Kion (`PLANTILLAS_REACCION`).
  * Los ids son fijos: `pegar` los regenera cada vez que una plantilla entra en un borrador.
  */
-export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];niveles?:NivelesCreacion;imagen?:string;
+export type Plantilla={id:string;version:number;nombre:string;descripcion:string;fragmentos:Fragmento[];niveles?:NivelesCreacion;imagen?:string;slot?:string;
  /** Icono del Grimorio. */
  icono:string;
  /** Tipo de creación para el que está pensada (y en el que el motor la hace actuar). */

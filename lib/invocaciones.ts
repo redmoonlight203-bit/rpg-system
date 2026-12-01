@@ -27,6 +27,8 @@ export type ConfiguracionInvocacion={
  requisito_forma?: {atributo: string; minimo: number};
  imagen?: string;
  reflejar_apariencia?: boolean;
+ /** La réplica temporal incorpora solo estos vínculos activos del invocador, con recursos propios. */
+ reflejar_vinculos?:{habilidades?:string[];plantillas_equipo?:string[]};
  entrada?: import('./vfx').AnimacionRegla;
  al_caer?: EfectoCaidaInvocacion;
 };
