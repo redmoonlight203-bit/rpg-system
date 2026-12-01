@@ -1,6 +1,7 @@
 import type {Borrador,Creacion} from "./yunque-borrador";
 import {vigente,type Grafo} from "./yunque-grafo";
-import {nuevoCombate,agregar,cambiarEquipo,seleccionEquipo,iniciar,siguiente,actuar,desplazar,levantarse,posicionesTablero,registrarCambiosVida,maxVida,dadoSeguro,reaccionDe,huellaReserva,faltantesRequisitos,type Combate,type AparicionVisual,type Combatiente,type Config,type Fuente,type MapaCombate,type Posicion,type RNG,type OfertaReaccion} from "./combate";
+import {nuevoCombate,agregar,cambiarEquipo,seleccionEquipo,iniciar,siguiente,actuar,desplazar,levantarse,posicionesTablero,registrarCambiosVida,maxVida,dadoSeguro,reaccionDe,huellaReserva,type Combate,type AparicionVisual,type Combatiente,type Config,type Fuente,type MapaCombate,type Posicion,type RNG,type OfertaReaccion} from "./combate";
+import {habilidadesHeredadasPorLinaje} from './herencia-forja';
 import {SLOTS,validarEfectos,type Efecto,type Elemento} from "./creacion";
 import {validarReglas} from "./reglas";
 import {validarPasivas} from "./pasivas";
@@ -86,12 +87,7 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   config.raza=b.clasificacion;config.linaje_raza=ctx.linaje;
   config.imagen_url=b.imagen||undefined;
   const base={...(Object.keys(ctx.stats||{}).length?ctx.stats:b.stats),...doll};
-  const heredadas=ctx.creaciones.filter(c=>{
-   const r=c.requisitos_uso;
-   // La ficha del laboratorio tiene linaje, pero no es miembro de ningún clan de campaña.
-   return c.tipo_creacion==='habilidad'&&c.estado==='aprobado'&&!c.personal_de&&r?.herencia&&r.razas?.length&&!r.clanes?.length&&
-    !faltantesRequisitos(r,[b.clasificacion,...ctx.linaje||[]],base,b.habilidades).length;
-  });
+  const heredadas=habilidadesHeredadasPorLinaje(ctx.creaciones,[b.clasificacion,...ctx.linaje||[]],base,b.habilidades);
   const ids=new Set([...b.habilidades,...heredadas.map(c=>c.id)]);
   const habilidades=[...ids].map(buscar).filter((c):c is PiezaArena=>!!c);
   config.habilidades=habilidades.map(fuenteObjeto);

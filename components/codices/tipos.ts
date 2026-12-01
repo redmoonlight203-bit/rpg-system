@@ -13,6 +13,7 @@ export type ContextoCodice<T extends PiezaGaleria=PiezaGaleria>={
   codice:Codice;
   tipo:TipoCreacion;
   monstruo:boolean;
+  grimorio:{id:string;heredada:boolean}[];
   /** Imagen e icono ya resueltos con la forma activa y la edición en curso. */
   imagenVisible:string|undefined;
   iconoVisible:string;

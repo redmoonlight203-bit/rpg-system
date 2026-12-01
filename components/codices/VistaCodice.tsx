@@ -5,6 +5,8 @@ import {CODICES,arcanoDe,configuracionBase,resolverCodice,type Codice,type Confi
 import {aFormasHistoria,etapaVigenteLore} from '../../lib/evolucion';
 import {rangoDe} from "../../lib/cartas";
 import {imagenCreacion} from "../../lib/arte-creacion";
+import {linaje} from "../../lib/estadisticas";
+import {habilidadesHeredadasPorLinaje} from "../../lib/herencia-forja";
 import {useDialogo} from "../Dialogo";
 import type {PiezaGaleria,PropsGaleria} from "../GaleriaCreacion";
 import {AccionesCreacion,Rastro,ZonaPeligro,nombreTipo} from "./Comunes";
@@ -56,6 +58,12 @@ export default function VistaCodice<T extends PiezaGaleria>({item,props,volver,a
   const indiceForma=formaElegida?.id===item.id?formaElegida.indice:indiceVigente;
   const forma=formas[indiceForma]||formas[indiceVigente]||formas[0];
   const tipo=props.tipoDe(item);
+  const enlazadas=item.habilidades||[];
+  const heredadas=new Set(tipo==="personaje"?habilidadesHeredadasPorLinaje(
+    props.items,[item.tipo,...linaje(props.categorias||[],item.tipo).flatMap(c=>[c.clave,c.nombre])],
+    {...item.stats,nivel:item.nivel??item.stats?.nivel??1},enlazadas,
+  ).map(h=>h.id):[]);
+  const grimorio=[...new Set([...enlazadas,...heredadas])].map(id=>({id,heredada:heredadas.has(id)}));
   const monstruo=!!props.esMonstruo?.(item);
   const codice=codiceForzado||resolverCodice(item,tipo,monstruo,config);
   const ocupado=presentacion.ocupado;
@@ -69,7 +77,7 @@ export default function VistaCodice<T extends PiezaGaleria>({item,props,volver,a
   const imagenVisible=imagenCreacion(item.id,presentacion.editando?presentacion.imagen:forma?.imagen||presentacion.imagen);
   const iconoVisible=props.iconoDe({...item,icono:presentacion.icono});
   const base:ContextoCodice<T>={
-    item,props,config,codice,tipo,monstruo,imagenVisible,iconoVisible,forma,presentacion,ocupado,vars,idTitulo,
+    item,props,config,codice,tipo,monstruo,grimorio,imagenVisible,iconoVisible,forma,presentacion,ocupado,vars,idTitulo,
     abrir:id=>navegar(()=>abrir(id)),
     navegar,
     ranuras:{acciones:null,presentacion:null,peligro:null,formas:null,estado:null,verComo:null},

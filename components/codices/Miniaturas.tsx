@@ -11,15 +11,16 @@ import type {CSSProperties} from "react";
 
 function destino<T extends PiezaGaleria>(ctx:ContextoCodice<T>,id:string){return ctx.props.items.find(i=>i.id===id);}
 
-export function MiniTarot<T extends PiezaGaleria>({ctx,id,indice=0}:{ctx:ContextoCodice<T>;id:string;indice?:number}){
+export function MiniTarot<T extends PiezaGaleria>({ctx,id,indice=0,heredada=false}:{ctx:ContextoCodice<T>;id:string;indice?:number;heredada?:boolean}){
   const d=destino(ctx,id);
   if(!d)return <EnlaceCreacion ctx={ctx} id={id}>{null}</EnlaceCreacion>;
-  return <EnlaceCreacion ctx={ctx} id={id} className={`cx-mini cx-mini-tarot ${rangoDe(d.clase).css}`} estilo={{"--k":indice} as CSSProperties}>
+  return <EnlaceCreacion ctx={ctx} id={id} className={`cx-mini cx-mini-tarot ${rangoDe(d.clase).css}`} etiqueta={heredada?`Abrir ${d.nombre} (heredada)`:undefined} estilo={{"--k":indice} as CSSProperties}>
     <span className="cx-mini-tarot-carta">
       <span className="cx-mini-arcano">{arcanoDe(d.id).romano}</span>
       <span className="cx-mini-arte"><Portada src={imagenCreacion(d.id,d.imagen_url)} tipo={ctx.props.tipoDe(d)} icono={ctx.props.iconoDe(d)}/></span>
     </span>
     <span className="cx-mini-nombre">{d.nombre}</span>
+    {heredada&&<small className="cx-mini-espacio">Heredada</small>}
   </EnlaceCreacion>;
 }
 

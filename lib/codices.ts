@@ -25,7 +25,7 @@ export const CATALOGO_SECCIONES:Record<ClaveSeccion,{titulo:string;ayuda:string}
   pasivas:{titulo:'Pasivas',ayuda:'Pasivas propias en texto.'},
   ritual:{titulo:'Ritual',ayuda:'Pasivas propias como cadena evento → condición → efectos.'},
   reglas:{titulo:'Reglas de la creación',ayuda:'Reglas del motor con sus condiciones y efectos.'},
-  grimorio:{titulo:'Grimorio',ayuda:'Habilidades enlazadas, en abanico de cartas.'},
+  grimorio:{titulo:'Grimorio',ayuda:'Habilidades enlazadas y heredadas por linaje, en abanico de cartas.'},
   arsenal:{titulo:'Arsenal',ayuda:'Equipo por espacio, como un muñeco.'},
   talismanes:{titulo:'Talismanes',ayuda:'Pasivas enlazadas, como sellos.'},
   vinculos:{titulo:'Vínculos',ayuda:'Todas las creaciones enlazadas: habilidades, pasivas y equipo.'},
