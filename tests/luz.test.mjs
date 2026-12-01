@@ -169,3 +169,32 @@ test('golpear con un arma a dos manos a oscuras hace una onda grande de 5×5',()
  assert.equal(onda.celdas.length,25);
  assert.ok(onda.celdas.includes('4,3'));
 });
+
+test('el abismo impide el paso pero no la vista; la roca maciza sí la tapa',()=>{
+ const escena={bioma:'vacio',sueloBase:'abismo',suelos:{'1,3':'bloque','4,3':'bloque','5,3':'bloque'},piezas:[]};
+ const procedural={schemaVersion:1,generatorVersion:'4.0.0',semilla:'secreta',perfil:'mazmorra',densidad:0,protegidas:[],escena};
+ const celdas={};for(let y=0;y<8;y++)for(let x=0;x<16;x++)if(!escena.suelos[`${x},${y}`])celdas[`${x},${y}`]='muro';
+ // Fichas sobre bloques separados por abismo, a plena luz.
+ const c=encuentro({hora:'dia',a:ficha('a',p(1,3)),b:ficha('b',p(5,3)),mapaExtra:{celdas,procedural:{...procedural,escena:{...escena,bioma:'pradera'}}}});
+ assert.equal(motor.percibe(c,'a','b'),2,'se ve por encima del abismo');
+ const roca=encuentro({hora:'dia',a:ficha('a',p(1,3)),b:ficha('b',p(5,3)),mapaExtra:{celdas,procedural:{...procedural,escena:{...escena,bioma:'pradera',sueloBase:'roca'}}}});
+ assert.equal(motor.percibe(roca,'a','b'),0,'la roca maciza tapa la vista');
+});
+
+test('con niebla el jugador recibe el dibujo solo de lo que ve, sin la semilla',()=>{
+ const escena={bioma:'pradera',sueloBase:'hierba',suelos:{'1,1':'losa','9,9':'agua'},piezas:[{id:'v',pieza:'arbol',x:2,y:1,ancho:1,alto:1},{id:'o',pieza:'cofre',x:9,y:9,ancho:1,alto:1}]};
+ const mapa={id:'m',nombre:'M',version:1,columnas:12,filas:12,celdas:{},procedural:{schemaVersion:1,generatorVersion:'4.0.0',semilla:'secreta',perfil:'bosque',densidad:.5,protegidas:['1,1'],escena}};
+ const v=motor.mapaVisible(mapa,new Set(['1,1','2,1']));
+ assert.equal(v.procedural.semilla,'');
+ assert.deepEqual(v.procedural.protegidas,[]);
+ assert.deepEqual(v.procedural.escena.suelos,{'1,1':'losa'});
+ assert.deepEqual(v.procedural.escena.piezas.map(x=>x.id),['v']);
+ assert.equal(motor.mapaVisible({...mapa,procedural:{...mapa.procedural,escena:undefined}},new Set()).procedural,undefined);
+});
+
+test('de día al aire libre se ve a cualquier distancia dentro del cono; al atardecer, la lejanía es penumbra',()=>{
+ const dia=encuentro({hora:'dia',b:ficha('b',p(14,3))});
+ assert.equal(motor.percibe(dia,'a','b'),2,'a 13 casillas, de día, se ve');
+ assert.equal(motor.percibe(encuentro({hora:'atardecer',b:ficha('b',p(14,3))}),'a','b'),0,'al atardecer, tan lejos no');
+ assert.equal(motor.percibe(encuentro({hora:'atardecer',b:ficha('b',p(6,3))}),'a','b'),1,'al atardecer, a media distancia es silueta');
+});

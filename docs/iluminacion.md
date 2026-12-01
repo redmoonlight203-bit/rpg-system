@@ -36,14 +36,19 @@ Pruebas: `tests/luz.test.mjs` y `tests/jugador-edge.test.mjs`.
 
 Reglas de vista con luz:
 
-- El cono y su alcance (5 + tamaño, o el del ojo) siguen mandando.
-- Una casilla iluminada **por una fuente** se ve desde el doble de lejos. La antorcha delata a quien la lleva:
-  el arquero en la oscuridad ve al portador, y el portador no lo ve a él.
+- El cono decide hacia dónde se mira, y los muros, rocas y piezas sólidas tapan la vista. El **abismo** impide
+  el paso pero no la vista: se ve y se dispara por encima.
+- Lo **bien iluminado** (de día al aire libre, o junto a una antorcha o farol) se ve a **cualquier distancia**
+  dentro del cono. El alcance de la mirada (5 + tamaño, o el del ojo) solo limita lo que está en penumbra.
+- La antorcha delata a quien la lleva: el arquero en la oscuridad ve al portador, y el portador no lo ve a él.
 - A quien está pegado a ti (a 1 casilla, dentro del cono) lo sientes al menos como silueta.
 - Los muros cortan la luz. La cara del muro sí se ilumina.
 - **Visión en la oscuridad** (ojo del Yunque, campo «Ve en la oscuridad»): hasta ese alcance la oscuridad cuenta
   como luz. Para una raza, ponla en un ojo permanente de una pasiva.
 - **Oscuridad mágica** (zona): dentro no funciona ninguna luz ni la visión en la oscuridad.
+
+Con niebla, el jugador recibe el dibujo del mapa solo de las casillas que ve; el tablero recuerda el de las ya
+exploradas. La semilla del mapa nunca se envía.
 
 ## Reglas de combate
 
