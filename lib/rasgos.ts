@@ -122,7 +122,8 @@ export function potenciar(e:Efecto,rasgos:Rasgo[],elecciones:EleccionPotenciador
   }
   if(p.efectos_extra?.estado)estados.push(p.efectos_extra.estado);
   for(const momento of Object.keys(MOMENTOS_CAPA) as MomentoCapa[]){
-   const a=p.animacion?.[momento];
+   const impacto=momento==='impacto'?e.vfx?.impacto_potenciado?.[`${r.id}:${p.id}`]:undefined;
+   const a=impacto?{...p.animacion?.impacto,id:impacto}:p.animacion?.[momento];
    if(a?.id)capas.push({id:a.id,escala:escalaCapa(a.escala,unidades,k),momento});
   }
  }

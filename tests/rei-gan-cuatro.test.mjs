@@ -5,11 +5,20 @@ import * as edge from '../supabase/functions/equipo-combate/motor.js';
 
 const ts=cargar('combate');
 const {PLANTILLAS_REI_GAN}=cargar('yunque-plantillas-rei-gan');
+const {desplegar}=cargar('yunque-plantillas');
 const [rei,clon,cerbero,clavos]=PLANTILLAS_REI_GAN;
 const fuente=(plantilla,id)=>({id,forja_id:id,nombre:plantilla.nombre,stats:{},
  efectos:plantilla.fragmentos.filter(f=>f.tipo==='accion').map(f=>f.datos),
  configuracion_invocacion:plantilla.fragmentos.find(f=>f.tipo==='invocacion')?.datos});
-const fuentes=[fuente(rei,'rei'),fuente(clon,'clon'),fuente(cerbero,'cerbero'),fuente(clavos,'clavos')];
+const fuentes=[fuente(rei,'rei'),fuente(clon,'clon'),fuente(cerbero,'cerbero')];
+const arma={...fuente(clavos,'clavos'),tipo_creacion:'objeto',slot_tipo:'mano',efectos:desplegar(clavos).map(f=>f.datos)};
+// Forma de la entrada existente de la Forja. El objeto y la invocación no contienen este rasgo.
+const corriente={id:'corriente',nombre:'Corriente',solo_pasivo:true,rasgo:{id:'bioelectricidad',nombre:'Bioelectricidad',origen:'linaje',
+ recursos:[{id:'cargas_cb',nombre:'Cargas (CB)',inicial:0,tope:{tipo:'fijo',valor:5},generacion:[{evento:'inicio_turno',cantidad:1},{evento:'causar_dano',cantidad:1}],recuperacion:'inicial'}],
+ potenciadores:[{id:'estatica',nombre:'Estatica',acepta:['ataque'],coste:{recurso:{id:'cargas_cb',min:1,max:3}},
+  componentes_anadidos:[{elemento:'electricidad',cantidad:1,caras:6,por_unidad:true}],limite_por_uso:1}]}};
+const bioId='cbdc9356-cf83-4d4f-8f6d-8e9007a6f67c';
+const bio={id:'copia-bio',forja_id:bioId,nombre:'Bioelectricidad Kuro',stats:{},efectos:[corriente],requisitos_uso:{razas:['kuro'],herencia:true}};
 const de=(c,id)=>c.miembros.find(m=>m.id===id);
 const dado=caras=>Math.min(5,caras);
 const campos=(m,x=40000,vida=100)=>{
@@ -18,7 +27,7 @@ const campos=(m,x=40000,vida=100)=>{
  let c={...m.nuevoCombate(),mapa};
  const ficha=(id,posicion,config={},stats={})=>({id,forja_id:null,nombre:id,posicion,stats:{vida:100,armadura:12,ph:30,fatiga:50,movimiento:6,...stats},
   configuracion:{tipo_creacion:'personaje',...config}});
- c=m.agregar(c,{...ficha('cuatro',{x:9,y:9},{habilidades:fuentes,progresion,imagen_url:'/cuatro.png'},{iniciativa:20}),vida_actual:vida},'jugador',dado);
+ c=m.agregar(c,{...ficha('cuatro',{x:9,y:9},{habilidades:[...fuentes,bio],equipamiento:{mano_der:arma},raza:'kuro',progresion,imagen_url:'/cuatro.png'},{iniciativa:20}),vida_actual:vida},'jugador',dado);
  c=m.agregar(c,ficha('aliado',{x:10,y:10}),'jugador',dado);
  c=m.agregar(c,ficha('rival',{x:12,y:9},{},{salvacion:30,bono_impacto:20,dano:40}),'enemigo',dado);
  c=m.agregar(c,ficha('victima',{x:10,y:8}),'enemigo',dado);
@@ -74,7 +83,8 @@ for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
   c=invocar(m,c,fuentes[1]);
   const id=m.invocacionesDe(c,'cuatro')[0].id, copia=()=>de(c,id);
   assert.equal(copia().configuracion.imagen_url,'/cuatro.png');
-  assert.ok(m.acciones(copia()).find(a=>a.efecto.id==='clavo-impulsado').potenciadores.some(p=>p.recurso.id==='carga_bioelectrica'));
+  assert.equal(copia().configuracion.equipamiento.mano_der.id,arma.id);
+  assert.ok(m.acciones(copia()).find(a=>a.id==='equipo:mano_der:clavo-impulsado').potenciadores.some(p=>p.potenciador==='estatica'&&p.recurso.id==='cargas_cb'));
   assert.ok(!c.zonas?.length);
   c=turno(m,c,'rival');
   copia().posicion={x:11,y:9};
@@ -127,6 +137,31 @@ for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
 }
 
 
+test('los clavos conceden su técnica al equiparlos y usan la Bioelectricidad original',()=>{
+ const b=cargar('yunque-borrador').vacio();
+ const {aplicar}=cargar('yunque-operaciones');
+ const op={op:'desplegar',plantilla:clavos.id};
+ assert.throws(()=>aplicar({...b,tipo:'habilidad'},op),/borrador de objeto/);
+ assert.equal(aplicar(b,op).slot,'mano');
+ let c=campos(ts),cuatro=()=>de(c,'cuatro');
+ const tecnica=ts.acciones(cuatro()).filter(a=>a.efecto.id==='clavo-impulsado');
+ assert.equal(tecnica.length,1);
+ assert.equal(tecnica[0].id,'equipo:mano_der:clavo-impulsado');
+ assert.equal(tecnica[0].efecto.coste_fatiga,1);
+ assert.deepEqual(Array.from(ts.recursosDe(cuatro()),r=>r.id),['cargas_cb']);
+ const {potenciar}=cargar('rasgos');
+ const refuerzo=potenciar(tecnica[0].efecto,ts.rasgosDe(cuatro()),[{rasgo:'bioelectricidad',potenciador:'estatica',unidades:2}]);
+ assert.equal(refuerzo.coste.recursos[0].cantidad,2);
+ assert.equal(refuerzo.efecto.componentes[1].cantidad,2);
+ assert.equal(refuerzo.capas[0].id,'rei-gan-descarga-conductora');
+ c=ts.cambiarEquipo(c,'cuatro',{},dado);
+ assert.ok(!ts.acciones(cuatro()).some(a=>a.efecto.id==='clavo-impulsado'));
+ assert.deepEqual(Array.from(ts.recursosDe(cuatro()),r=>r.id),['cargas_cb']);
+ c=turno(ts,ts.siguiente(c,dado),'cuatro');
+ c=ts.cambiarEquipo(c,'cuatro',{mano_izq:arma.id},dado);
+ assert.ok(ts.acciones(cuatro()).some(a=>a.id==='equipo:mano_izq:clavo-impulsado'));
+});
+
 test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la Arena',()=>{
  const A=cargar('yunque-arena'),{vacio}=cargar('yunque-borrador');
  const clonId='5e0827e2-32b0-4193-8b49-3aa77dfa74a6';
@@ -137,9 +172,11 @@ test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la 
    niveles:rei.niveles.niveles.slice(1).map((n,i)=>i?n:{...n,meta:0})}}:{}),
  }));
  plantillas[2].requisitos_uso={habilidades:[clonId]};
+ plantillas.push({id:bioId,nombre:bio.nombre,tipo_creacion:'habilidad',stats:bio.stats,estado:'aprobado',configuracion_dados:bio.efectos,requisitos_uso:bio.requisitos_uso});
+ const objeto={id:arma.id,nombre:arma.nombre,tipo_creacion:'objeto',slot_tipo:'mano',estado:'aprobado',configuracion_dados:arma.efectos};
  const b={...vacio(),tipo:'personaje',nombre:'Cuatro Kuro',clasificacion:'kuro',
-  habilidades:plantillas.map(p=>p.id),imagen:'/arte/rei-gan/iconos/clon-intacto.png',stats:{vida:40,ph:12,fatiga:14}};
- const arena=A.crearArena(b,{stats:b.stats,creaciones:plantillas},undefined,undefined,undefined,dado);
+  habilidades:plantillas.map(p=>p.id),equipamiento:{mano_der:objeto.id},imagen:'/arte/rei-gan/iconos/clon-intacto.png',stats:{vida:40,ph:12,fatiga:14}};
+ const arena=A.crearArena(b,{stats:b.stats,creaciones:[...plantillas,objeto]},undefined,undefined,undefined,dado);
  assert.ok(arena.combate,arena.error);
  let c=arena.combate;
  const doll=()=>de(c,'doll');
