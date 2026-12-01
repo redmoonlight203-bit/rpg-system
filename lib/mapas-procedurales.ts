@@ -4,7 +4,8 @@ import type { MapaCombate, Terreno } from './combate';
 import { generarExterior } from './generador-exteriores';
 import { generarExteriorV3 } from './generador-exteriores-v3';
 import type { FamiliaPieza } from './tileset-yugen';
-export type PerfilMapa = 'taberna' | 'casa' | 'bosque' | 'pueblo' | 'mazmorra' | 'ruinas';
+import type { BiomaV4, EscenaV4 } from './mapas-v4';
+export type PerfilMapa = 'taberna' | 'casa' | 'bosque' | 'pueblo' | 'mazmorra' | 'ruinas' | BiomaV4;
 export type RolTile = 'suelo' | 'muro' | 'dificil' | 'cobertura' | 'peligro';
 export type RegionAtlas = {
     nombre?: string;
@@ -31,7 +32,7 @@ export type AtlasMapa = {
 };
 export type ProcedenciaMapa = {
     schemaVersion: 1;
-    generatorVersion: '1.0.0' | '2.0.0' | '3.0.0';
+    generatorVersion: '1.0.0' | '2.0.0' | '3.0.0' | '4.0.0';
     semilla: string;
     perfil: PerfilMapa;
     densidad: number;
@@ -44,6 +45,8 @@ export type ProcedenciaMapa = {
         y: number;
         nombre: string;
     }[];
+    /** Generador v4: escena pintada (suelos + piezas), sin atlas. */
+    escena?: EscenaV4;
     estiloCamino?: 'tierra' | 'piedra';
     colorTecho?: 'gris' | 'rojo';
 };

@@ -10,6 +10,7 @@ import {errorDeServidor} from "../../../lib/accion-segura";
 import {registrarMetrica,medirConsulta} from "../../../lib/metricas-combate";
 import {cambiosCombate,recibirEvento} from "../../../lib/combate-transferencia";
 import EditorMapaCombate from "../../../components/EditorMapaCombate";
+import PanelDimensionesCombate from "../../../components/dimensiones/PanelDimensionesCombate";
 import PantallaCombate from "../../../components/PantallaCombate";
 import {ConfigurarCiclo,ResumenEncuentro} from "../../../components/CicloEncuentro";
 import {useSincronizacionCombate} from "../../../lib/useSincronizacionCombate";
@@ -751,7 +752,12 @@ export default function CampoCombate() {
   },[c,fotoDe]);
   const observador=c.miembros.find(m=>m.id===vistaMirada);
   const campoMirada=useMemo(()=>observador?campoVisualDe(c,observador.id):undefined,[c,observador]);
-  const mapaMirada=useMemo(()=>campoMirada?mapaVisible(c.mapa,new Set(campoMirada.casillas)):c.mapa,[c.mapa,campoMirada]);
+  // Dimensiones de bolsillo: el GM mira un tablero a la vez (por defecto, el de quien tiene el turno).
+  const [tableroElegido,setTableroElegido]=useState<{turno:string|null|undefined;id:string}|null>(null);
+  const tableroVista=tableroElegido&&tableroElegido.turno===c.actual?tableroElegido.id:((observador||actor)?.en_dimension||'');
+  const dimensionVista=tableroVista?c.dimensiones?.find(d=>d.id===tableroVista):undefined;
+  const mapaMirada=useMemo(()=>dimensionVista?dimensionVista.mapa:campoMirada?mapaVisible(c.mapa,new Set(campoMirada.casillas)):c.mapa,[c.mapa,campoMirada,dimensionVista]);
+  const enTableroVista=useMemo(()=>new Set(c.miembros.filter(m=>(m.en_dimension||'')===(dimensionVista?.id||'')).map(m=>m.id)),[c.miembros,dimensionVista]);
   const orientable=c.fase==='preparacion'?observador:c.fase==='en_curso'&&(!observador||observador.id===actor?.id)?actor:undefined;
   const alcanzablesTablero=useMemo(()=>actor&&c.fase==='en_curso'?casillasAlcanzables(c,actor.id):{},[c,actor]);
   useEffect(()=>{setModoMovimiento(false);setCentro(null);setLegendaria(null);setLegendariaObjetivo('');},[c.actual]);
@@ -1176,6 +1182,7 @@ export default function CampoCombate() {
         )}
       </div>
       <div id="arena-mapa"><EditorMapaCombate combate={c} ocupado={bloqueado} onGuardar={next=>ejecutar(()=>guardar(next))}/></div>
+      <PanelDimensionesCombate combate={c} ocupado={bloqueado} onGuardar={next=>ejecutar(()=>guardar(next))}/>
       <ConfigurarCiclo combate={c} ocupado={bloqueado} onGuardar={next=>ejecutar(()=>guardar(next))}/>
       {c.fase==='finalizado'&&<ResumenEncuentro onRecargar={refrescarEncuentro} id={id} version={version} combate={c} ocupado={bloqueado}/>}
       {c.politica?.modo!=='entrenamiento'&&c.fase==='finalizado'&&c.miembros.some(m=>m.personaje_id&&m.motor?.progreso.length)&&<section className="rounded-xl border border-amber-800 p-4"><h2 className="font-semibold">Progreso permanente de jugadores</h2><p className="my-2 text-sm text-neutral-400">El crecimiento de reglas se confirma junto con las recompensas. También puedes aplicarlo aquí; después el resultado queda cerrado para revisiones. Las plantillas de la Forja conservan sus valores originales.</p><button className="battle-button" disabled={bloqueado||!!c.progreso_confirmado} onClick={()=>void confirmarProgreso()}>{c.progreso_confirmado?'Progreso aplicado':'Aplicar progreso a las fichas'}</button></section>}
@@ -1344,8 +1351,9 @@ export default function CampoCombate() {
               <option value="">GM · Todo el tablero</option>{c.miembros.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}
             </select></label>
             {c.fase==='preparacion'&&servidorNiebla===false&&<small>Actualiza el servidor de combate para activar la niebla multijugador.</small>}
-          </div><TableroCombate niebla={campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
-            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={campoMirada?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero} {...dimensionesTablero(c)} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/></>}
+          </div>{!!c.dimensiones?.length&&<div role="group" aria-label="Tablero que ves" className="flex flex-wrap gap-2 my-2 text-sm">{[{id:'',nombre:'Campo principal'},...c.dimensiones.map(d=>({id:d.id,nombre:d.nombre}))].map(t=><button key={t.id||'principal'} type="button" className={`px-3 py-1 rounded border ${tableroVista===t.id?'border-violet-400 bg-violet-900/40':'border-neutral-700'}`} aria-pressed={tableroVista===t.id} onClick={()=>setTableroElegido({turno:c.actual,id:t.id})}>{t.nombre}{t.id&&` · ${c.miembros.filter(m=>m.en_dimension===t.id).length} dentro`}</button>)}</div>}
+          <TableroCombate niebla={dimensionVista?undefined:campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
+            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/></>}
           <details className="battle-team-details" open={c.fase==='preparacion'}><summary>Participantes, equipo y ajustes</summary>
           <div className="battle-teams">
             {(["jugador", "enemigo"] as Bando[]).map((b) => (

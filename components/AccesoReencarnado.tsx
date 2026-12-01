@@ -11,7 +11,7 @@ import ProgresoJugador from './ProgresoJugador';
 import NavegacionMovil from './NavegacionMovil';
 import {supabase} from '../lib/supabase';
 import {useDialogo} from "./Dialogo";
-const rutas=new Set(['/ficha','/ficha/personajes','/ficha/personaje','/ficha/equipamiento','/ficha/inventario','/ficha/habilidades','/ficha/alma','/ficha/tienda','/ficha/tienda-almas','/ficha/combate','/ficha/tiradas','/ficha/experiencia','/ficha/party','/ficha/logros','/ficha/arena','/ficha/deudas']);
+const rutas=new Set(['/ficha','/ficha/personajes','/ficha/personaje','/ficha/equipamiento','/ficha/inventario','/ficha/habilidades','/ficha/alma','/ficha/tienda','/ficha/tienda-almas','/ficha/combate','/ficha/tiradas','/ficha/experiencia','/ficha/party','/ficha/logros','/ficha/arena','/ficha/deudas','/ficha/dimensiones']);
 export default function AccesoReencarnado({children}:{children:ReactNode}){
   const {avisar}=useDialogo();
  const ruta=usePathname(),router=useRouter();const[aprobado,setAprobado]=useState(false);

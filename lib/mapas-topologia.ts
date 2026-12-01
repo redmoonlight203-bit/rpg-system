@@ -14,16 +14,25 @@ export function validarMapa(m: MapaCombate): string[] {
                 libres.push(`${x},${y}`);
     if (!libres.length)
         return ['El mapa no tiene casillas transitables.'];
-    const visitadas = new Set([libres[0]]), cola = [libres[0]];
-    for (let i = 0; i < cola.length; i++) {
-        const [x, y] = cola[i].split(',').map(Number);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
-            if (nx >= 0 && ny >= 0 && nx < m.columnas && ny < m.filas && m.celdas[k] !== 'muro' && !visitadas.has(k)) {
-                visitadas.add(k);
-                cola.push(k);
+    // Se mide desde el mayor componente: así el aviso cuenta las casillas que de verdad quedan aisladas.
+    const visitadas = new Set<string>();
+    let mayor = 0;
+    for (const inicio of libres) {
+        if (visitadas.has(inicio)) continue;
+        const cola = [inicio];
+        visitadas.add(inicio);
+        for (let i = 0; i < cola.length; i++) {
+            const [x, y] = cola[i].split(',').map(Number);
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+                if (nx >= 0 && ny >= 0 && nx < m.columnas && ny < m.filas && m.celdas[k] !== 'muro' && !visitadas.has(k)) {
+                    visitadas.add(k);
+                    cola.push(k);
+                }
             }
         }
+        mayor = Math.max(mayor, cola.length);
+        if (mayor * 2 >= libres.length) break;
     }
-    return visitadas.size === libres.length ? [] : [`${libres.length - visitadas.size} casillas quedan aisladas. Abre un paso antes de aplicar.`];
+    return mayor === libres.length ? [] : [`${libres.length - mayor} casillas quedan aisladas. Abre un paso antes de aplicar.`];
 }

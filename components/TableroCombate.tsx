@@ -1,5 +1,6 @@
 "use client";
 import FondoMapaProcedural from './FondoMapaProcedural';
+import {NOMBRE_PISO} from '../lib/pisos';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import IconoYugen from './IconoYugen';
 import {Footprints, Crosshair, Shield, Swords, Sparkles, Backpack, ChevronRight, FlaskConical, X} from 'lucide-react';
@@ -69,6 +70,14 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  },[celdasVisibles,mapa?.celdas]);
  const [vistaCompleta,setVistaCompleta]=useState(false);
  const [mostrarTechos,setMostrarTechos]=useState(false);
+ // Pisos (mapas de la Forja v4): se mira un piso a la vez; el de quien tiene el turno por defecto.
+ const conPisos=!!mapa?.pisos,pisoTurno=conPisos?(()=>{const f=fichas.find(x=>x.id===actual);return f?capaFicha(f):'suelo';})():'suelo';
+ // La elección manual dura hasta que cambia el turno; después se vuelve al piso de quien actúa.
+ const [elegido,setElegido]=useState<{turno?:string|null;piso:Capa}|null>(null);
+ const pisoVista:Capa=elegido&&elegido.turno===actual?elegido.piso:pisoTurno==='plano'?'suelo':pisoTurno;
+ const setPisoVista=(piso:Capa)=>setElegido({turno:actual,piso});
+ const enPisoVista=(f:FichaTablero)=>!conPisos||(capaFicha(f)==='plano'?'suelo':capaFicha(f))===pisoVista;
+ const conPiso=(p:Posicion):Posicion=>conPisos&&pisoVista!=='suelo'?{...p,capa:pisoVista} as Posicion:p;
  const [cambios,setCambios]=useState<CambioVida[]>([]);
  useEffect(()=>{
   if(!evento?.id||!evento.creado_en||Date.now()-(evento.recibido_en||evento.creado_en)>10000){setCambios([]);return;}
@@ -102,7 +111,11 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const victimas=useMemo(()=>origen&&t?fichas.filter(f=>f.vida!==0&&casillasHuella(f,f.posicion).some(p=>afectadas.has(`${p.x},${p.y}`))&&objetivoDelArea(origen,f,habilidad!)&&(!patron||alcanzaCapa(habilidad,capaFicha(f)).ok)):[],[fichas,origen,t,afectadas,habilidad,patron]);
  const pixelArt=tieneClipsVFX(evento?.vfx);
  const fichaObjetivo=fichas.find(f=>f.id===objetivo);
- const porCasilla=useMemo(()=>new Map(fichas.flatMap(f=>casillasHuella(f,f.posicion).map(p=>[claveCasilla(p),f] as const))),[fichas]);
+ // Con pisos apilados, en cada casilla manda la ficha del piso que se está mirando.
+ const porCasilla=useMemo(()=>{
+  const visible=(f:FichaTablero)=>Number(!conPisos||(capaFicha(f)==='plano'?'suelo':capaFicha(f))===pisoVista);
+  return new Map([...fichas].sort((a,b)=>visible(a)-visible(b)).flatMap(f=>casillasHuella(f,f.posicion).map(p=>[claveCasilla(p),f] as const)));
+ },[fichas,pisoVista,conPisos]);
  const casillas=useMemo(()=>Array.from({length:columnas*filas},(_,i)=>({x:i%columnas,y:Math.floor(i/columnas)})),[columnas,filas]);
  // Vista previa: ruta hasta la casilla bajo el cursor (o el destino elegido) y franja que quedaría al alcance cuerpo a cuerpo.
  const mueve=fichas.find(f=>f.id===lanzador)||fichas.find(f=>f.id===actual);
@@ -186,8 +199,8 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    if((celdasVisibles&&!celdasVisibles.has(k))||!blancas.has(k)||!puedeApuntar)return;
    const id=apuntaPatron?undefined:f?.id;
    if(apuntaPatron)setHover(p);
-   onApuntar?.(p,id);
-   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&!alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok))))ejecutarSi('cel:'+k,()=>onEjecutar!({centro:p,objetivo:id}));
+   onApuntar?.(conPiso(p),id);
+   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&!alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok))))ejecutarSi('cel:'+k,()=>onEjecutar!({centro:conPiso(p),objetivo:id}));
    return;
   }
   if(!f)return;
@@ -207,7 +220,8 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   {golpePropio&&<span key={evento?.id} className="tactical-player-hit" aria-hidden="true"/>}
   <header className="tactical-field-header"><span><Crosshair size={16}/>{ayuda}</span>
    <div className="tactical-field-tools">
-    {mapa?.procedural?.objetos?.some(o=>o.capa==='techos')&&<button type="button" className="tactical-roof-toggle" aria-pressed={mostrarTechos} onClick={()=>setMostrarTechos(v=>!v)}>{mostrarTechos?'Ocultar techos':'Mostrar techos'}</button>}
+    {conPisos&&<div className="tactical-pisos" role="group" aria-label="Piso que ves">{(['aire','suelo','subsuelo','agua'] as Capa[]).map(c=><button key={c} type="button" aria-pressed={pisoVista===c} onClick={()=>setPisoVista(c)} title={c==='suelo'?'Ver el suelo':`Ver ${NOMBRE_PISO[c].toLowerCase()}: lo que está ahí se ve completo y se puede apuntar a ese piso`}>{NOMBRE_PISO[c]}{fichas.some(f=>capaFicha(f)===c)&&c!==pisoVista?' •':''}</button>)}</div>}
+    {(mapa?.procedural?.objetos?.some(o=>o.capa==='techos')||mapa?.procedural?.escena?.piezas.some(o=>o.pieza==='tejado'))&&<button type="button" className="tactical-roof-toggle" aria-pressed={mostrarTechos} onClick={()=>setMostrarTechos(v=>!v)}>{mostrarTechos?'Ocultar techos':'Mostrar techos'}</button>}
     {onEjecutar&&<label className="tactical-second-click" title="Si está activo, el primer clic solo previsualiza y el segundo ejecuta."><input type="checkbox" checked={segundoClic} onChange={e=>{setSegundoClic(e.target.checked);setPendiente(null);}}/> Confirmar con segundo clic</label>}
     <button type="button" className="arena-full" aria-pressed={vistaCompleta} onClick={()=>setVistaCompleta(v=>!v)}>{vistaCompleta?"Ampliar casillas":"Ver mapa completo"}</button>
     <small>Aliados <i className="tactical-dot ally"/> Enemigos <i className="tactical-dot enemy"/></small>
@@ -220,11 +234,11 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   {ocular&&<HudOcular vista={ocular} turnoPropio={turnoPropio} verAmenazas={verAmenazas} onAmenazas={()=>setVerAmenazas(v=>!v)}/>}
   {t&&!vista&&<div className="tactical-area-summary" role="status"><strong>{habilidad?.nombre}</strong><span>{punto?`${area.length} casillas · ${victimas.length} objetivos: ${victimas.map(f=>visible(f).nombre).join(', ')||'ninguno'}`:apuntaPatron?'Elige hacia dónde orientar el patrón.':t?.origen_area==='lanzador'?'Ejecútalo desde la barra: el área nace del atacante.':'Toca una casilla blanca para centrar el efecto.'}</span>{centro&&<button onClick={()=>onApuntar?.(centro)}>{apuntaPatron?'Dirección':'Centro'}: {centro.x+1}, {centro.y+1}</button>}</div>}
   <div className="tactical-scroll"><div ref={tableroRef} onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*columnas),y=Math.floor((e.clientY-r.top)/r.height*filas);if(x>=0&&y>=0&&x<columnas&&y<filas&&(cursor?.x!==x||cursor?.y!==y))setCursor({x,y});}} onMouseLeave={()=>{setHover(null);setCursor(null);}} className={`tactical-board ${vistaCompleta?"arena-vista-completa":""} ${mapa?.procedural?'has-procedural-map':''}`} style={{gridTemplateColumns:`repeat(${columnas}, minmax(${vistaCompleta?0:48}px, 1fr))`,'--cols':columnas,'--rows':filas} as React.CSSProperties}>
-   {mapa?.procedural&&<FondoMapaProcedural mapa={mapa} techos={mostrarTechos}/>}
+   {mapa?.procedural&&<FondoMapaProcedural mapa={mapa} techos={mostrarTechos} piso={pisoVista}/>}
    {ocular&&turnoPropio&&ocular.visiones[0].apariencia.velo>0&&<div className="ocular-velo" aria-hidden="true"/>}
    <CapaNubes zonas={zonasVisibles} columnas={columnas} filas={filas}/>
    {casillas.map(p=>{const k=`${p.x},${p.y}`,f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&!!alcanzables[k],enRango=enVista&&blancas.has(k),enArea=enVista&&afectadas.has(k),elegida=!!destino&&destino.x===p.x&&destino.y===p.y,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+k:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
-    return <button type="button" key={k} data-casilla={k} disabled={!f&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${f.vida!==undefined?`, vida ${f.vida}/${f.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[k]} pasos`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${f.vida===0?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(p);},450);}}
+    return <button type="button" key={k} data-casilla={k} disabled={!f&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${f.vida!==undefined?`, vida ${f.vida}/${f.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[k]} pasos`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${f.vida===0?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(p);},450);}}
      onPointerCancel={()=>{clearTimeout(presion.current.timer);presion.current.larga=false;}} onPointerUp={()=>clearTimeout(presion.current.timer)} onPointerLeave={()=>clearTimeout(presion.current.timer)} onContextMenu={e=>{if(presion.current.larga)e.preventDefault();}}
      onClick={()=>{if(presion.current.larga){presion.current.larga=false;return;}pulsar(p,f);}}>
     {f&&capa!=='suelo'&&<><span className="capa-sombra" aria-hidden="true"/>{ancla&&transiciones[f.id]&&<span key={transiciones[f.id]} className={`capa-transicion capa-transicion-${capa}`} aria-hidden="true"><i/><i/><i/></span>}</>}
