@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const {PGlite}=await import(process.env.FORJA_PGLITE_MODULE||'@electric-sql/pglite');const db=new PGlite();
 const gm='00000000-0000-0000-0000-00000000000a',jugador='00000000-0000-0000-0000-00000000000b',otro='00000000-0000-0000-0000-00000000000c';
-const pj='10000000-0000-0000-0000-000000000001';
+const pj=4242;
 const como=async u=>{await db.exec('reset role');await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[u]);};
 const falla=async(sql,params,patron)=>{let error;try{await db.query(sql,params);}catch(e){error=e;}assert.ok(error,`debía fallar: ${sql}`);if(patron)assert.match(error.message,patron);};
 try{
@@ -9,14 +9,14 @@ try{
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth,private to authenticated;grant execute on function auth.uid() to authenticated;
  create table public.perfiles(id uuid primary key,rol text);
- create table public.personajes(id uuid primary key,user_id uuid,nombre text);
+ create table public.personajes(id bigint primary key,user_id uuid,nombre text);
  create table public.combates_yugen(id uuid primary key,datos jsonb not null);
  grant select on public.perfiles,public.personajes to authenticated;
  create function private.tienda_es_gm() returns boolean language sql stable security definer as $$select exists(select 1 from public.perfiles where id=auth.uid() and rol='KUROI')$$;
  grant execute on function private.tienda_es_gm() to authenticated;
  create function private.avisar_actualizacion() returns trigger language plpgsql as $$begin return null;end$$;
  insert into perfiles values('${gm}','KUROI'),('${jugador}','JUGADOR'),('${otro}','JUGADOR');
- insert into personajes values('${pj}','${jugador}','Obito');`);
+ insert into personajes values(${pj},'${jugador}','Obito');`);
  await db.exec(readFileSync(new URL('../supabase/migrations/20261201120000_dimensiones_bolsillo.sql',import.meta.url),'utf8'));
  const mapa={id:'k',version:1,nombre:'Kamui',columnas:10,filas:10,celdas:{}};
  const reglas={salida:{tipo:'sin_rastro'},entrada:{quien:'cualquiera',arrastrar:true,capacidad:4},curacion:{cantidad:3,a:'dueno'},oxigeno:{turnos:3,dano:2,afecta:'no_dueno'}};

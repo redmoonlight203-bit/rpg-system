@@ -4,7 +4,7 @@ import type { MapaCombate } from '../../lib/combate';
 import type { ContenidoDimension, PermisosJugador, ReglasDimension } from '../../lib/dimensiones';
 
 /** Fila de `dimensiones_bolsillo`. */
-export type FilaDimension = { id: string; nombre: string; descripcion: string | null; personaje_id: string | null; mapa: MapaCombate; reglas: ReglasDimension; permisos: PermisosJugador; contenido: ContenidoDimension };
+export type FilaDimension = { id: string; nombre: string; descripcion: string | null; personaje_id: number | string | null; mapa: MapaCombate; reglas: ReglasDimension; permisos: PermisosJugador; contenido: ContenidoDimension };
 
 /** Almacén: lista de objetos guardados en la dimensión. */
 export default function ListaObjetos({ objetos, capacidad, onChange, ocupado }: { objetos: ContenidoDimension['objetos']; capacidad: number; onChange: (o: ContenidoDimension['objetos']) => void; ocupado?: boolean }) {

@@ -7,7 +7,7 @@ create table public.dimensiones_bolsillo(
  id uuid primary key default gen_random_uuid(),
  nombre text not null check(length(btrim(nombre)) between 1 and 120),
  descripcion text check(descripcion is null or length(descripcion)<=2000),
- personaje_id uuid references public.personajes(id) on delete set null,
+ personaje_id bigint references public.personajes(id) on delete set null,
  mapa jsonb not null check(jsonb_typeof(mapa)='object' and jsonb_typeof(mapa->'celdas')='object'
   and (mapa->>'columnas')::int between 8 and 24 and (mapa->>'filas')::int between 8 and 24
   and not (mapa ? 'pisos') and pg_column_size(mapa)<=600000),

@@ -19,7 +19,7 @@ export default function PanelDimensionesCombate({ combate: c, ocupado, onGuardar
     }, []);
     const activas = c.dimensiones || [];
     if (!filas.length && !activas.length) return null;
-    const duenoSugerido = (d: FilaDimension) => c.miembros.find(m => d.personaje_id && m.personaje_id === d.personaje_id)?.id || '';
+    const duenoSugerido = (d: FilaDimension) => c.miembros.find(m => d.personaje_id != null && m.personaje_id != null && String(m.personaje_id) === String(d.personaje_id))?.id || '';
     const hacer = async (f: () => Combate | Promise<void>, ok?: string) => { setError(''); setAviso(''); try { const r = await f(); if (r) await onGuardar(r); if (ok) setAviso(ok); } catch (e) { setError(mensajeError(e)); } };
 
     return <details className="rounded-xl border border-violet-800 p-4 my-4" open={activas.length > 0}>

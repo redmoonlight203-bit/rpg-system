@@ -15,7 +15,7 @@ import { REGLAS_BASE, describirReglas, validarDimension, type FichaParticipante 
 import type { MapaCombate } from '../../../lib/combate';
 import '../../../components/dimensiones/dimensiones.css';
 
-type Personaje = { id: string; nombre: string };
+type Personaje = { id: number | string; nombre: string };
 type Plantilla = { id: string; nombre: string };
 
 function nueva(): FilaDimension {
@@ -37,14 +37,14 @@ export default function Dimensiones() {
         setFilas((d.data || []) as FilaDimension[]); setPersonajes((p.data || []) as Personaje[]); setPlantillas((f.data || []) as Plantilla[]);
     }, []);
     useEffect(() => { void (async () => { await cargar(); })(); }, [cargar]);
-    const nombrePj = useMemo(() => new Map(personajes.map(p => [p.id, p.nombre])), [personajes]);
+    const nombrePj = useMemo(() => new Map(personajes.map(p => [String(p.id), p.nombre])), [personajes]);
     const fallo = borrador ? validarDimension({ id: borrador.id || 'nueva', nombre: borrador.nombre, mapa: borrador.mapa, reglas: borrador.reglas }) : undefined;
 
     async function guardar() {
         if (!borrador || fallo) return;
         setOcupado(true); setError(''); setAviso('');
         try {
-            const fila = { nombre: borrador.nombre.trim(), descripcion: borrador.descripcion || null, personaje_id: borrador.personaje_id, mapa: borrador.mapa, reglas: borrador.reglas, permisos: borrador.permisos, contenido: borrador.contenido };
+            const fila = { nombre: borrador.nombre.trim(), descripcion: borrador.descripcion || null, personaje_id: borrador.personaje_id == null || borrador.personaje_id === '' ? null : Number(borrador.personaje_id), mapa: borrador.mapa, reglas: borrador.reglas, permisos: borrador.permisos, contenido: borrador.contenido };
             const r = borrador.id ? await supabase.from('dimensiones_bolsillo').update(fila).eq('id', borrador.id).select('id').single() : await supabase.from('dimensiones_bolsillo').insert(fila).select('id').single();
             if (r.error) throw r.error;
             setBorrador({ ...borrador, id: r.data.id }); setAviso('Dimensión guardada.'); await cargar();
@@ -73,7 +73,7 @@ export default function Dimensiones() {
         {!borrador && <div className="dim-rejilla">
             {filas.map(d => <button type="button" key={d.id} className="dim-carta" onClick={() => { setError(''); setAviso(''); setBorrador(structuredClone(d)); }}>
                 <strong>{d.nombre}</strong>
-                <small>{d.personaje_id ? `De ${nombrePj.get(d.personaje_id) || 'un personaje'}` : 'Sin dueño'} · {d.mapa.columnas}×{d.mapa.filas}{d.permisos.mapa ? ' · decorable' : ''}</small>
+                <small>{d.personaje_id ? `De ${nombrePj.get(String(d.personaje_id)) || 'un personaje'}` : 'Sin dueño'} · {d.mapa.columnas}×{d.mapa.filas}{d.permisos.mapa ? ' · decorable' : ''}</small>
                 <span>{describirReglas(d.reglas)}</span>
                 {(d.contenido.prisioneros.length > 0 || d.contenido.objetos.length > 0) && <em>Dentro: {[d.contenido.prisioneros.length && `${d.contenido.prisioneros.length} cautivo(s)`, d.contenido.objetos.length && `${d.contenido.objetos.length} objeto(s)`].filter(Boolean).join(' · ')}</em>}
             </button>)}
@@ -83,7 +83,7 @@ export default function Dimensiones() {
             <header className="dim-editor-cab"><h2>{borrador.id ? 'Editar dimensión' : 'Nueva dimensión'}</h2><button type="button" className="dim-boton" onClick={() => setBorrador(null)} aria-label="Cerrar"><X size={18} /></button></header>
             <div className="dim-datos">
                 <label>Nombre<input maxLength={120} value={borrador.nombre} onChange={e => setBorrador({ ...borrador, nombre: e.target.value })} /></label>
-                <label>Dueño<select value={borrador.personaje_id || ''} onChange={e => setBorrador({ ...borrador, personaje_id: e.target.value || null })}><option value="">Sin asignar</option>{personajes.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
+                <label>Dueño<select value={borrador.personaje_id == null ? '' : String(borrador.personaje_id)} onChange={e => setBorrador({ ...borrador, personaje_id: e.target.value || null })}><option value="">Sin asignar</option>{personajes.map(p => <option key={String(p.id)} value={String(p.id)}>{p.nombre}</option>)}</select></label>
                 <label className="dim-ancho">Descripción<textarea maxLength={2000} rows={2} value={borrador.descripcion || ''} onChange={e => setBorrador({ ...borrador, descripcion: e.target.value })} /></label>
             </div>
             <div className="dim-columnas">
