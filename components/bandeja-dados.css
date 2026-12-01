@@ -4,14 +4,23 @@
 }
 .bandeja-dados li{flex:none;text-align:center;content-visibility:auto;contain-intrinsic-inline-size:69px}
 .bandeja-dados:focus-visible{outline:1px solid #e2a887;outline-offset:-1px}
-.tactical-hud .tactical-die{
- pointer-events:auto;top:auto;bottom:calc(100% + 8px);max-width:min(100% - 16px,40rem);
- padding:4px 7px 5px;align-items:center;gap:8px;border:1px solid #8b6c58;
- border-radius:10px;background:radial-gradient(ellipse at 45% -5%,#302435,#17121e 74%);box-shadow:0 6px 22px #0009;
-}
-.tactical-hud .tactical-die>strong{font-size:.73rem;letter-spacing:.025em;padding:3px 6px}
 .battle-dice-toast .bandeja-dados{margin-top:8px}
-@media(max-width:700px){
- .bandeja-dados li{contain-intrinsic-inline-size:58px}
- .tactical-hud .tactical-die{gap:4px}
+.bandeja-dados.bandeja-descriptiva {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(105px,1fr));
+ gap:8px;
+ padding:0;
+ overflow:visible;
 }
+.bandeja-descriptiva li {
+ display:grid;
+ justify-items:center;
+ gap:2px;
+ padding:7px 6px;
+ border:1px solid #6b5542;
+ border-radius:6px;
+ background:#2a2428;
+}
+.bandeja-descriptiva li>span {color:#dfd1c3;font-size:12px}
+.bandeja-descriptiva li>strong {color:#f2cf99;font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.bandeja-dados li{contain-intrinsic-inline-size:58px}}

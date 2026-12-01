@@ -38,10 +38,18 @@ export function esAccionPropia(id:string,efecto?:EfectoMinimo){
  return id==='guardia'||id.startsWith('invocar:')||['invocar','crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
 }
 
+type VidaTablero={vida?:number;max_vida?:number;caido?:boolean};
+export const estaCaida=(ficha:VidaTablero)=>!!ficha.caido||ficha.vida===0;
+
+/** En una vista de jugador, la vida ajena sale únicamente de la revelación ocular. */
+export function vidaVisibleEnTablero(ficha:VidaTablero,vidaPropiaODeGM:boolean,revelada?:{actual:number;max:number}){
+ return vidaPropiaODeGM?{vida:ficha.vida,max_vida:ficha.max_vida}:{vida:revelada?.actual,max_vida:revelada?.max};
+}
+
 /** Un objetivo es «natural» para la acción si el clic directo puede ejecutarla sin sorpresas. */
-export function objetivoValido(efecto:EfectoMinimo|undefined,actor:{id:string;bando:string},objetivo:{id:string;bando:string;vida?:number}){
+export function objetivoValido(efecto:EfectoMinimo|undefined,actor:{id:string;bando:string},objetivo:{id:string;bando:string}&VidaTablero){
  if(!efecto)return false;
- if(objetivo.vida===0&&efecto.efecto!=='curacion')return false;
+ if(estaCaida(objetivo)&&efecto.efecto!=='curacion')return false;
  if(efecto.efecto==='dano')return objetivo.bando!==actor.bando;
  if(efecto.efecto==='curacion')return objetivo.bando===actor.bando;
  return true;
@@ -51,7 +59,7 @@ export type Previsualizacion={titulo:string;lineas:string[];bloqueo?:string;pist
 /** Texto de la previsualización: qué ocurrirá al hacer clic, sin porcentajes. */
 export function previsualizar({accion,efecto,objetivo,victimas,casillas,capa,coste,segundoClic,pendiente}:{accion:string;efecto?:EfectoMinimo;objetivo?:{nombre:string;vida?:number;max_vida?:number};victimas?:string[];casillas?:number;capa?:Capa;coste?:{ph?:number;fatiga?:number};segundoClic:boolean;pendiente:boolean}):Previsualizacion{
  const lineas:string[]=[];
- if(objetivo)lineas.push(`Objetivo: ${objetivo.nombre}${objetivo.vida!==undefined?` (${Number(objetivo.vida.toFixed(1))}/${objetivo.max_vida} de vida)`:''}`);
+ if(objetivo)lineas.push(`Objetivo: ${objetivo.nombre}${objetivo.vida!==undefined&&objetivo.max_vida!==undefined?` (${Number(objetivo.vida.toFixed(1))}/${objetivo.max_vida} de vida)`:''}`);
  if(victimas)lineas.push(`${casillas||0} casillas · ${victimas.length} afectados${victimas.length?`: ${victimas.join(', ')}`:''}`);
  if(capa&&capa!=='suelo')lineas.push(`Capa: ${CAPAS[capa].nombre}. ${CAPAS[capa].regla}`);
  const gasto=[coste?.ph?`${coste.ph} PH`:'',coste?.fatiga?`${coste.fatiga} Fatiga`:''].filter(Boolean).join(' · ');
