@@ -327,7 +327,46 @@ try {
   const nuevoCuerpo = (await elegir("select personaje_entregar($1,$2,'cuerpo',$3) as id", [otro,nuevo,randomUUID()])).id;
   assert.equal((await elegir("select forja_principal from personajes where id=$1", [nuevoCuerpo])).forja_principal, true);
 
-  console.log("Tienda de Almas y entregas GM: compras, cupos y vínculo de Axel Kuro con la Forja.");
+  // Incluye el trigger que toma la instantánea real de inventario, también al entregar desde la Forja.
+  await db.exec("reset role");
+  const requisitosSQL=readFileSync(new URL("../supabase/migrations/20261104134600_yunque_requisitos_y_clases.sql",import.meta.url),"utf8");
+  await db.exec(requisitosSQL.split("-- Numerical estimate")[0]);
+  await db.exec("create function private.avisar_actualizacion() returns trigger language plpgsql as $$begin return null;end$$;");
+  await migrar("20261122100000_herencia_linajes_clanes");
+  await migrar("20261201200000_herencias_al_crear_personaje");
+  const clan=(await elegir("insert into clanes(nombre) values('Clan de prueba') returning id")).id;
+  const poderHeredable=async(nombre,requisitos)=>(await elegir(`
+    insert into forja_maestra(nombre,tipo,tipo_creacion,requisitos_uso)
+    values($1,'habilidad','habilidad',$2) returning id`,[nombre,requisitos])).id;
+  const deRaza=await poderHeredable("Herencia humana",{razas:["humanos"],herencia:true});
+  const deClan=await poderHeredable("Herencia del clan",{clanes:[clan],herencia:true});
+  const deAmbos=await poderHeredable("Herencia humana del clan",{razas:["humanos"],clanes:[clan],herencia:true});
+  await db.exec(`insert into categorias_forja(clave,nombre,parent_id)
+    select 'subraza','Subraza',id from categorias_forja where clave='humanos'`);
+  const fuenteHeredera=await plantilla("Ficha heredera",false);
+  await db.query("update forja_maestra set tipo='subraza',habilidades=jsonb_build_array($2::text) where id=$1",[fuenteHeredera,deRaza]);
+  await como(gm);
+  const bruto=(await elegir("select personaje_entregar($1,$2,'cuerpo',$3) as id",[otro,fuenteHeredera,randomUUID()])).id;
+  await db.exec("reset role");
+  const recibidas=async pj=>(await db.query(`select forja_id, id, configuracion->>'heredada' as heredada
+    from inventario_jugador where personaje_id=$1 and forja_id=any($2::uuid[]) order by forja_id`,[pj,[deRaza,deClan,deAmbos]])).rows;
+  const heredada=(await recibidas(bruto))[0];
+  assert.equal(heredada.forja_id,deRaza);
+  assert.equal(heredada.heredada,"true");
+  assert.equal((await recibidas(bruto)).length,1,"una ficha que ya enlazaba el poder recibe una sola copia");
+  const aprobable=(await elegir(`insert into personajes(user_id,nombre,raza,atributos,estado_vida,estado_aprobacion)
+    values($1,'Aprendiz','humanos','{"vida":20}','vivo','pendiente') returning id`,[otro])).id;
+  assert.equal((await recibidas(aprobable)).length,0);
+  await db.query("update personajes set estado_aprobacion='aprobado' where id=$1",[aprobable]);
+  assert.equal((await recibidas(aprobable))[0].heredada,"true");
+
+  await db.query("insert into clan_miembros(clan_id,personaje_id) values($1,$2)",[clan,bruto]);
+  const altas=await recibidas(bruto);
+  assert.deepEqual(new Set(altas.map(c=>c.forja_id)),new Set([deRaza,deClan,deAmbos]));
+  assert.ok(altas.every(c=>c.heredada==="true"));
+  await db.query("delete from clan_miembros where clan_id=$1 and personaje_id=$2",[clan,bruto]);
+  assert.deepEqual(await recibidas(bruto),[heredada]);
+  console.log("Tienda de Almas y entregas GM: vínculo con la Forja y herencias automáticas de raza y clan verificadas.");
 } finally {
   await db.close();
 }
