@@ -2407,7 +2407,7 @@
   {
     "id": "rei-gan-cerrado",
     "nombre": "Cerrado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/cerrado.webp",
     "bucle": "/arte/rei-gan/vfx/cerrado.webp",
@@ -2420,7 +2420,7 @@
   {
     "id": "rei-gan-despertado",
     "nombre": "Despertado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/despertado.webp",
     "bucle": "/arte/rei-gan/vfx/despertado.webp",
@@ -2433,7 +2433,7 @@
   {
     "id": "rei-gan-cristalizado",
     "nombre": "Cristalizado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/cristalizado.webp",
     "bucle": "/arte/rei-gan/vfx/cristalizado.webp",
@@ -2446,7 +2446,7 @@
   {
     "id": "rei-gan-marchitado",
     "nombre": "Marchitado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/marchitado.webp",
     "bucle": "/arte/rei-gan/vfx/marchitado.webp",
@@ -2459,7 +2459,7 @@
   {
     "id": "rei-gan-percepcion-acelerada",
     "nombre": "Percepción acelerada",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/percepcion-acelerada.webp",
     "bucle": "/arte/rei-gan/vfx/percepcion-acelerada.webp",
@@ -2472,7 +2472,7 @@
   {
     "id": "rei-gan-comprension-energetica",
     "nombre": "Comprensión energética",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/comprension-energetica.webp",
     "bucle": "/arte/rei-gan/vfx/comprension-energetica.webp",
@@ -2485,7 +2485,7 @@
   {
     "id": "rei-gan-ruptura-energetica",
     "nombre": "Ruptura energética",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/ruptura-energetica.webp",
     "bucle": "/arte/rei-gan/vfx/ruptura-energetica.webp",
@@ -2498,7 +2498,7 @@
   {
     "id": "rei-gan-trance-ocular",
     "nombre": "Trance ocular",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/trance-ocular.webp",
     "bucle": "/arte/rei-gan/vfx/trance-ocular.webp",
@@ -2511,7 +2511,7 @@
   {
     "id": "rei-gan-ilusion-ocular",
     "nombre": "Ilusión ocular",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/ilusion-ocular.webp",
     "bucle": "/arte/rei-gan/vfx/ilusion-ocular.webp",
@@ -2524,7 +2524,7 @@
   {
     "id": "rei-gan-superioridad-perceptiva",
     "nombre": "Superioridad perceptiva",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/superioridad-perceptiva.webp",
     "bucle": "/arte/rei-gan/vfx/superioridad-perceptiva.webp",
@@ -2537,7 +2537,7 @@
   {
     "id": "rei-gan-anticipacion-absoluta",
     "nombre": "Anticipación absoluta",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/anticipacion-absoluta.webp",
     "bucle": "/arte/rei-gan/vfx/anticipacion-absoluta.webp",
@@ -2550,7 +2550,7 @@
   {
     "id": "rei-gan-precision-quirurgica",
     "nombre": "Precisión quirúrgica",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/precision-quirurgica.webp",
     "bucle": "/arte/rei-gan/vfx/precision-quirurgica.webp",
@@ -2563,7 +2563,7 @@
   {
     "id": "rei-gan-colapso-energetico",
     "nombre": "Colapso energético",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/colapso-energetico.webp",
     "bucle": "/arte/rei-gan/vfx/colapso-energetico.webp",
@@ -2576,7 +2576,7 @@
   {
     "id": "rei-gan-falsa-percepcion",
     "nombre": "Falsa percepción",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/falsa-percepcion.webp",
     "bucle": "/arte/rei-gan/vfx/falsa-percepcion.webp",
@@ -2589,7 +2589,7 @@
   {
     "id": "rei-gan-dominacion-ocular",
     "nombre": "Dominación ocular",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/dominacion-ocular.webp",
     "bucle": "/arte/rei-gan/vfx/dominacion-ocular.webp",
@@ -2602,7 +2602,7 @@
   {
     "id": "rei-gan-disrupcion-ocular",
     "nombre": "Disrupción ocular",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/disrupcion-ocular.webp",
     "bucle": "/arte/rei-gan/vfx/disrupcion-ocular.webp",
@@ -2615,7 +2615,7 @@
   {
     "id": "rei-gan-soberania-ocular",
     "nombre": "Soberanía ocular",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/soberania-ocular.webp",
     "bucle": "/arte/rei-gan/vfx/soberania-ocular.webp",
@@ -2628,7 +2628,7 @@
   {
     "id": "rei-gan-prediccion-fracaso",
     "nombre": "Predicción del fracaso",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/prediccion-fracaso.webp",
     "bucle": "/arte/rei-gan/vfx/prediccion-fracaso.webp",
@@ -2641,7 +2641,7 @@
   {
     "id": "rei-gan-tiempo-muerto",
     "nombre": "Percepción del tiempo muerto",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/tiempo-muerto.webp",
     "bucle": "/arte/rei-gan/vfx/tiempo-muerto.webp",
@@ -2654,7 +2654,7 @@
   {
     "id": "rei-gan-percepcion-omnidireccional",
     "nombre": "Percepción omnidireccional",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/percepcion-omnidireccional.webp",
     "bucle": "/arte/rei-gan/vfx/percepcion-omnidireccional.webp",
@@ -2667,7 +2667,7 @@
   {
     "id": "rei-gan-dominio-marchito",
     "nombre": "Dominio de la Marchitación",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/dominio-marchito.webp",
     "bucle": "/arte/rei-gan/vfx/dominio-marchito.webp",
@@ -2680,7 +2680,7 @@
   {
     "id": "rei-gan-devoracion-energetica",
     "nombre": "Devoración energética",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/devoracion-energetica.webp",
     "bucle": "/arte/rei-gan/vfx/devoracion-energetica.webp",
@@ -2693,7 +2693,7 @@
   {
     "id": "rei-gan-negacion-resultado",
     "nombre": "Negación del resultado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/negacion-resultado.webp",
     "bucle": "/arte/rei-gan/vfx/negacion-resultado.webp",
@@ -2706,7 +2706,7 @@
   {
     "id": "rei-gan-movimiento-imposible",
     "nombre": "Movimiento imposible",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/movimiento-imposible.webp",
     "bucle": "/arte/rei-gan/vfx/movimiento-imposible.webp",
@@ -2719,7 +2719,7 @@
   {
     "id": "rei-gan-reflejo-perfecto",
     "nombre": "Reflejo perfecto",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/reflejo-perfecto.webp",
     "bucle": "/arte/rei-gan/vfx/reflejo-perfecto.webp",
@@ -2732,7 +2732,7 @@
   {
     "id": "rei-gan-sueno-eterno",
     "nombre": "Sueño eterno",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/sueno-eterno.webp",
     "bucle": "/arte/rei-gan/vfx/sueno-eterno.webp",
@@ -2745,7 +2745,7 @@
   {
     "id": "rei-gan-memoria-energetica",
     "nombre": "Memoria energética",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Rei-Gan",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/memoria-energetica.webp",
     "bucle": "/arte/rei-gan/vfx/memoria-energetica.webp",
@@ -2758,7 +2758,7 @@
   {
     "id": "rei-gan-espejo-de-obsidiana",
     "nombre": "Espejo de Obsidiana",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/espejo-de-obsidiana.webp",
     "bucle": "/arte/rei-gan/vfx/espejo-de-obsidiana.webp",
@@ -2771,7 +2771,7 @@
   {
     "id": "rei-gan-clon-intacto",
     "nombre": "Clon intacto",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/clon-intacto.webp",
     "bucle": "/arte/rei-gan/vfx/clon-intacto.webp",
@@ -2784,7 +2784,7 @@
   {
     "id": "rei-gan-derretimiento",
     "nombre": "Derretimiento del clon",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/derretimiento.webp",
     "bucle": "/arte/rei-gan/vfx/derretimiento.webp",
@@ -2797,7 +2797,7 @@
   {
     "id": "rei-gan-llama-suelo",
     "nombre": "Llama negra en el suelo",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/llama-suelo.webp",
     "bucle": "/arte/rei-gan/vfx/llama-suelo.webp",
@@ -2810,7 +2810,7 @@
   {
     "id": "rei-gan-llama-objetivo",
     "nombre": "Llama adherida",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/llama-objetivo.webp",
     "bucle": "/arte/rei-gan/vfx/llama-objetivo.webp",
@@ -2823,7 +2823,7 @@
   {
     "id": "rei-gan-sostener-llama",
     "nombre": "Sostener llama",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/sostener-llama.webp",
     "bucle": "/arte/rei-gan/vfx/sostener-llama.webp",
@@ -2836,7 +2836,7 @@
   {
     "id": "rei-gan-extincion",
     "nombre": "Extinción",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/extincion.webp",
     "bucle": "/arte/rei-gan/vfx/extincion.webp",
@@ -2849,7 +2849,7 @@
   {
     "id": "rei-gan-cerbero-de-luto",
     "nombre": "Cerbero de Luto",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/cerbero-de-luto.webp",
     "bucle": "/arte/rei-gan/vfx/cerbero-de-luto.webp",
@@ -2862,7 +2862,7 @@
   {
     "id": "rei-gan-mordida-del-umbral",
     "nombre": "Mordida del Umbral",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/mordida-del-umbral.webp",
     "bucle": "/arte/rei-gan/vfx/mordida-del-umbral.webp",
@@ -2875,7 +2875,7 @@
   {
     "id": "rei-gan-clavos-bioelectricos",
     "nombre": "Clavos bioeléctricos",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/clavos-bioelectricos.webp",
     "bucle": "/arte/rei-gan/vfx/clavos-bioelectricos.webp",
@@ -2888,7 +2888,7 @@
   {
     "id": "rei-gan-clavo-impulsado",
     "nombre": "Clavo impulsado",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/clavo-impulsado.webp",
     "bucle": "/arte/rei-gan/vfx/clavo-impulsado.webp",
@@ -2901,7 +2901,7 @@
   {
     "id": "rei-gan-red-de-clavos",
     "nombre": "Red de clavos",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/red-de-clavos.webp",
     "bucle": "/arte/rei-gan/vfx/red-de-clavos.webp",
@@ -2914,7 +2914,7 @@
   {
     "id": "rei-gan-descarga-conductora",
     "nombre": "Descarga conductora",
-    "categoria": "Rei-Gan · Cuatro Kuro",
+    "categoria": "Cuatro Kuro",
     "paquete": "YŪGEN",
     "url": "/arte/rei-gan/vfx/descarga-conductora.webp",
     "bucle": "/arte/rei-gan/vfx/descarga-conductora.webp",

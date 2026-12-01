@@ -3800,7 +3800,7 @@ function celdasOnda(origen, tamano, dims, semilla) {
 
 return { luzAmbiente, iluminar, celdasOnda, esHora, LUZ_PIEZAS, LUZ_BRILLO, ANTORCHA_IMPROVISADA, validarLuz };
 })();
-const { direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION, VECTOR_DIRECCION } = (() => {
+const { ATRIBUTOS_VIDA, direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION, VECTOR_DIRECCION } = (() => {
 /**
  * Primitiva «Visión» del Yunque: habilidades oculares configurables.
  *
@@ -3842,6 +3842,7 @@ function etiquetaClave(clave) {
 
 return { etiquetaClave };
 })();
+const ATRIBUTOS_VIDA = new Set(['vida', 'vida_actual', 'vida_maxima', 'max_vida', 'vida_max', 'hp']);
 const PATRONES_OJO = [
     { valor: 'anillos', nombre: 'Anillos' },
     { valor: 'aspas', nombre: 'Aspas' },
@@ -4019,7 +4020,7 @@ function describirVision(v) {
     return { resumen: `${v.nombre}: ${detalles.slice(0, 2).join(' ')}`, detalles };
 }
 
-return { direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION, VECTOR_DIRECCION };
+return { ATRIBUTOS_VIDA, direccionAtaque, puntosDebiles, sumarRecompensas, describirRecompensa, NOMBRE_DIRECCION, VECTOR_DIRECCION };
 })();
 export function validarRequisitos(r) {
     if (r === undefined)
@@ -4421,7 +4422,7 @@ export function agregar(c, f, bando, rng = dadoSeguro) {
     m.fatiga = Math.max(0, f.fatiga_actual ?? 0);
     m.corrupto = !!m.stats.corrupto;
     m.grupo_cercania = "";
-    m.dado_iniciativa = rng(20);
+    m.dado_iniciativa = rng(20, "Iniciativa");
     m.iniciativa = m.dado_iniciativa + (estadisticas(m).iniciativa || 0);
     m.configuracion.reserva ||= [...new Map(Object.values(m.configuracion.equipamiento || {}).filter(p => p.id).map(p => [p.id, p])).values()];
     for (const p of Object.values(m.configuracion.equipamiento || {})) {
@@ -4484,8 +4485,8 @@ export function elementoDe(e) {
         return "luz_sagrada";
     return "ninguno";
 }
-function dados(c, n, caras, rng, nombre) {
-    const vs = Array.from({ length: n }, () => rng(caras));
+function dados(c, n, caras, rng, nombre, motivo = "Efecto") {
+    const vs = Array.from({ length: n }, () => rng(caras, motivo));
     const total = vs.reduce((a, b) => a + b, 0);
     if (n)
         log(c, `${nombre}: ${n}d${caras} [${vs.join(", ")}] = ${total}.`);
@@ -4495,14 +4496,14 @@ export function salvacion(c, m, cd = 12, atributo = "salvacion", rng = dadoSegur
     // «voluntad» no es una estadística: los datos antiguos que la usaban tiran con la salvación.
     if (atributo === "voluntad")
         atributo = "salvacion";
-    const d = rng(20), bono = estadisticas(m)[atributo] || 0;
+    const d = rng(20, "Salvación"), bono = estadisticas(m)[atributo] || 0;
     let exito = d + bono >= cd;
     log(c, `${m.nombre}: salvación d20 (${d}) + ${atributo === "salvacion" ? "bono de salvación" : atributo.replace(/_/g, " ")} (${bono}) = ${d + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
     if (!exito && c.fase === "en_curso")
         for (const r of evaluarReacciones(c, m, "tras_fallar_prueba")) {
             if (!ofrecer(c, m, r, rng, "tras_fallar_prueba"))
                 continue;
-            const d2 = rng(20);
+            const d2 = rng(20, "Repetición de salvación");
             exito = d2 + bono >= cd;
             log(c, `${m.nombre} repite la salvación: d20 (${d2}) + ${atributo} (${bono}) = ${d2 + bono}, CD ${cd}: ${exito ? "superada" : "fallida"}.`);
             break;
@@ -4717,7 +4718,7 @@ function conMiembro(c, id, fn) {
 }
 /** Tomar el artefacto: salvación; si falla, la voz queda pendiente hasta que el GM la elija. */
 /** Sin nadie a quien preguntar, las reacciones del jugador no se gastan solas: se rechazan. */
-const sinPreguntar = (rng) => rng.consultarReaccion ? rng : Object.assign((caras) => rng(caras), { consultarReaccion: () => false });
+const sinPreguntar = (rng) => rng.consultarReaccion ? rng : Object.assign((caras, motivo) => rng(caras, motivo), { consultarReaccion: () => false });
 export function tomarArtefacto(c, id, config, rng = dadoSeguro) {
     return conMiembro(c, id, (n, m) => {
         if (puedeAplicar(n, m, 'voz_artefacto', { id: 'voz_artefacto', nombre: 'la voz del artefacto', categoria: 'mental', subcategoria: 'posesion', duracion: { tipo: 'combate' }, efectos: [] }) === 'no')
@@ -4987,7 +4988,7 @@ function entrar(c, m, rng) {
             m.espejo_mental = { ...e, aviso: false };
     }
     const percepcion = m.estados.flatMap(s => primitivas(definicionDe(s), 'percepcion_alterada'))[0];
-    if (percepcion && rng(100) <= percepcion.probabilidad) {
+    if (percepcion && rng(100, "Percepción alterada") <= percepcion.probabilidad) {
         m.percepcion_alterada = { espejar: false, intercambiar: true, ocultar: false, aviso: true };
         log(c, `${m.nombre}: su percepción se altera este turno.`);
     }
@@ -6487,7 +6488,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         log(n, `${act.nombre}: disparo ${numero} de ${disparos}${t ? ` contra ${t.nombre}` : ""}.`);
     }
     if (forzando) {
-        const v = dados(n, 1, 4, rng, "Daño por agotamiento");
+        const v = dados(n, 1, 4, rng, "Daño por agotamiento", "Daño por agotamiento");
         Object.assign(a, danarTransformado(a, v).actor);
         if (!a.vida) {
             log(n, `${a.nombre} cae por agotamiento antes de ejecutar la habilidad.`);
@@ -6542,7 +6543,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         const { cd, bono } = e.aprendizaje;
         if (!Number.isInteger(cd) || cd < 1 || cd > 100 || !Number.isInteger(bono) || Math.abs(bono) > 100)
             throw Error('Aprendizaje sin una CD válida.');
-        const tirada = rng(20);
+        const tirada = rng(20, "Aprendizaje");
         log(n, a.nombre + ' intenta aprender ' + fuente.nombre + ': ' + tirada + ' + ' + bono + ' contra CD ' + cd + '.');
         if (tirada + bono >= cd) {
             a.configuracion.habilidades = [...(a.configuracion.habilidades || []), { ...copia(fuente), id: clave, forja_id: clave }];
@@ -6568,7 +6569,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             const tabla = e.tabla_armas;
             if (!Number.isInteger(tabla.caras) || tabla.caras < 2 || tabla.caras > 100 || !Array.isArray(tabla.resultados) || tabla.resultados.length !== tabla.caras || new Set(tabla.resultados.map(r => r.cara)).size !== tabla.caras || tabla.resultados.some(r => !Number.isInteger(r.cara) || r.cara < 1 || r.cara > tabla.caras))
                 throw Error('La tabla de armas está incompleta.');
-            const cara = dados(n, 1, tabla.caras, rng, 'Creación de arma');
+            const cara = dados(n, 1, tabla.caras, rng, 'Creación de arma', 'Creación de arma');
             const r = tabla.resultados.find(r => r.cara === cara);
             if (!r || !r.nombre?.trim() || !Number.isInteger(r.cantidad) || r.cantidad < 1 || r.cantidad > 100 || !Number.isInteger(r.caras) || r.caras < 2 || r.caras > 1000 || !Number.isInteger(r.modificador) || Math.abs(r.modificador) > 1000000 || !['mano_der', 'mano_izq', 'dos_manos'].includes(r.arma_slot))
                 throw Error('Arma del resultado inválida.');
@@ -6627,7 +6628,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
     if (e.inmunidad_ocular && nivelDeTransformacion(t, e.inmunidad_ocular) >= 5)
         return n;
     if (e.transfiere_ph) {
-        const drenado = Math.min(phDisponibles(t), dados(n, e.cantidad, e.caras, rng, act.nombre));
+        const drenado = Math.min(phDisponibles(t), dados(n, e.cantidad, e.caras, rng, act.nombre, "Drenaje de PH"));
         t.ph = phDisponibles(t) - drenado;
         a.ph = Math.min(estadisticas(a).ph || 0, phDisponibles(a) + drenado);
         log(n, `${a.nombre} drena ${drenado} PH de ${t.nombre}.`);
@@ -6684,7 +6685,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 log(n, `${t.nombre} pierde el control: ${primitivas(defEstado, "cesion_control")[0].controlador === "gm" ? "el GM decide sus actos" : `${a.nombre} decide sus actos`}.`);
         }
         else {
-            let v = Math.max(0, dados(n, e.cantidad, e.caras, rng, act.nombre) + e.modificador);
+            let v = Math.max(0, dados(n, e.cantidad, e.caras, rng, act.nombre, e.efecto === 'curacion' ? 'Curación' : e.efecto === 'recuperar_ph' ? 'Recuperación de PH' : 'Reducción de Fatiga') + e.modificador);
             if (supera && e.salvacion?.exito === "mitad")
                 v = Math.floor(v / 2);
             if (supera && e.salvacion?.exito === "anula")
@@ -6812,30 +6813,30 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
         n.resultado = acierta ? "Impacto" : "Fallo";
     }
     else if (n.regla === "impacto") {
-        let d = rng(20);
+        let d = rng(20, "Ataque");
         // Iluminación: quien no ve a su objetivo tira con desventaja; quien ataca sin ser visto, con ventaja.
         const sombra = sombraDelAtaque(n, a, t);
         if (sombra && sombra.ventaja !== sombra.desventaja) {
-            const segundo = rng(20);
+            const segundo = rng(20, sombra.ventaja ? "Ventaja por la oscuridad" : "Desventaja por la oscuridad");
             log(n, sombra.ventaja ? `${a.nombre} ataca sin ser visto: ventaja (${d} y ${segundo}).` : `${a.nombre} no distingue a su objetivo: desventaja (${d} y ${segundo}).`);
             d = sombra.ventaja ? Math.max(d, segundo) : Math.min(d, segundo);
         }
         if (e.naturaleza === 'magica' && a.ronda_asistida !== n.ronda) {
             const apoyo = habilidadesDe(a).flatMap(h => h.efectos || []).find(p => p.companero_magico)?.companero_magico;
             if (apoyo) {
-                const segundo = rng(20);
+                const segundo = rng(20, "Ventaja en ataque");
                 log(n, apoyo + ' concede ventaja: ' + d + ' y ' + segundo);
                 d = Math.max(d, segundo);
                 a.ronda_asistida = n.ronda;
             }
         }
         if (debil?.recompensa.ventaja) {
-            const segundo = rng(20);
+            const segundo = rng(20, "Ventaja por punto débil");
             log(n, `Ventaja por el punto débil: ${d} y ${segundo}.`);
             d = Math.max(d, segundo);
         }
         if ((s.ventaja_fisica || 0) > 0 && !esMagica(e) && e.naturaleza !== 'natural' && !debil?.recompensa.ventaja)
-            d = Math.max(d, rng(20));
+            d = Math.max(d, rng(20, "Ventaja física"));
         if (a.id !== t.id && !esMagica(e) && e.naturaleza !== 'natural') {
             const posiciones = posicionesTablero(n);
             if (lineaEntreFichas(t, posiciones[t.id], a, posiciones[a.id], n.mapa) && !tiene(t, 'ciego'))
@@ -6843,7 +6844,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                     const r = p.reaccion, disponible = r?.dado_menor ? disponibilidad(n, t, p, r) : null;
                     if (!disponible || !ofrecer(n, t, disponible, rng, 'despues_ser_atacado'))
                         continue;
-                    const segundo = rng(20);
+                    const segundo = rng(20, "Desventaja en ataque");
                     log(n, `${p.nombre}: conserva el menor de ${d} y ${segundo}.`);
                     d = Math.min(d, segundo);
                     alteroDado = true;
@@ -6870,7 +6871,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             for (const r of evaluarReacciones(n, a, "tras_fallar_ataque", { efecto: e })) {
                 if (!ofrecer(n, a, r, rng, "tras_fallar_ataque"))
                     continue;
-                const d2 = rng(20), impacto2 = d2 + (s.bono_impacto || 0) + (debil?.recompensa.impacto || 0);
+                const d2 = rng(20, "Repetición de ataque"), impacto2 = d2 + (s.bono_impacto || 0) + (debil?.recompensa.impacto || 0);
                 totalAtaque = impacto2;
                 critico = d2 === 20 || (!!debil?.recompensa.critico && d2 !== 1);
                 acierta = critico || (d2 !== 1 && impacto2 >= arm);
@@ -6921,7 +6922,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             if (!disponible || !ofrecer(n, dueno, disponible, rng, 'despues_ser_atacado', false))
                 continue;
             const coste = disponible.coste;
-            const ataque = totalAtaque ?? (rng(20) + (s.bono_impacto || 0)), esquiva = rng(dadosEsquiva.caras);
+            const ataque = totalAtaque ?? (rng(20, "Ataque opuesto") + (s.bono_impacto || 0)), esquiva = rng(dadosEsquiva.caras, "Esquiva");
             log(n, dueno.nombre + ' usa ' + p.nombre + ' (' + coste + ' PH)' + (dueno !== t ? ' para proteger a ' + t.nombre : '') + ': esquiva ' + esquiva + ' contra ataque ' + ataque + '.');
             const resultado = esquiva > ataque ? 'anula' : esquiva === ataque ? (dadosEsquiva.empate || 'anula') : (dadosEsquiva.al_fallar || 'mitad');
             if (resultado === 'anula') {
@@ -6930,7 +6931,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 if (contraataca) {
                     let contra = 0;
                     for (let i = 0; i < (dadosEsquiva.contra_cantidad || 1); i++)
-                        contra += rng(dadosEsquiva.contra_caras);
+                        contra += rng(dadosEsquiva.contra_caras, "Contraataque");
                     Object.assign(a, danarTransformado(a, contra).actor);
                     log(n, dueno.nombre + ' esquiva y contraataca por ' + contra + ' de daño.');
                     if (dadosEsquiva.empujar && a.vida > 0 && pe)
@@ -6968,10 +6969,10 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
         ({ total, combo, tipoVulnerable } = danoPorComponentes(n, a, t, e, act, rng, { critico, permiteEstados, s, debil: debil?.recompensa }));
     }
     else {
-        let dadosTotal = dados(n, e.cantidad, e.caras, rng, act.nombre);
+        let dadosTotal = dados(n, e.cantidad, e.caras, rng, act.nombre, "Daño base");
         const defElemento = definicionElemento(elemento, e.elemento_def);
         if (defElemento?.dados_extra)
-            dadosTotal += dados(n, defElemento.dados_extra.cantidad, defElemento.dados_extra.caras, rng, "Daño elemental " + (defElemento === e.elemento_def ? defElemento.nombre : elemento));
+            dadosTotal += dados(n, defElemento.dados_extra.cantidad, defElemento.dados_extra.caras, rng, "Daño elemental " + (defElemento === e.elemento_def ? defElemento.nombre : elemento), "Daño elemental");
         // Primitiva «Vulnerabilidad elemental» (Mojado y los estados creados en el Yunque).
         const vulnerable = t.estados.map(s => ({ s, r: primitivas(definicionDe(s), "vulnerabilidad_elemental").flatMap(p => p.reacciones.filter(x => x.elemento === elemento).map(x => ({ p, x })))[0] })).find(v => v.r);
         combo = !!vulnerable;
@@ -6993,7 +6994,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             dadosTotal += dados(n, 1, 6, rng, "Estallido de Marca de Luz");
         }
         if (debil?.recompensa.dados && debil.recompensa.caras)
-            dadosTotal += dados(n, debil.recompensa.dados, debil.recompensa.caras, rng, "Punto débil");
+            dadosTotal += dados(n, debil.recompensa.dados, debil.recompensa.caras, rng, "Punto débil", "Daño por punto débil");
         if (debil?.recompensa.critico && !critico && n.regla !== "impacto")
             critico = true;
         total = Math.max(0, dadosTotal * (critico ? 2 : 1) + e.modificador + (s.dano || 0) + (debil?.recompensa.dano || 0));
@@ -7098,7 +7099,7 @@ function danoPorComponentes(n, a, t, e, act, rng, o) {
     const vul = t.estados.map(x => ({ x, r: primitivas(definicionDe(x), "vulnerabilidad_elemental").flatMap(p => p.reacciones.filter(r => elementos.has(r.elemento)).map(r => ({ p, r })))[0] })).find(v => v.r);
     let usado = false;
     for (const comp of e.componentes || []) {
-        let v = dados(n, comp.cantidad, comp.caras, rng, `${act.nombre} · ${comp.nombre || NOMBRE_COMPONENTE[comp.elemento] || comp.elemento}`);
+        let v = dados(n, comp.cantidad, comp.caras, rng, `${act.nombre} · ${comp.nombre || NOMBRE_COMPONENTE[comp.elemento] || comp.elemento}`, "Daño por componente");
         const defComp = definicionElemento(comp.elemento, e.elemento_def);
         if (defComp?.dados_extra)
             v += dados(n, defComp.dados_extra.cantidad, defComp.dados_extra.caras, rng, "Daño elemental " + (defComp === e.elemento_def ? defComp.nombre : comp.elemento));
@@ -7132,7 +7133,7 @@ function danoPorComponentes(n, a, t, e, act, rng, o) {
                 v += dados(n, 1, 6, rng, "Estallido de Marca de Luz");
             }
             if (o.debil?.dados && o.debil.caras)
-                v += dados(n, o.debil.dados, o.debil.caras, rng, "Punto débil");
+                v += dados(n, o.debil.dados, o.debil.caras, rng, "Punto débil", "Daño por punto débil");
         }
         v *= o.critico ? 2 : 1;
         if (comp.origen === "base")
@@ -7222,14 +7223,14 @@ export function actuar(c, actorId, accionId, objetivoId, rng = dadoSeguro, forza
 // Al suspender se conserva el estado previo. Se reutilizan las tiradas y respuestas ya decididas.
 function resolverGolpe(c, orden, tiradas, respuestas, azar) {
     let dado = 0, pregunta = 0;
-    const rng = caras => {
+    const rng = (caras, motivo) => {
         const previo = tiradas[dado++];
         if (previo) {
             if (previo.caras !== caras)
                 throw Error('El ataque cambió durante la reacción.');
             return previo.valor;
         }
-        const valor = azar(caras);
+        const valor = azar(caras, motivo);
         tiradas.push({ caras, valor });
         return valor;
     };
@@ -7346,7 +7347,7 @@ function resolverDeclaracionEnergetica(c, a, act, e, rng) {
             if (r.interrumpir_oposicion) {
                 if (t.bando === a.bando || !ofrecer(c, t, disponibles, rng, 'declaracion_energetica'))
                     continue;
-                if (rng(20) + (estadisticas(t).salvacion || 0) <= rng(20) + (estadisticas(a).salvacion || 0))
+                if (rng(20, "Salvación opuesta") + (estadisticas(t).salvacion || 0) <= rng(20, "Prueba opuesta") + (estadisticas(a).salvacion || 0))
                     continue;
                 if (r.principal?.animacion)
                     encolarActivacion(c, { id: r.principal.animacion }, a);
@@ -7488,7 +7489,7 @@ function condicionMotor(c, ctx) {
         case 'no': return !condicionMotor(c.condicion, sub);
         case 'estado': return tieneMotor(sujetoMotor(ctx, c.sujeto), c.estado);
         case 'elemento': return elementoDe(ctx.efecto) === c.elemento;
-        case 'probabilidad': return ctx.rng(100) <= c.porcentaje;
+        case 'probabilidad': return ctx.rng(100, "Activación de regla") <= c.porcentaje;
         case 'distancia': {
             const otro = sujetoMotor(ctx, c.sujeto), p = posicionesTablero(ctx.c);
             if (!p[ctx.yo.id] || !p[otro.id])
@@ -9994,7 +9995,7 @@ export function eventoConNiebla(evento, casillas, fichas, propias) {
         return g ? { ...evento, geometria_vfx: { ...g, tablero: { columnas: g.tablero.columnas, filas: g.tablero.filas } } } : evento;
     }
     if (evento.emisor && propias.has(evento.emisor))
-        return { id: evento.id, nombre: 'Tu tirada', dados: evento.dados, resultado: evento.resultado };
+        return { id: evento.id, nombre: 'Tu tirada', ...(evento.accion ? { accion: evento.accion } : {}), dados: evento.dados, resultado: evento.resultado };
 }
 /** Ojos abiertos de un combatiente: los activados (estados) y los permanentes de sus habilidades y equipo. */
 export function visionesActivas(m) {
@@ -10161,7 +10162,7 @@ export function vistaOcular(c, id) {
                 d.ph = { actual: phDisponibles(t), max: estadisticas(t).ph || 0 };
             }
             if (r.atributos)
-                d.atributos = Object.fromEntries(Object.entries(estadisticas(t)).filter(([, n]) => typeof n === 'number' && Number.isFinite(n)));
+                d.atributos = Object.fromEntries(Object.entries(estadisticas(t)).filter(([k, n]) => !ATRIBUTOS_VIDA.has(k) && typeof n === 'number' && Number.isFinite(n)));
             if (r.acciones)
                 d.acciones = acciones(t).map(a => ({ nombre: a.nombre, resumen: resumenOcular(a.efecto), coste_ph: a.efecto.coste_ph || 0 }));
             if (r.pasivas)

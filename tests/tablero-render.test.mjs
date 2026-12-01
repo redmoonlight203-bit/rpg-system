@@ -9,6 +9,7 @@ function tablero(){
  const hooks=[],efectos=[];let cursor=0;
  const igual=(a,b)=>a&&b&&a.length===b.length&&a.every((x,i)=>Object.is(x,b[i]));
  const react={useRef:inicial=>{const n=cursor++;hooks[n]??={current:inicial};return hooks[n];},useState:inicial=>{const n=cursor++;hooks[n]??={valor:inicial};return [hooks[n].valor,v=>hooks[n].valor=typeof v==='function'?v(hooks[n].valor):v];},useMemo:(fn,deps)=>{const n=cursor++;if(!igual(hooks[n]?.deps,deps))hooks[n]={deps,valor:fn()};return hooks[n].valor;},useEffect:(fn,deps)=>{const n=cursor++;if(!igual(hooks[n]?.deps,deps)){hooks[n]={deps};efectos.push(fn);}}};
+ react.useLayoutEffect=react.useEffect;
  const cuentas={alcance:0,area:0},exports={};
  const jsx=(type,props,key)=>({type,props,key});
  const cargarComponente=(archivo,exports={})=>{
@@ -136,4 +137,26 @@ test('las zonas se pintan en sus casillas y se anuncian en la etiqueta',()=>{
  assert.match(celda.props['aria-label'],/dentro de Nubes bajas/);
  const libre=nodos(v).find(n=>n.type==='button'&&n.props['data-casilla']==='5,1');
  assert.doesNotMatch(libre.props.className,/zona-celda/);
+});
+
+test('el mapa abre completo y permite ampliar sin alterar la selección',()=>{
+ const h=tablero(),p={...base(),habilidad:undefined,objetivo:'b'};
+ const boton=(v,texto)=>nodos(v).find(n=>n.type==='button'&&n.props.children?.includes?.(texto));
+ boton(h.render(p),'Ampliar casillas').props.onClick();
+ const ampliado=h.render(p);
+ assert.ok(boton(ampliado,'Ver mapa completo'));
+ assert.equal(enemigoDe(ampliado).props['aria-pressed'],true);
+ assert.match(nodos(ampliado).find(n=>n.props?.className?.startsWith?.('campo-info ')).props.className,/enemy/);
+ boton(ampliado,'Ver mapa completo').props.onClick();
+ assert.ok(boton(h.render(p),'Ampliar casillas'));
+});
+
+test('el tablero del jugador omite la vida ajena incluso con datos de un servidor anterior',()=>{
+ const h=tablero(),p={...base(),perspectiva:'a',objetivo:'b'};
+ const oculto=enemigoDe(h.render(p));
+ assert.doesNotMatch(oculto.props['aria-label'],/vida/);
+ assert.match(enemigoDe(h.render({...p,perspectiva:undefined})).props['aria-label'],/vida 10\/10/);
+ const ocular={visiones:[{apariencia:{velo:0}}],objetivos:{b:{detalle:{vida:{actual:6,max:12}}}}};
+ const revelado=enemigoDe(h.render({...p,ocular}));
+ assert.match(revelado.props['aria-label'],/vida 6\/12/);
 });

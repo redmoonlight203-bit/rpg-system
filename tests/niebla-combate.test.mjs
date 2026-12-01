@@ -85,6 +85,15 @@ test('la respuesta Edge omite de la vista de combate al enemigo detrás de un mu
  c.registro=['El rival prepara la emboscada'];
  c.zonas=[{uid:'b:nube',creador:'b',bando:'enemigo',restantes:2,turno_creacion:0,celdas:['1,3','5,3'],
   def:{id:'nube',nombre:'Nube',color:'gris',duracion:2}}];
+ const datos=await leerVistaJugador(c);
+ assert.deepEqual(datos.objetivos.map(t=>t.id),['a']);
+ assert.deepEqual(datos.mapa.celdas,{'2,3':'muro'});
+ assert.equal(datos.actual_id,null);
+ assert.deepEqual(datos.registro,[]);
+ assert.deepEqual(datos.tablero.zonas.map(z=>({uid:z.uid,celdas:z.celdas})),[{uid:'zona-0',celdas:['1,3']}]);
+});
+
+async function leerVistaJugador(c){
  const src=readFileSync(new URL('../supabase/functions/combate-jugador/index.ts',import.meta.url),'utf8');
  const codigo=src.replace(/^import (\{[^}]+\}) from '\.\.\/equipo-combate\/motor\.js';/m,'const $1=motor;');
  let responder;
@@ -94,10 +103,42 @@ test('la respuesta Edge omite de la vista de combate al enemigo detrás de un mu
  new Function('Deno','fetch','Response','motor',codigo)({env:{get:()=>''},serve:f=>responder=f},fetch,Response,motor);
  const response=await responder(new Request('http://localhost',{method:'POST',headers:{Authorization:'Bearer prueba'},body:JSON.stringify({combate_id:id,actor_id:'a'})}));
  const datos=await response.json();
- assert.equal(response.status,200);
- assert.deepEqual(datos.objetivos.map(t=>t.id),['a']);
- assert.deepEqual(datos.mapa.celdas,{'2,3':'muro'});
- assert.equal(datos.actual_id,null);
- assert.deepEqual(datos.registro,[]);
- assert.deepEqual(datos.tablero.zonas.map(z=>({uid:z.uid,celdas:z.celdas})),[{uid:'zona-0',celdas:['1,3']}]);
+ assert.equal(response.status,200,datos.error);
+ return datos;
+}
+
+test('la vista del jugador revela vida ajena solo con el permiso ocular correspondiente',async()=>{
+ const a=ficha('a',p(1,3)),b=ficha('b',p(4,3));
+ const crear=(revelar={})=>{
+  a.configuracion.efectos=[{id:'ojo',efecto:'estado',vision:{nombre:'Ojo',alcance:7,modo:'permanente',revelar}}];
+  const c=encuentro({a,b,aliado:ficha('vigia',p(3,4)),modo:''});
+  c.miembros.find(t=>t.id==='b').vida=13;
+  c.registro=['b recibe 7 daño; vida 13.','b: veneno, vida 13.','b sacrifica 2 de su vida (13/20).','Santuario cura a b: 8 → 13.','b → enemigo. Iniciativa 3 + 0 = 3. Vida 20, ARM 0.'];
+  return c;
+ };
+ const oculto=await leerVistaJugador(crear({atributos:true}));
+ assert.equal(oculto.objetivos.find(t=>t.id==='a').vida,20);
+ for(const t of oculto.objetivos.filter(t=>t.id!=='a')){
+  assert.equal(t.vida,undefined);
+  assert.equal(t.max_vida,undefined);
+  assert.equal(t.caido,false);
+ }
+ assert.equal(oculto.ocular.objetivos.b.detalle.atributos.vida,undefined);
+ assert.deepEqual(oculto.registro,['b recibe 7 daño.','b: veneno.','b sacrifica 2 de su vida.','Santuario cura a b.','b → enemigo. Iniciativa 3 + 0 = 3. ARM 0.']);
+ const revelado=await leerVistaJugador(crear({vida:true}));
+ assert.equal(revelado.objetivos.find(t=>t.id==='b').vida,undefined);
+ assert.deepEqual(revelado.ocular.objetivos.b.detalle.vida,{actual:13,max:20});
+ assert.equal(revelado.objetivos.find(t=>t.id==='vigia').vida,undefined);
+});
+
+test('el motor describe el propósito de las tiradas de ataque y daño',()=>{
+ const c=encuentro({a:ficha('a',p(1,3)),b:ficha('b',p(2,3)),modo:''});
+ const tiradas=[];
+ const siguiente=motor.actuarConReacciones(c,'a','ataque','b',(caras,motivo)=>{
+  tiradas.push({caras,motivo});
+  return caras===20?15:2;
+ });
+ assert.equal(siguiente.resultado,'Impacto');
+ assert.deepEqual(tiradas.map(d=>d.motivo),['Ataque','Daño base']);
+ assert.equal(tiradas[0].caras,20);
 });
