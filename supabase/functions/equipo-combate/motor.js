@@ -6423,7 +6423,9 @@ function animarAccion(c, n, actorId, efecto, accionId, objetivoId, centro) {
     const desde = pos[actorId], patron = patronDelLanzador(efecto?.tablero);
     const apuntaPatron = patron && efecto?.tablero?.patron?.orientacion === 'apuntar';
     const orientacion = apuntaPatron ? centro || pos[objetivoId] || desde : desde;
-    const hasta = patron || propio ? desde : centro || pos[final || objetivoId] || desde;
+    // Al separar un objeto, el golpe final cae donde aparece (puede avanzar más allá de la casilla elegida).
+    const separado = efecto?.manifestacion ? n.miembros.find(m => m.manifestacion?.portador === actorId && !m.manifestacion.unida) : undefined;
+    const hasta = separado ? posicionesTablero(n)[separado.id] || centro : patron || propio ? desde : centro || pos[final || objetivoId] || desde;
     const area = efecto?.tablero && hasta ? (patron
         ? areaDesdeFicha(c.miembros.find(m => m.id === actorId) || {}, desde, orientacion, efecto.tablero, dimensionesTablero(c), c.mapa)
         : efecto.tablero.forma === 'personalizada' ? areaDesdeFicha({}, desde, hasta, efecto.tablero, dimensionesTablero(c), c.mapa) : areaDesde(desde, hasta, efecto.tablero, dimensionesTablero(c))) : undefined;
@@ -7124,7 +7126,8 @@ function separarManifestacion(n, a, act, centro, rng) {
     portador.accion_usada = true;
     if (act.enfriamiento)
         portador.cooldowns[act.id] = act.enfriamiento + 1;
-    const geo = geometriaPendiente.get(n);
+    // La animación de la acción sigue la trayectoria del objeto: del portador a su casilla, con un impacto por golpe.
+    const geo = act.efecto.vfx?.secuencia ? { origen: desde, objetivo: destino, area: recorrido.length ? recorrido : [destino], patron: false, girar: false, tablero: dims, impactos: [] } : undefined;
     if (geo)
         geometriaPendiente.set(r, geo);
     n = r;
@@ -7326,6 +7329,9 @@ function danarAlLanzar(n, m, portador, camino, l, rng) {
             log(n, `${t.nombre} esquiva en parte el lanzamiento.`);
         }
         log(n, `${m.nombre} golpea a ${t.nombre} al pasar: ${v}.`);
+        const geo = geometriaPendiente.get(n);
+        if (geo && geo.impactos.length < 576)
+            geo.impactos.push(casillasHuella(t, pos[t.id]));
         recibir(n, m, t, dano, v, [], rng);
     }
 }
@@ -8241,8 +8247,10 @@ export function cambiosVida(antes, despues) {
 export function registrarCambiosVida(antes, despues) {
     const previas = posicionesTablero(antes), actuales = posicionesTablero(despues);
     const movimientos = despues.miembros.flatMap(m => {
-        const desde = previas[m.id], hasta = actuales[m.id];
-        return desde && hasta && (desde.x !== hasta.x || desde.y !== hasta.y) ? [{ id: m.id, desde, hasta, tipo: 'forzado' }] : [];
+        // Un objeto recién separado sale desde la casilla de su portador.
+        const nueva = !!m.manifestacion && !antes.miembros.some(x => x.id === m.id);
+        const desde = nueva ? previas[m.manifestacion.portador] : previas[m.id], hasta = actuales[m.id];
+        return desde && hasta && (desde.x !== hasta.x || desde.y !== hasta.y) ? [{ id: m.id, desde, hasta, tipo: nueva ? 'dash' : 'forzado' }] : [];
     });
     const transformaciones = despues.miembros.flatMap(m => {
         const previa = antes.miembros.find(x => x.id === m.id)?.transformacion, actual = m.transformacion;

@@ -203,3 +203,25 @@ test('lanzamiento al separarse: daña en línea recta con salvación a la mitad,
  z=c.desplazar(z,id,{x:4,y:2},d(5));
  assert.equal(de(z,'e').vida,25,'1d20 de la Danza además del lanzamiento');
 });
+
+test('la animación de la acción de separar recorre la trayectoria e impacta en cada golpeado',()=>{
+ const {planificarVFX}=cargar('vfx');
+ const paso=(id,disparador)=>({id,recurso:disparador==='trayecto'?'foundry-divine-beam':'foundry-hit-spark',disparador,inicio:0,duracion:800,escala:1,giro:0});
+ const conAnimacion=(x,vfx)=>{const t=x.miembros.find(m=>m.id==='kuro').configuracion.equipamiento.mano_der;
+  t.efectos=t.efectos.map(e=>e.id==='separar'?{...e,vfx,manifestacion:{...e.manifestacion,lanzamiento:{cantidad:1,caras:6,afecta:'enemigos'}}}:e);return x;};
+ // Secuencia del editor de animación: trayecto + un impacto por objetivo.
+ let x=conAnimacion(campo([['e',{x:4,y:2}],['f',{x:6,y:2}]]),{secuencia:{version:1,clips:[paso('vuelo','trayecto'),paso('golpe','impacto')]}});
+ x=c.actuar(x,'kuro','equipo:mano_der:separar','',d(5),false,{x:8,y:2});
+ const ev=x.evento_visual;
+ assert.ok(ev.vfx?.secuencia,'la animación de la acción viaja en el evento');
+ assert.equal(ev.geometria_vfx.impactos.length,2,'un impacto por enemigo golpeado');
+ assert.deepEqual({...ev.hasta},{x:8,y:2});
+ const clips=planificarVFX(JSON.parse(JSON.stringify(ev)));
+ assert.equal(clips.filter(c=>c.id.startsWith('golpe')).length,2);
+ assert.equal(clips.filter(c=>c.id.startsWith('vuelo')).length,1);
+ assert.ok(ev.movimientos.some(m=>m.id===manif(x).id&&m.tipo==='dash'&&m.desde.x===2&&m.hasta.x===8),'el paraguas sale volando desde la matriarca');
+ // Animación clásica (lanzamiento, recorrido, impacto) sin secuencia: también se reproduce.
+ let y=conAnimacion(campo([['e',{x:4,y:2}]]),{recorrido:'foundry-divine-beam',impacto:'foundry-hit-spark'});
+ y=c.actuar(y,'kuro','equipo:mano_der:separar','',d(5),false,{x:6,y:2});
+ assert.ok(planificarVFX(JSON.parse(JSON.stringify(y.evento_visual))).length>=2);
+});
