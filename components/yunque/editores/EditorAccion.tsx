@@ -83,6 +83,12 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
      <Texto etiqueta="Nombre de esa vida" valor={e.vida_objeto.nombre||''} max={60} placeholder="El Ate, el espíritu…" onChange={nombre=>patch({vida_objeto:{...e.vida_objeto!,nombre:nombre||undefined}})}/>
      <label>Vida máxima<Rueda nombre="vida_objeto" etiqueta="Vida máxima del objeto" valor={e.vida_objeto.maxima} min={1} max={9999} onChange={maxima=>patch({vida_objeto:{...e.vida_objeto!,maxima:Math.round(maxima)}})} compacta/></label>
     </div>}
+    <Interruptor etiqueta="Da luz a quien lo lleva equipado (farol, gema, antorcha de la Forja)" valor={!!e.luz} onChange={v=>patch({luz:v?e.luz||{radio:3,penumbra:2}:undefined})}/>
+    {e.luz&&<div className="yq-fila">
+     <label>Luz<Rueda nombre="luz-radio" etiqueta="Casillas iluminadas" valor={e.luz.radio} min={0} max={10} onChange={radio=>patch({luz:{...e.luz!,radio:Math.round(radio)}})} compacta/></label>
+     <label>Penumbra<Rueda nombre="luz-penumbra" etiqueta="Casillas de penumbra más allá" valor={e.luz.penumbra} min={0} max={6} onChange={penumbra=>patch({luz:{...e.luz!,penumbra:Math.round(penumbra)}})} compacta/></label>
+    </div>}
+    {e.luz&&<p className="yq-nota">Con iluminación en el encuentro, el portador alumbra a su alrededor mientras lo lleve equipado. No se consume.</p>}
     {e.vida_objeto&&<p className="yq-nota">Su vida es independiente de la del portador: curar al portador no la cura, se guarda entre combates y se gasta con «Cuesta vida del objeto» (Avanzado de una acción).</p>}
    </>}
   </>}
@@ -142,6 +148,8 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
    <SelectorRegla tipo="grupo" crear opcional textoOpcional="En la barra normal" etiqueta="Grupo en la barra de combate" ayuda="Las acciones del mismo grupo se abren juntas desde un botón (p. ej. «Axioma»)." valor={grupoBarra(e)||''} onChange={g=>patch({grupo_barra:g||undefined,axioma:undefined})}/>
    <Texto etiqueta="Requiere la zona (clave)" valor={e.requiere_zona??''} max={40} placeholder="Sin requisito" ayuda="Solo se usa mientras quien la lanza mantiene una zona con esta clave (p. ej. cumulonimbus)." onChange={v=>{const k=v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);patch({requiere_zona:k||undefined});}}/>
    <label className="yq-campo"><span>Usos por encuentro (0: sin límite)</span><Rueda nombre="usos_encuentro" etiqueta="Usos por encuentro" valor={e.usos_encuentro||0} min={0} max={20} onChange={v=>patch({usos_encuentro:Math.round(v)||undefined})} compacta/></label>
+   <Interruptor etiqueta="Silenciosa: no deja onda de ruido en la oscuridad" valor={!!e.sin_ruido} onChange={v=>patch({sin_ruido:v||undefined})}/>
+   {(e.naturaleza==='magica'||(!e.naturaleza||e.naturaleza==='automatica')&&e.coste_ph>0)&&<Interruptor etiqueta="Magia sin destello: no delata al lanzador en la oscuridad" valor={!!e.sin_destello} onChange={v=>patch({sin_destello:v||undefined})}/>}
    {e.salvacion&&e.estado_impacto&&<Interruptor etiqueta="El estado al impactar solo se aplica si falla la salvación" valor={!!e.estado_solo_fallo} onChange={v=>patch({estado_solo_fallo:v||undefined})}/>}
    {e.efecto==='curacion'&&<Interruptor etiqueta="Cura la vida de los objetos vivos del objetivo (no la suya)" valor={!!e.cura_objeto} onChange={v=>patch({cura_objeto:v||undefined})}/>}
    <Interruptor etiqueta="Cuesta vida del objeto vivo equipado" valor={!!e.coste_vida_objeto} onChange={v=>patch({coste_vida_objeto:v?{cantidad:2,caras:12,insuficiente:'impedir'}:undefined})}/>

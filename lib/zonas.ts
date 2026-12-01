@@ -49,6 +49,10 @@ export type DefinicionZona={
  al_contacto?:{estado:DefinicionEstado; coste_fatiga_sostener?:number; animacion_sostener?:AnimacionRegla};
  /** Efecto visual que se reproduce en el centro de la zona al disiparse. */
  animacion?:AnimacionRegla;
+ /** Iluminación (docs/iluminacion.md): la zona queda iluminada con este anillo de penumbra alrededor (0-4). */
+ ilumina?:number;
+ /** Oscuridad mágica: dentro no funciona ninguna luz ni la visión en la oscuridad. */
+ oscuridad?:boolean;
  descripcion?:string;
 };
 export type ZonaActiva={uid:string;def:DefinicionZona;creador:string;bando:string;celdas:string[];restantes:number;
@@ -96,6 +100,9 @@ export function validarZona(z:DefinicionZona|undefined):string|null{
   if(d.salvacion&&(!entero(d.salvacion.cd,1,40)||typeof d.salvacion.atributo!=='string'||!d.salvacion.atributo))return 'Al disiparse: salvación inválida.';
  }
  if(z.descripcion!==undefined&&(typeof z.descripcion!=='string'||z.descripcion.length>300))return 'Descripción de zona demasiado larga.';
+ if(z.ilumina!==undefined&&!entero(z.ilumina,0,4))return 'La penumbra de una zona luminosa va de 0 a 4 casillas.';
+ if(z.oscuridad!==undefined&&typeof z.oscuridad!=='boolean')return 'Oscuridad mágica inválida.';
+ if(z.ilumina!==undefined&&z.oscuridad)return 'Una zona no puede iluminar y oscurecer a la vez.';
  const a=z.animacion as {id?:unknown;escala?:unknown}|undefined;
  if(a!==undefined&&(!a||typeof a!=='object'||typeof a.id!=='string'||!/^[a-z0-9_-]{1,100}$/.test(a.id)||a.escala!==undefined&&(typeof a.escala!=='number'||!Number.isFinite(a.escala)||a.escala<0.5||a.escala>4)))return 'Animación de la zona inválida.';
  return null;
@@ -111,6 +118,8 @@ export function describirZona(z:DefinicionZona,nombreEstado:(id:string)=>string=
  if(z.al_contacto)partes.push(`tocar el suelo aplica ${z.al_contacto.estado.nombre}`);
  if(z.al_contacto?.coste_fatiga_sostener)partes.push(`cada turno adicional cuesta ${z.al_contacto.coste_fatiga_sostener} Fatiga`);
  if(z.max_activas)partes.push(`máximo ${z.max_activas} a la vez`);
+ if(z.ilumina!==undefined)partes.push(`ilumina su área${z.ilumina?` con ${z.ilumina} de penumbra alrededor`:''}`);
+ if(z.oscuridad)partes.push('dentro no funciona ninguna luz');
  const d=z.al_disiparse;
  if(d)partes.push(`al disiparse, ${d.afecta==='enemigos'?'los enemigos':d.afecta==='aliados'?'los aliados':'todos'} dentro${d.salvacion?` que fallen una salvación CD ${d.salvacion.cd}`:''} quedan con ${nombreEstado(d.estado)}`);
  return partes.join('; ')+'.';
@@ -133,6 +142,8 @@ export const nuevaZona=():DefinicionZona=>({id:'zona',nombre:'Zona',color:'gris'
 export const PLANTILLAS_ZONA:{id:string;nombre:string;ayuda:string;zona:DefinicionZona}[]=[
  {id:'nube',nombre:'Nube protectora',ayuda:'+2 salvación a los tuyos, −2 impacto al rival',zona:{id:'nube',nombre:'Nube',color:'blanco',duracion:3,max_activas:2,aliados:{salvacion:2},enemigos:{bono_impacto:-2}}},
  {id:'niebla',nombre:'Niebla cegadora',ayuda:'Al disiparse, ciega a quien falle',zona:{id:'niebla',nombre:'Niebla',color:'gris',aspecto:'niebla',duracion:2,enemigos:{bono_impacto:-2},al_disiparse:{afecta:'enemigos',estado:'ciego',salvacion:{cd:12,atributo:'salvacion'}}}},
+ {id:'orbe_luz',nombre:'Orbe de luz',ayuda:'Ilumina el área y un anillo de penumbra',zona:{id:'orbe_luz',nombre:'Orbe de luz',color:'dorado',aspecto:'campo',duracion:3,solo_zona:true,ilumina:2}},
+ {id:'oscuridad',nombre:'Oscuridad mágica',ayuda:'Ninguna luz funciona dentro, ni la visión en la oscuridad',zona:{id:'oscuridad',nombre:'Oscuridad',color:'violeta',aspecto:'niebla',duracion:2,solo_zona:true,oscuridad:true}},
  {id:'campo',nombre:'Campo sostenido',ayuda:'Cuesta PH cada turno; protege mientras pagues',zona:{id:'campo',nombre:'Campo',color:'violeta',aspecto:'campo',duracion:5,mantenimiento_ph:1,aliados:{armadura:2}}},
 ];
 /** Para el tablero: casillas, color y a quién pertenece. */

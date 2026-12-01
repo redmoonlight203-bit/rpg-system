@@ -1,5 +1,5 @@
 // @ts-nocheck -- Runtime Deno de Supabase.
-import {casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMirada,reflejarRumbo,elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto,dimensionDe,mismoTablero,medidasDe} from '../equipo-combate/motor.js';
+import {casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMirada,reflejarRumbo,elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto,dimensionDe,mismoTablero,medidasDe,encenderAntorcha,soltarAntorcha,recogerAntorcha,atacarCasilla,focosDeLuz} from '../equipo-combate/motor.js';
 /** La animación sale del esqueleto del arma (motor: esqueletoDeAccion), nunca del nombre. */
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const respuesta=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
@@ -14,7 +14,7 @@ Deno.serve(async req=>{
   const user=await u.json();if(!user.id)return respuesta({error:'Inicia sesión.'},401);mediciones.auth_ms=performance.now()-inicio;
   const texto=await req.text();if(texto.length>5000)return respuesta({error:'Solicitud demasiado grande.'},413);
   const body=JSON.parse(texto);
-  if(body.operacion==='capacidades')return respuesta({niebla:true});
+  if(body.operacion==='capacidades')return respuesta({niebla:true,luz:true});
   const rpc=async(nombre,args)=>{const r=await fetch(`${url}/rest/v1/rpc/${nombre}`,{method:'POST',headers:{Authorization:`Bearer ${key}`,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await r.json();if(!r.ok){const e=new Error(data.message||'No se pudo consultar el encuentro.');e.code=data.code||`HTTP_${r.status}`;throw e;}return data;};
   if(body.combate_id!=null&&(typeof body.combate_id!=='string'||!/^[0-9a-f-]{36}$/i.test(body.combate_id)))throw Error('Encuentro inválido.');
   if(body.combate_id&&(typeof body.actor_id!=='string'||body.actor_id.length>100))throw Error('Selecciona un participante.');
@@ -28,7 +28,7 @@ Deno.serve(async req=>{
   // Potenciadores (rasgos combinables) y control mental viajan en el comando: forman parte de la idempotencia.
   const potenciadores=Array.isArray(body.potenciadores)?body.potenciadores.slice(0,4).map(p=>({rasgo:String(p?.rasgo||'').slice(0,60),potenciador:String(p?.potenciador||'').slice(0,60),unidades:Number.isInteger(p?.unidades)?p.unidades:undefined})):undefined;
   const controlado=typeof body.controlado_id==='string'&&body.controlado_id.length<=100?body.controlado_id:undefined;
-  const comando={respuesta:typeof body.respuesta==='string'?body.respuesta.slice(0,200):undefined,version:body.version,operacion:body.operacion,accion_id:body.accion_id,objetivo_id:body.objetivo_id,forzar:body.forzar===true,destino:body.destino,centro:body.centro,rumbo:body.rumbo,potenciadores,controlado_id:controlado};
+  const comando={respuesta:typeof body.respuesta==='string'?body.respuesta.slice(0,200):undefined,version:body.version,operacion:body.operacion,accion_id:body.accion_id,objetivo_id:body.objetivo_id,forzar:body.forzar===true,destino:body.destino,centro:body.centro,rumbo:body.rumbo,antorcha:typeof body.antorcha==='string'?body.antorcha.slice(0,20):undefined,potenciadores,controlado_id:controlado};
   const lectura=performance.now();
   let ctx=body.operacion&&body.action_id?
    await rpc('jugador_preparar_accion_servidor',{...args,p_action_id:body.action_id,p_comando:comando}):
@@ -89,13 +89,25 @@ Deno.serve(async req=>{
    else if(body.operacion==='levantarse')next=levantarse(c,(dirigido||m).id);
    else if(body.operacion==='girar')next=girarMirada(c,autor.id,espejo?.espejar?reflejarRumbo(body.rumbo):body.rumbo);
    else if(body.operacion==='mover')next=desplazar(c,(dirigido||m).id,body.destino);
+   else if(body.operacion==='antorcha'){
+    if(dirigido)throw Error('Solo tu personaje maneja su antorcha.');
+    const manejo={encender:encenderAntorcha,soltar:soltarAntorcha,recoger:recogerAntorcha}[body.antorcha];
+    if(!manejo)throw Error('Operación de antorcha inválida.');
+    next=manejo(c,m.id);
+   }
+   else if(body.operacion==='atacar_casilla'){
+    // Ataque a ciegas: la casilla puede estar a oscuras; el motor decide si hay alguien.
+    if(dirigido||!c.politica?.luz)throw Error('Ataque a ciegas no disponible.');
+    if(typeof body.accion_id!=='string'||body.accion_id.length>300||!body.centro||!Number.isInteger(body.centro.x)||!Number.isInteger(body.centro.y))throw Error('Acción o casilla inválidas.');
+    next=atacarCasilla(c,m.id,body.accion_id,{x:body.centro.x,y:body.centro.y},rng);resultado=next.resultado;
+   }
    else if(body.operacion==='invocar'){if(dirigido||typeof body.habilidad_id!=='string'||body.habilidad_id.length>120)throw Error('Invocación inválida.');next=solicitarInvocacion(c,m.id,body.habilidad_id,body.propuesta);}
    else if(body.operacion==='cancelar_invocacion')next=cancelarInvocacion(c,m.id);
    else if(body.operacion==='actuar'){
     if(typeof body.accion_id!=='string'||body.accion_id.length>300||typeof body.objetivo_id!=='string'||(!body.centro&&!c.miembros.some(x=>x.id===body.objetivo_id)))throw Error('Acción u objetivo inválidos.');
     next=body.accion_id.startsWith("invocar:")?(()=>{if(dirigido)throw Error("Tu criatura no puede invocar desde aquí.");return solicitarInvocacion(c,m.id,body.accion_id.slice("invocar:".length),body.propuesta);})():actuarConReacciones(c,(dirigido||m).id,body.accion_id,body.objetivo_id,rng,body.forzar===true,body.centro,potenciadores);resultado=next.resultado;
    }else throw Error('Operación no permitida.');
-   if(!['mover','girar','invocar','cancelar_invocacion','evolucion_creacion'].includes(body.operacion)){
+   if(!['mover','girar','antorcha','invocar','cancelar_invocacion','evolucion_creacion'].includes(body.operacion)){
     const quien=dirigido||m,accion=body.operacion==='actuar'?acciones(quien).find(a=>a.id===body.accion_id):undefined;
     next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),emisor:quien.id,nombre:quien.nombre,dados,resultado,arma_visual:esqueletoDeAccion(quien,accion,body.accion_id),esqueleto:esqueletoVisual(accion?.efecto)};
    }
@@ -140,6 +152,18 @@ Deno.serve(async req=>{
    vistaReal.dados=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.dados||[]:dados;
    vistaReal.resultado=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.resultado:resultado;
    if(vistaReal.ocular?.amenaza)vistaReal.ocular.amenaza=vistaReal.ocular.amenaza.filter(k=>celdas.has(k));
+   if(c.politica?.luz){
+    // Las siluetas viajan sin identidad: solo dónde están y cuánto ocupan.
+    const siluetas=new Set(campo.siluetas||[]);
+    const sombras=c.miembros.filter(x=>siluetas.has(x.id)).map((x,i)=>({id:'sombra-'+i,posicion:posiciones[x.id],huella:huellaDe(x),capa:capaCombatiente(x)}));
+    delete campo.siluetas;
+    const clave=p=>p.x+','+p.y;
+    vistaReal.luz={hora:c.politica.luz,sombras,
+     ondas:(c.ondas||[]).filter(o=>!propias.has(o.autor)&&!visibles.has(o.autor)).map(o=>({id:o.id,celdas:o.celdas,tamano:o.tamano})),
+     focos:focosDeLuz(c).filter(f=>celdas.has(clave(f))).map(f=>({x:f.x,y:f.y,radio:f.radio,penumbra:f.penumbra})),
+     antorchas:(c.antorchas||[]).filter(a=>celdas.has(clave(a.posicion))).map(a=>({id:a.id,posicion:a.posicion}))};
+    vistaReal.actor.antorcha=m.antorcha?{nombre:m.antorcha.nombre,restantes:m.antorcha.apaga_en_ronda==null?null:Math.max(0,m.antorcha.apaga_en_ronda-c.ronda)}:null;
+   }
   }
   // Espejo mental: solo la vista de este jugador cambia; el GM y el registro ven el tablero real.
   return respuesta(proyectarRespuesta(vistaReal,m.id,m.espejo_mental||m.percepcion_alterada));

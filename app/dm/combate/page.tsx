@@ -45,6 +45,7 @@ import {
   nuevoCombate,
   posicionesTablero, dimensionesTablero, casillasAlcanzables, movimientoRestante, desplazar, levantarse, phDisponibles, registrarCambiosVida,
   agregar, agregarParty, vistaOcular, campoVisualDe, mapaVisible, rumboDe, girarMirada,
+  encenderAntorcha, soltarAntorcha, recogerAntorcha, focosDeLuz,
   mover,
   retirar,
   iniciar,
@@ -82,6 +83,8 @@ import AnimacionDados, {
   type TiradaVisual,
 } from "../../../components/AnimacionDados";
 import {TableroCombate,BarraCombate,ChipsEstado} from "../../../components/TableroCombate";
+import {PanelAntorcha,type VistaLuz} from "../../../components/CapaLuz";
+import {HORAS_ENCUENTRO,type HoraEncuentro} from "../../../lib/luz";
 import VentanaInventario from "../../../components/VentanaInventario";
 import {consumiblesBarra,guardarFijados,leerFijados} from "../../../lib/combate-interfaz";
 import {Hanko} from "../../../components/ui/Signature";
@@ -135,11 +138,12 @@ export default function CampoCombate() {
   const [modoMovimiento,setModoMovimiento]=useState(false);
   const [vistaMirada,setVistaMirada]=useState('');
   const [servidorNiebla,setServidorNiebla]=useState<boolean|null>(null);
+  const [servidorLuz,setServidorLuz]=useState<boolean|null>(null);
   useEffect(()=>{
     let vivo=true;
     void Promise.all(['combate-jugador','equipo-combate'].map(funcion=>supabase.functions.invoke(funcion,{body:{operacion:'capacidades'},timeout:8000})))
-      .then(respuestas=>{if(vivo)setServidorNiebla(respuestas.every(r=>r.data?.niebla===true&&!r.error));})
-      .catch(()=>{if(vivo)setServidorNiebla(false);});
+      .then(respuestas=>{if(vivo){setServidorNiebla(respuestas.every(r=>r.data?.niebla===true&&!r.error));setServidorLuz(respuestas[0].data?.luz===true&&!respuestas[0].error);}})
+      .catch(()=>{if(vivo){setServidorNiebla(false);setServidorLuz(false);}});
     return()=>{vivo=false;};
   },[]);
   // Ventana de invocación del GM: la suya (turno de un PNJ) o la de un jugador en modo «GM crea durante combate».
@@ -759,6 +763,17 @@ export default function CampoCombate() {
   const mapaMirada=useMemo(()=>dimensionVista?dimensionVista.mapa:campoMirada?mapaVisible(c.mapa,new Set(campoMirada.casillas)):c.mapa,[c.mapa,campoMirada,dimensionVista]);
   const enTableroVista=useMemo(()=>new Set(c.miembros.filter(m=>(m.en_dimension||'')===(dimensionVista?.id||'')).map(m=>m.id)),[c.miembros,dimensionVista]);
   const orientable=c.fase==='preparacion'?observador:c.fase==='en_curso'&&(!observador||observador.id===actor?.id)?actor:undefined;
+  // Iluminación: el GM ve todas las luces y ondas; mirando como una criatura, solo lo que ella distingue.
+  const luzTablero=useMemo<VistaLuz|null>(()=>{
+    if(!c.politica?.luz||dimensionVista)return null;
+    const pos=posicionesTablero(c),vistas=campoMirada?new Set(campoMirada.casillas):null,clave=(p:{x:number;y:number})=>p.x+','+p.y;
+    return {hora:c.politica.luz,
+      sombras:(campoMirada?.siluetas||[]).map((id,i)=>{const m=c.miembros.find(x=>x.id===id)!;return {id:'sombra-'+i,posicion:pos[id],huella:huellaDe(m)};}),
+      ondas:(c.ondas||[]).filter(o=>!campoMirada||(o.autor!==observador?.id&&!campoMirada.fichas.includes(o.autor))).map(o=>({id:o.id,celdas:o.celdas,tamano:o.tamano})),
+      focos:focosDeLuz(c).filter(f=>!vistas||vistas.has(clave(f))),
+      antorchas:(c.antorchas||[]).filter(a=>!vistas||vistas.has(clave(a.posicion))).map(a=>({id:a.id,posicion:a.posicion}))};
+  },[c,campoMirada,observador,dimensionVista]);
+  const portador=c.fase==='preparacion'?observador:actor;
   const alcanzablesTablero=useMemo(()=>actor&&c.fase==='en_curso'?casillasAlcanzables(c,actor.id):{},[c,actor]);
   useEffect(()=>{setModoMovimiento(false);setCentro(null);setLegendaria(null);setLegendariaObjetivo('');},[c.actual]);
   const opciones = [...lista, { id: "guardia", nombre: "Guardia", efecto: null, enfriamiento: 0, regla: undefined }];
@@ -1350,9 +1365,18 @@ export default function CampoCombate() {
             <label>Ver como <select className="bg-well p-1" value={observador?.id||''} onChange={e=>setVistaMirada(e.target.value)}>
               <option value="">GM · Todo el tablero</option>{c.miembros.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}
             </select></label>
+            <label title={HORAS_ENCUENTRO.find(h=>h.valor===c.politica?.luz)?.ayuda||'Sin luz: se ve todo lo que entra en el cono.'}>Iluminación <select className="bg-well p-1" disabled={bloqueado||c.fase!=='preparacion'||servidorLuz!==true} value={c.politica?.luz||''}
+              onChange={e=>{const luz=e.target.value as HoraEncuentro|'';void ejecutar(()=>guardar({...c,politica:{...nuevoCombate().politica!,...c.politica,luz:luz||undefined}}));}}>
+              <option value="">Sin iluminación</option>{HORAS_ENCUENTRO.map(h=><option key={h.valor} value={h.valor}>{h.nombre}</option>)}
+            </select></label>
             {c.fase==='preparacion'&&servidorNiebla===false&&<small>Actualiza el servidor de combate para activar la niebla multijugador.</small>}
-          </div>{!!c.dimensiones?.length&&<div role="group" aria-label="Tablero que ves" className="flex flex-wrap gap-2 my-2 text-sm">{[{id:'',nombre:'Campo principal'},...c.dimensiones.map(d=>({id:d.id,nombre:d.nombre}))].map(t=><button key={t.id||'principal'} type="button" className={`px-3 py-1 rounded border ${tableroVista===t.id?'border-violet-400 bg-violet-900/40':'border-neutral-700'}`} aria-pressed={tableroVista===t.id} onClick={()=>setTableroElegido({turno:c.actual,id:t.id})}>{t.nombre}{t.id&&` · ${c.miembros.filter(m=>m.en_dimension===t.id).length} dentro`}</button>)}</div>}
-          <TableroCombate niebla={dimensionVista?undefined:campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
+            {c.fase==='preparacion'&&servidorNiebla===true&&servidorLuz===false&&<small>Actualiza el servidor de combate para activar la iluminación.</small>}
+            {c.politica?.luz&&!c.politica?.niebla&&<small>Con «Tablero completo» los jugadores lo ven todo: elige una niebla para que la oscuridad oculte.</small>}
+          </div>
+          {c.politica?.luz&&portador&&c.fase!=='finalizado'&&<PanelAntorcha quien={portador.nombre} antorcha={portador.antorcha?{nombre:portador.antorcha.nombre,restantes:portador.antorcha.apaga_en_ronda==null?null:Math.max(0,portador.antorcha.apaga_en_ronda-c.ronda)}:null}
+            puede={portador.vida>0&&!c.reaccion_pendiente} ocupado={bloqueado}
+            onAccion={a=>void ejecutar(()=>guardar(({encender:encenderAntorcha,soltar:soltarAntorcha,recoger:recogerAntorcha})[a](c,portador.id)))}/>}{!!c.dimensiones?.length&&<div role="group" aria-label="Tablero que ves" className="flex flex-wrap gap-2 my-2 text-sm">{[{id:'',nombre:'Campo principal'},...c.dimensiones.map(d=>({id:d.id,nombre:d.nombre}))].map(t=><button key={t.id||'principal'} type="button" className={`px-3 py-1 rounded border ${tableroVista===t.id?'border-violet-400 bg-violet-900/40':'border-neutral-700'}`} aria-pressed={tableroVista===t.id} onClick={()=>setTableroElegido({turno:c.actual,id:t.id})}>{t.nombre}{t.id&&` · ${c.miembros.filter(m=>m.en_dimension===t.id).length} dentro`}</button>)}</div>}
+          <TableroCombate luz={luzTablero} niebla={dimensionVista?undefined:campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
             onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/></>}
           <details className="battle-team-details" open={c.fase==='preparacion'}><summary>Participantes, equipo y ajustes</summary>
           <div className="battle-teams">

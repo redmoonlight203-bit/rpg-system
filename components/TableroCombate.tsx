@@ -23,6 +23,7 @@ import SelectorModelosDados from './SelectorModelosDados';
 import {DIRECCIONES_OCULARES,NOMBRE_DIRECCION,type DireccionOcular} from '../lib/vision';
 import type {CampoVisual} from '../lib/combate';
 import './niebla-combate.css';
+import {CapaLuz,type VistaLuz} from './CapaLuz';
 import {describirEfecto,describirRegla} from '../lib/descripciones';
 import {HudOcular,MarcasOculares,PanelOcular,casillasDebiles,estiloOcular,lineaOcular} from './CapaOcular';
 import {grupoBarra,alcanceVisibleEntreFichas,alcanceDesdeFicha,areaDesdeFicha, type VistaOcular, type MapaCombate,objetivoDelArea, type Accion, type PresupuestoAcciones, presupuestoEstimado, accionUsableAhora, type Posicion, type EventoVisual, type CambioVida} from '../lib/combate';
@@ -54,11 +55,14 @@ const editable=(t:EventTarget|null)=>typeof HTMLElement!=='undefined'&&t instanc
 export type FichaTablero={vfx?:AnimacionEtapa;id:string;nombre:string;bando:string;vida?:number;max_vida?:number;imagen_url?:string;estados?:string[];
  /** Capa calculada por el motor y estados con icono (las fichas antiguas solo traen nombres). */
  capa?:Capa;estados_detalle?:EstadoBarra[];posicion:Posicion;huella?:Huella;huella_reserva?:Huella;rumbo?:DireccionOcular};
-export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,onEjecutar,puedeEjecutar=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[]}:{zonas?:ZonaTablero[];niebla?:CampoVisual;rumbo?:DireccionOcular;onGirar?:(direccion:DireccionOcular)=>void;reflejado?:boolean;ocular?:VistaOcular|null;turnoPropio?:boolean;fichas:FichaTablero[];columnas?:number;filas?:number;actual?:string|null;objetivo:string;moviendo:boolean;alcanzables?:Record<string,number>;ocupado:boolean;onObjetivo:(id:string)=>void;onMover:(p:Posicion)=>void;habilidad?:Efecto;lanzador?:string;centro?:Posicion|null;onApuntar?:(p:Posicion,id?:string)=>void;puedeApuntar?:boolean;evento?:EventoVisual;eventosVisuales?:readonly EventoVisual[];mapa?:MapaCombate;perspectiva?:string;
+export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,onEjecutar,puedeEjecutar=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[],luz,onAtaqueCiego}:{luz?:VistaLuz|null;
+  /** Con iluminación: atacar una casilla que no se distingue (oscura o en penumbra) con la acción elegida. */
+  onAtaqueCiego?:(p:Posicion)=>void;zonas?:ZonaTablero[];niebla?:CampoVisual;rumbo?:DireccionOcular;onGirar?:(direccion:DireccionOcular)=>void;reflejado?:boolean;ocular?:VistaOcular|null;turnoPropio?:boolean;fichas:FichaTablero[];columnas?:number;filas?:number;actual?:string|null;objetivo:string;moviendo:boolean;alcanzables?:Record<string,number>;ocupado:boolean;onObjetivo:(id:string)=>void;onMover:(p:Posicion)=>void;habilidad?:Efecto;lanzador?:string;centro?:Posicion|null;onApuntar?:(p:Posicion,id?:string)=>void;puedeApuntar?:boolean;evento?:EventoVisual;eventosVisuales?:readonly EventoVisual[];mapa?:MapaCombate;perspectiva?:string;
   /** Si existe, un clic sobre un objetivo válido ejecuta la acción (con «segundo clic» activo, el primero solo previsualiza). */
   onEjecutar?:(sel:{objetivo?:string;centro?:Posicion})=>void;puedeEjecutar?:boolean}){
  const celdasVisibles=useMemo(()=>niebla?new Set(niebla.casillas):null,[niebla]);
  const subsueloVisible=useMemo(()=>new Set(niebla?.subsuelo||[]),[niebla]);
+ const penumbra=useMemo(()=>new Set(niebla?.penumbra||[]),[niebla]);
  const [exploradas,setExploradas]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!celdasVisibles)return;
@@ -173,6 +177,16 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  // Pulsación larga en móvil: muestra la previsualización sin ejecutar.
  const presion=useRef<{timer?:ReturnType<typeof setTimeout>;larga?:boolean}>({});
  const directo=!!onEjecutar&&!ocupado&&puedeEjecutar;
+ // Ataque a ciegas: acciones de un objetivo contra casillas oscuras o en penumbra dentro de su alcance.
+ const individualCiega=!!habilidad&&!moviendo&&habilidad.efecto==='dano'&&(!habilidad.tablero||habilidad.tablero.forma==='individual')&&!patron;
+ const ciegaEn=(p:Posicion,f?:FichaTablero)=>{
+  if(!onAtaqueCiego||!individualCiega||!origen||ocupado||!puedeEjecutar)return false;
+  const k=`${p.x},${p.y}`;
+  if(f&&!penumbra.has(k))return false;
+  if(celdasVisibles?.has(k)&&!penumbra.has(k))return false;
+  const alcance=habilidad?.tablero?.alcance??1;
+  return casillasHuella(origen,origen.posicion).some(q=>Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y))<=alcance);
+ };
  const gasto={ph:habilidad?.coste_ph,fatiga:habilidad?.coste_fatiga};
  const ejecutarSi=(clave:string,accion:()=>void)=>{if(segundoClic&&pendiente!==clave){setPendiente(clave);return;}setPendiente(null);accion();};
  const bajoCursor=cursor?porCasilla.get(`${cursor.x},${cursor.y}`):undefined;
@@ -195,6 +209,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    if(!disponible||ocupado||(f&&f.id!==mueve?.id)){if(f)onObjetivo(f.id);return;}
    setDestino(p);ejecutarSi('mov:'+k,()=>{onMover(p);setDestino(null);});return;
   }
+  if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(p));return;}
   if(t){
    if((celdasVisibles&&!celdasVisibles.has(k))||!blancas.has(k)||!puedeApuntar)return;
    const id=apuntaPatron?undefined:f?.id;
@@ -228,7 +243,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    </div></header>
   {(onGirar||niebla)&&<div className="orientacion-tablero">
    {onGirar&&<div role="group" aria-label="Orientar mirada"><span>Mirada</span>{DIRECCIONES_OCULARES.map(d=><button key={d} type="button" aria-label={`Mirar al ${NOMBRE_DIRECCION[d]}`} title={NOMBRE_DIRECCION[d]} aria-pressed={rumbo===d} disabled={ocupado||rumbo===d} onClick={()=>onGirar(d)}><span aria-hidden="true" style={{transform:`rotate(${GIROS_MIRADA[d]}deg)`}}>↑</span></button>)}</div>}
-   {niebla&&<small><i/> Visible <i/> Explorado <i/> Desconocido</small>}
+   {niebla&&(luz?<small><i/> Iluminado <i/> Penumbra <i/> Oscuro{onAtaqueCiego?' · Con un ataque elegido, toca una casilla oscura para atacar a ciegas':''}</small>:<small><i/> Visible <i/> Explorado <i/> Desconocido</small>)}
   </div>}
   <div className="campo-escenario">
   {ocular&&<HudOcular vista={ocular} turnoPropio={turnoPropio} verAmenazas={verAmenazas} onAmenazas={()=>setVerAmenazas(v=>!v)}/>}
@@ -237,8 +252,10 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    {mapa?.procedural&&<FondoMapaProcedural mapa={mapa} techos={mostrarTechos} piso={pisoVista}/>}
    {ocular&&turnoPropio&&ocular.visiones[0].apariencia.velo>0&&<div className="ocular-velo" aria-hidden="true"/>}
    <CapaNubes zonas={zonasVisibles} columnas={columnas} filas={filas}/>
+   <CapaLuz luz={luz} columnas={columnas} filas={filas}/>
    {casillas.map(p=>{const k=`${p.x},${p.y}`,f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&!!alcanzables[k],enRango=enVista&&blancas.has(k),enArea=enVista&&afectadas.has(k),elegida=!!destino&&destino.x===p.x&&destino.y===p.y,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+k:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
-    return <button type="button" key={k} data-casilla={k} disabled={!f&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${f.vida!==undefined?`, vida ${f.vida}/${f.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[k]} pasos`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${f.vida===0?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(p);},450);}}
+    const ciega=ciegaEn(p,f);
+    return <button type="button" key={k} data-casilla={k} disabled={!f&&!ciega&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${f.vida!==undefined?`, vida ${f.vida}/${f.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[k]} pasos`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${penumbra.has(k)?'luz-penumbra':''} ${ciega?'ataque-ciego':''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${f.vida===0?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(p);},450);}}
      onPointerCancel={()=>{clearTimeout(presion.current.timer);presion.current.larga=false;}} onPointerUp={()=>clearTimeout(presion.current.timer)} onPointerLeave={()=>clearTimeout(presion.current.timer)} onContextMenu={e=>{if(presion.current.larga)e.preventDefault();}}
      onClick={()=>{if(presion.current.larga){presion.current.larga=false;return;}pulsar(p,f);}}>
     {f&&capa!=='suelo'&&<><span className="capa-sombra" aria-hidden="true"/>{ancla&&transiciones[f.id]&&<span key={transiciones[f.id]} className={`capa-transicion capa-transicion-${capa}`} aria-hidden="true"><i/><i/><i/></span>}</>}

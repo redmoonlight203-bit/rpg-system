@@ -69,6 +69,8 @@ export type Vision = {
   alcance: number;
   /** Ve a través de muros. */
   atraviesa_muros?: boolean;
+  /** Visión en la oscuridad: hasta estas casillas la oscuridad cuenta como luz (no atraviesa la oscuridad mágica). */
+  oscuridad?: number;
   omnidireccional?: boolean;
   apariencia: AparienciaOjo;
   revelar?: RevelarOcular;
@@ -179,6 +181,7 @@ export function validarVision(v: unknown): string | null {
   if (o.mantenimiento_ph && o.mantenimiento_fatiga !== undefined) return 'Elige PH o Fatiga para el mantenimiento, no ambos.';
   if (!entero(o.alcance, 0, 100)) return 'El alcance de la mirada va de 0 (todo el tablero) a 100 casillas.';
   if (o.atraviesa_muros !== undefined && typeof o.atraviesa_muros !== 'boolean') return 'Configuración de muros inválida.';
+  if (o.oscuridad !== undefined && !entero(o.oscuridad, 1, 24)) return 'La visión en la oscuridad va de 1 a 24 casillas.';
   const a = o.apariencia;
   if (!a || typeof a !== 'object') return 'Configura la apariencia del ojo.';
   if (!COLOR.test(a.color) || (a.secundario !== undefined && !COLOR.test(a.secundario))) return 'Los colores del ojo deben ser #rrggbb.';
@@ -216,7 +219,7 @@ export function describirVision(v: Vision): { resumen: string; detalles: string[
     v.modo === 'permanente' ? '' : v.mantenimiento_fatiga !== undefined
       ? (v.mantenimiento_fatiga ? `Mantenerlo cuesta ${v.mantenimiento_fatiga} de Fatiga al inicio de cada turno.` : '')
       : (v.mantenimiento_ph ? `Mantenerlo cuesta ${v.mantenimiento_ph} PH al inicio de cada turno.` : ''),
-    `Mirada: ${v.alcance ? `${v.alcance} casillas` : 'todo el tablero'}${v.atraviesa_muros ? ', atraviesa muros' : ''}.`,
+    `Mirada: ${v.alcance ? `${v.alcance} casillas` : 'todo el tablero'}${v.atraviesa_muros ? ', atraviesa muros' : ''}${v.oscuridad ? `, ve en la oscuridad hasta ${v.oscuridad} casillas` : ''}.`,
     revela.length ? `Revela de los enemigos: ${revela.join(', ')}.` : '',
     v.puntos_debiles ? `Ve ${v.puntos_debiles.cantidad} punto${v.puntos_debiles.cantidad === 1 ? '' : 's'} débil${v.puntos_debiles.cantidad === 1 ? '' : 'es'} por enemigo (${v.puntos_debiles.cambia === 'ronda' ? 'cambian cada ronda' : 'fijos todo el combate'}); atacar desde esa dirección da ${describirRecompensa(v.puntos_debiles.recompensa)}.` : '',
     v.anticipar ? `Anticipa los golpes de quien ve: +${v.anticipar.armadura} de armadura.` : '',

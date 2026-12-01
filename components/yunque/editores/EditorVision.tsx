@@ -115,6 +115,8 @@ export default function EditorVision({vision:v,onChange,efecto,fase=false}:{visi
   {ver('mirada')&&<fieldset className="yq-vision-grupo"><legend>Mirada</legend>
    <div className="yq-costes"><label><span>Alcance en casillas (0 = todo el tablero)</span><Rueda nombre="alcance" etiqueta="Casillas que alcanza la mirada" valor={v.alcance} min={0} max={100} onChange={alcance=>set({alcance:Math.round(alcance)})} compacta/></label></div>
    <Interruptor etiqueta="Ve a través de muros" valor={!!v.atraviesa_muros} onChange={x=>set({atraviesa_muros:x||undefined})}/>
+   <Interruptor etiqueta="Ve en la oscuridad (con iluminación en el encuentro)" valor={!!v.oscuridad} onChange={x=>set({oscuridad:x?6:undefined})}/>
+   {!!v.oscuridad&&<div className="yq-costes"><label><span>Casillas en las que la oscuridad cuenta como luz</span><Rueda nombre="oscuridad" etiqueta="Alcance de la visión en la oscuridad" valor={v.oscuridad} min={1} max={24} onChange={x=>set({oscuridad:Math.max(1,Math.round(x))})} compacta/></label></div>}
   </fieldset>}
 
   {ver('revelar')&&<fieldset className="yq-vision-revelar"><legend>Qué revela de los enemigos que mira</legend>
