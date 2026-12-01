@@ -168,14 +168,14 @@ test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la 
  const plantillas=fuentes.map((f,index)=>({
   id:index===1?clonId:f.id,nombre:f.nombre,tipo_creacion:'habilidad',stats:f.stats,estado:'aprobado',
   configuracion_dados:f.efectos,configuracion_invocacion:f.configuracion_invocacion,
-  ...(index===0?{niveles_creacion:{...rei.niveles,inicial:1,visible_desde:undefined,
+  ...(index===0?{requisitos_uso:rei.requisitos_uso,niveles_creacion:{...rei.niveles,inicial:1,
    niveles:rei.niveles.niveles.slice(1).map((n,i)=>i?n:{...n,meta:0})}}:{}),
  }));
  plantillas[2].requisitos_uso={habilidades:[clonId]};
  plantillas.push({id:bioId,nombre:bio.nombre,tipo_creacion:'habilidad',stats:bio.stats,estado:'aprobado',configuracion_dados:bio.efectos,requisitos_uso:bio.requisitos_uso});
  const objeto={id:arma.id,nombre:arma.nombre,tipo_creacion:'objeto',slot_tipo:'mano',estado:'aprobado',configuracion_dados:arma.efectos};
  const b={...vacio(),tipo:'personaje',nombre:'Cuatro Kuro',clasificacion:'kuro',
-  habilidades:plantillas.map(p=>p.id),equipamiento:{mano_der:objeto.id},imagen:'/arte/rei-gan/iconos/clon-intacto.png',stats:{vida:40,ph:12,fatiga:14}};
+  habilidades:plantillas.slice(1).map(p=>p.id),equipamiento:{mano_der:objeto.id},imagen:'/arte/rei-gan/iconos/clon-intacto.png',stats:{vida:40,ph:12,fatiga:14}};
  const arena=A.crearArena(b,{stats:b.stats,creaciones:[...plantillas,objeto]},undefined,undefined,undefined,dado);
  assert.ok(arena.combate,arena.error);
  let c=arena.combate;
@@ -192,4 +192,27 @@ test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la 
  }
  assert.equal(ts.accionesInvocacion(c,doll()).find(a=>a.id==='invocar:cerbero').bloqueada,undefined);
  assert.equal(doll().configuracion.progresion.avance.rei.ganados,undefined);
+});
+
+test('los Kuros heredan solo el ojo común, aunque su ficha no tenga un poder personal',()=>{
+ const {aplicar}=cargar('yunque-operaciones');
+ const {vacio}=cargar('yunque-borrador');
+ const A=cargar('yunque-arena');
+ const desplegado=aplicar({...vacio(),tipo:'habilidad'},{op:'desplegar',plantilla:rei.id});
+ assert.equal(desplegado.requisitos_uso.herencia,true);
+ assert.equal(desplegado.requisitos_uso.razas[0],'kuro');
+ const ficha={...vacio(),tipo:'personaje',nombre:'Portador',stats:{vida:40,ph:12,fatiga:14}};
+ const creaciones=[{id:'rei',nombre:'Rei-Gan',estado:'aprobado',tipo_creacion:'habilidad',requisitos_uso:desplegado.requisitos_uso,
+  configuracion_dados:desplegado.efectos,niveles_creacion:rei.niveles},
+  {...fuentes[1],id:'espejo',estado:'aprobado',tipo_creacion:'habilidad',personal_de:'cuatro'}];
+ for(const [clasificacion,linaje,habilidades,total] of [
+  ['kuro',['kuro'],[],1],['kuro',['kuro'],['rei'],1],['subraza-kuro',['kuro'],[],1],['humano',['humano'],[],0],
+ ]){
+  const r=A.crearArena({...ficha,clasificacion,habilidades},{linaje,stats:ficha.stats,creaciones},undefined,undefined,undefined,dado);
+  assert.ok(r.combate,r.error);
+  const portador=de(r.combate,'doll');
+  assert.equal(portador.configuracion.habilidades.length,total);
+  assert.equal(ts.acciones(portador).filter(a=>a.forma_destino).length,total);
+  assert.equal(ts.accionesInvocacion(r.combate,portador).length,0);
+ }
 });

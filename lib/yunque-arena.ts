@@ -1,6 +1,6 @@
 import type {Borrador,Creacion} from "./yunque-borrador";
 import {vigente,type Grafo} from "./yunque-grafo";
-import {nuevoCombate,agregar,cambiarEquipo,seleccionEquipo,iniciar,siguiente,actuar,desplazar,levantarse,posicionesTablero,registrarCambiosVida,maxVida,dadoSeguro,reaccionDe,huellaReserva,type Combate,type AparicionVisual,type Combatiente,type Config,type Fuente,type MapaCombate,type Posicion,type RNG,type OfertaReaccion} from "./combate";
+import {nuevoCombate,agregar,cambiarEquipo,seleccionEquipo,iniciar,siguiente,actuar,desplazar,levantarse,posicionesTablero,registrarCambiosVida,maxVida,dadoSeguro,reaccionDe,huellaReserva,faltantesRequisitos,type Combate,type AparicionVisual,type Combatiente,type Config,type Fuente,type MapaCombate,type Posicion,type RNG,type OfertaReaccion} from "./combate";
 import {SLOTS,validarEfectos,type Efecto,type Elemento} from "./creacion";
 import {validarReglas} from "./reglas";
 import {validarPasivas} from "./pasivas";
@@ -17,7 +17,7 @@ import type {FuenteNivel, ProgresionCombate} from "./niveles-creaciones";
 export type AjustesDoll={vida:number;ph:number;fatiga:number;armadura:number;salvacion:number};
 export const DOLL_BASE:AjustesDoll={vida:40,ph:20,fatiga:10,armadura:0,salvacion:0};
 export const SACO_BASE:AjustesDoll={vida:60,ph:0,fatiga:0,armadura:0,salvacion:0};
-export type PiezaArena = Pick<Creacion,"id"|"nombre"> & Partial<Pick<Creacion,"estado"|"stats"|"configuracion_dados"|"slot_tipo"|"tipo_creacion"|"consumible"|"reglas"|"reglas_pasivas"|"requisitos_uso"|"imagen_url"|"configuracion_invocacion"|"niveles_creacion">>;
+export type PiezaArena = Pick<Creacion,"id"|"nombre"> & Partial<Pick<Creacion,"estado"|"stats"|"configuracion_dados"|"slot_tipo"|"tipo_creacion"|"consumible"|"reglas"|"reglas_pasivas"|"requisitos_uso"|"imagen_url"|"configuracion_invocacion"|"niveles_creacion"|"personal_de">>;
 export type ContextoArena={raciales?:Config['pasivas'];linaje?:string[];creaciones:PiezaArena[];stats:Record<string,number>}; // stats: valores del borrador ya resueltos (valoresBorrador)
 export type Golpe={cantidad:number;caras:number;naturaleza:'fisica'|'magica';elemento?:string};
 const DOLL='doll',SACO='saco',NOMBRE_SACO='Saco de golpes';
@@ -85,7 +85,15 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   config.huella=normalizarHuella(b.huella);
   config.raza=b.clasificacion;config.linaje_raza=ctx.linaje;
   config.imagen_url=b.imagen||undefined;
-  const habilidades=b.habilidades.map(buscar).filter((c):c is PiezaArena=>!!c);
+  const base={...(Object.keys(ctx.stats||{}).length?ctx.stats:b.stats),...doll};
+  const heredadas=ctx.creaciones.filter(c=>{
+   const r=c.requisitos_uso;
+   // La ficha del laboratorio tiene linaje, pero no es miembro de ningún clan de campaña.
+   return c.tipo_creacion==='habilidad'&&c.estado==='aprobado'&&!c.personal_de&&r?.herencia&&r.razas?.length&&!r.clanes?.length&&
+    !faltantesRequisitos(r,[b.clasificacion,...ctx.linaje||[]],base,b.habilidades).length;
+  });
+  const ids=new Set([...b.habilidades,...heredadas.map(c=>c.id)]);
+  const habilidades=[...ids].map(buscar).filter((c):c is PiezaArena=>!!c);
   config.habilidades=habilidades.map(fuenteObjeto);
   const progresion=progresionDeEtapas(habilidades.map(h=>({...fuenteObjeto(h),id:h.id,tipo_creacion:'habilidad',niveles_creacion:h.niveles_creacion})));
   if(progresion)config.progresion=progresion;
@@ -96,7 +104,6 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   config.equipamiento=equipo;
   config.acciones_personaje=b.efectos;
   config.reglas=b.reglas;config.reglas_pasivas=b.reglas_pasivas;
-  const base={...(Object.keys(ctx.stats||{}).length?ctx.stats:b.stats),...doll};
   const {stats,bonos}=conEquipo(base,equipo);
   config.stats_base=base;config.bonos_equipamiento=bonos;
   return {id:DOLL,forja_id:null,nombre:b.nombre.trim()||'Portador',stats,configuracion:config};

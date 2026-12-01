@@ -286,6 +286,7 @@ function aplicarSinMarcar(b:Borrador,o:Operacion):Borrador{
     if(r.slot==='ninguno')r.slot=p.slot;
    }
    for(const f of desplegar(p))insertar(r,f.tipo,regenerarFragmento(f),'nucleo');
+   if(p.requisitos_uso)r.requisitos_uso={...clon(p.requisitos_uso),...r.requisitos_uso};
    if(p.niveles&&!r.niveles)r.niveles=clon(p.niveles);
    if(p.imagen&&!r.imagen)r.imagen=p.imagen;
    return r;
