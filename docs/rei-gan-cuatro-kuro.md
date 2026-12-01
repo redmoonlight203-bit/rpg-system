@@ -22,6 +22,7 @@ Para las pruebas, los clones duran tres turnos propios, cuestan 2 Fatiga y puede
 - Despliega **Cuatro Kuro · Clavos bioeléctricos** en un borrador de objeto y equípalo en la ficha. Vincula la **Bioelectricidad Kuro** aprobada de la Forja como habilidad de Cuatro. **Espejo de Obsidiana** y **Cerbero de Luto** son habilidades personales. En Requisitos, enlaza Espejo de Obsidiana como habilidad previa del Cerbero.
 - La configuración del motor incluye la migración SQL `20261201143506_progresion_latente_de_creaciones.sql`. Las funciones Edge se publican mediante el flujo de GitHub del repositorio. La migración de la base de datos se gestiona por separado.
 - Abre la ficha de Cuatro Kuro en la Forja y entra en la Arena del Yunque para probar los clavos equipados, Bioelectricidad Kuro, Rei-Gan heredado y sus dos poderes personales. El laboratorio simula la maestría de las habilidades con requisitos de fase. La experiencia de la campaña se conserva por separado.
+- Al añadir a Cuatro desde La Creación a un encuentro, su aparición independiente también carga el Rei-Gan con la maestría de demostración. Los cuerpos de campaña usan la maestría de su copia en el inventario.
 
 ## Alcance del laboratorio
 
