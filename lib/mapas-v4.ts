@@ -481,3 +481,24 @@ export function validarEscenaV4(e: unknown, w: number, h: number): string | unde
     }
     if (s.tactico && (typeof s.tactico !== 'object' || Object.entries(s.tactico).some(([k, v]) => !valida(k) || !['muro', 'dificil', 'cobertura', 'peligro', 'suelo'].includes(v)))) return 'Ajustes tácticos inválidos.';
 }
+
+/**
+ * Pisos del mapa (cielo, subsuelo y agua) generados con la misma semilla que el suelo.
+ * El agua se deriva de las casillas de agua del suelo; el cielo lleva nubes que tapan la vista.
+ */
+export function generarPisosV4(m: MapaCombate, densidad = .5): NonNullable<MapaCombate['pisos']> {
+    const semilla = m.procedural?.semilla || 'pisos', w = m.columnas, h = m.filas;
+    const cielo = generarEscenaV4(w, h, { semilla, bioma: 'cielo', densidad: Math.min(1, densidad * .8) });
+    const ciegas: Record<string, true> = {};
+    for (const [k, s] of Object.entries(cielo.suelos)) if (s === 'nube') ciegas[k] = true;
+    const caverna = generarEscenaV4(w, h, { semilla, bioma: 'caverna', densidad });
+    return { aire: { celdas: {}, ...(Object.keys(ciegas).length ? { ciegas } : {}), escena: cielo }, subsuelo: { celdas: derivarCeldas(caverna, w, h), escena: caverna }, agua: { celdas: celdasAgua(m) } };
+}
+/** Bajo el agua solo se mueve uno por las casillas que son agua en el suelo. */
+export function celdasAgua(m: MapaCombate): Record<string, Terreno> {
+    const e = m.procedural?.escena, celdas: Record<string, Terreno> = {};
+    for (let y = 0; y < m.filas; y++) for (let x = 0; x < m.columnas; x++) { const s = e ? e.suelos[clave(x, y)] || e.sueloBase : undefined; if (!s?.startsWith('agua')) celdas[clave(x, y)] = 'muro'; }
+    return celdas;
+}
+/** Recalcula el piso de agua tras editar el suelo, conservando cielo y subsuelo. */
+export const conPisosAlDia = (m: MapaCombate): MapaCombate => m.pisos ? { ...m, pisos: { ...m.pisos, agua: { celdas: celdasAgua(m) } } } : m;

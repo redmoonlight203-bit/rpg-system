@@ -4,8 +4,9 @@ import { Download, Eraser, FolderOpen, Grid2X2, Layers, PaintBucket, Paintbrush,
 import type { MapaCombate, Terreno } from '../lib/combate';
 import { validarMapa } from '../lib/mapas-topologia';
 import { leerArchivoMapa } from '../lib/mapas-archivo';
-import { BIOMAS_V4, NOMBRE_BIOMA, PIEZAS_LISTA, PIEZAS_V4, SUELO_INFO, SUELOS_V4, editarV4, generarMapaV4, rellenarV4, type BiomaV4, type PincelV4, type PiezaV4, type SueloV4 } from '../lib/mapas-v4';
-import { dibujarEscenaV4, dibujarMuestraPieza, dibujarMuestraSuelo } from '../lib/mapas-pintura';
+import { BIOMAS_V4, NOMBRE_BIOMA, PIEZAS_LISTA, PIEZAS_V4, SUELO_INFO, SUELOS_V4, conPisosAlDia, editarV4, generarMapaV4, generarPisosV4, rellenarV4, type BiomaV4, type PincelV4, type PiezaV4, type SueloV4 } from '../lib/mapas-v4';
+import { dibujarMuestraPieza, dibujarMuestraSuelo, dibujarPisoV4 } from '../lib/mapas-pintura';
+import { NOMBRE_PISO, type CapaTablero } from '../lib/pisos';
 import { mensajeError } from '../lib/errores';
 import './taller-mapas.css';
 
@@ -27,10 +28,17 @@ export function mapaVacio(nombre = 'Campo de batalla', columnas = 16, filas = 12
  * Forja de escenarios v4: genera por bioma, decora con suelos y piezas pintadas y aplica.
  * Sirve para encuentros y para dimensiones de bolsillo (`biomas` limita la lista).
  */
-export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Forja de escenarios', textoAplicar = 'Aplicar al encuentro', biomas = BIOMAS_V4, onEditorClasico }: {
+export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Forja de escenarios', textoAplicar = 'Aplicar al encuentro', biomas = BIOMAS_V4, onEditorClasico, conPisos = true }: {
     mapa: MapaCombate; ocupado: boolean; onAplicar: (m: MapaCombate) => Promise<void>; titulo?: string; textoAplicar?: string; biomas?: BiomaV4[]; onEditorClasico?: () => void;
+    /** Ofrece generar cielo, subsuelo y agua (las dimensiones de bolsillo no los usan). */
+    conPisos?: boolean;
 }) {
-    const inicial = useMemo(() => mapa.procedural?.generatorVersion === '4.0.0' ? mapa : generarMapaV4({ ...mapa, celdas: {}, procedural: undefined }, { semilla: `yugen-${String(mapa.id || 'nuevo').slice(0, 8)}`, bioma: biomas[0], densidad: .5 }), [mapa, biomas]);
+    const inicial = useMemo(() => {
+        if (mapa.procedural?.generatorVersion === '4.0.0') return mapa;
+        const m = generarMapaV4({ ...mapa, celdas: {}, procedural: undefined, pisos: undefined }, { semilla: `yugen-${String(mapa.id || 'nuevo').slice(0, 8)}`, bioma: biomas[0], densidad: .5 });
+        return conPisos ? { ...m, pisos: generarPisosV4(m) } : m;
+    }, [mapa, biomas, conPisos]);
+    const [piso, setPiso] = useState<CapaTablero>('suelo');
     const [borrador, setBorrador] = useState(inicial);
     const [pasado, setPasado] = useState<MapaCombate[]>([]), [futuro, setFuturo] = useState<MapaCombate[]>([]);
     const [bioma, setBioma] = useState<BiomaV4>((inicial.procedural?.escena?.bioma as BiomaV4) || biomas[0]);
@@ -47,7 +55,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
         if (!ctx) return;
         const id = requestAnimationFrame(() => {
             ctx.clearRect(0, 0, borrador.columnas * zoom, borrador.filas * zoom);
-            dibujarEscenaV4(ctx, borrador, zoom, techos);
+            dibujarPisoV4(ctx, piso === 'agua' ? conPisosAlDia(borrador) : borrador, piso, zoom, techos);
             for (let y = 0; y < borrador.filas; y++) for (let x = 0; x < borrador.columnas; x++) {
                 const k = `${x},${y}`, t = borrador.celdas[k];
                 if (verTactico && t) { ctx.fillStyle = COLOR_TACTICO[t] + '55'; ctx.fillRect(x * zoom, y * zoom, zoom, zoom); }
@@ -57,7 +65,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
             ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.strokeRect(cursor.x * zoom + 1, cursor.y * zoom + 1, zoom - 2, zoom - 2);
         });
         return () => cancelAnimationFrame(id);
-    }, [borrador, zoom, techos, rejilla, verTactico, cursor]);
+    }, [borrador, zoom, techos, rejilla, verTactico, cursor, piso]);
 
     function cambiar(m: MapaCombate) { setPasado(p => [...p.slice(-29), borrador]); setFuturo([]); setBorrador(m); setAviso(''); }
     function generar(nueva = false, cambios: { columnas?: number; filas?: number } = {}) {
@@ -66,7 +74,8 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
             const s = nueva ? crypto.randomUUID().slice(0, 10) : semilla, base = { ...borrador, ...cambios };
             const protegidas = cambios.columnas || cambios.filas ? [] : borrador.procedural?.protegidas || [];
             if (!protegidas.length) delete base.procedural;
-            cambiar(generarMapaV4(base, { semilla: s, bioma, densidad, protegidas }));
+            const nuevo = generarMapaV4(base, { semilla: s, bioma, densidad, protegidas });
+            cambiar(borrador.pisos ? { ...nuevo, pisos: generarPisosV4(nuevo, densidad) } : { ...nuevo, pisos: undefined });
             setSemilla(s);
         } catch (e) { setError(mensajeError(e)); }
     }
@@ -124,6 +133,8 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
                         <button type="button" aria-pressed={!techos} onClick={() => setTechos(v => !v)}><Layers size={16} />{techos ? 'Ver interior' : 'Ver tejados'}</button>
                         <button type="button" aria-pressed={verTactico} onClick={() => setVerTactico(v => !v)}><PaintBucket size={16} />Efectos</button>
                         <button type="button" aria-pressed={rejilla} aria-label="Mostrar cuadrícula" onClick={() => setRejilla(v => !v)}><Grid2X2 size={16} /></button>
+                        {borrador.pisos && <select aria-label="Piso que ves" value={piso} onChange={e => setPiso(e.target.value as CapaTablero)}>{(['suelo', 'aire', 'subsuelo', 'agua'] as CapaTablero[]).map(p => <option key={p} value={p}>Ver {NOMBRE_PISO[p].toLowerCase()}</option>)}</select>}
+                        {conPisos && <button type="button" aria-pressed={!!borrador.pisos} title="Cielo con nubes, subsuelo con túneles y agua bajo las casillas de agua" onClick={() => { cambiar(borrador.pisos ? { ...borrador, pisos: undefined } : { ...borrador, pisos: generarPisosV4(borrador, densidad) }); setPiso('suelo'); }}>{borrador.pisos ? 'Pisos: sí' : 'Pisos: no'}</button>}
                         <label>Zoom<input type="range" min="24" max="72" value={zoom} onChange={e => setZoom(Number(e.target.value))} /></label>
                     </div>
                     <div className="map-canvas-scroll"><canvas ref={canvas} width={borrador.columnas * zoom} height={borrador.filas * zoom} tabIndex={0} style={{ touchAction: 'none' }}
@@ -134,7 +145,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
                             if (pasos[e.key]) { e.preventDefault(); const [dx, dy] = pasos[e.key]; setCursor(p => ({ x: Math.max(0, Math.min(borrador.columnas - 1, p.x + dx)), y: Math.max(0, Math.min(borrador.filas - 1, p.y + dy)) })); }
                             else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); cambiar(aplicarEn(borrador, cursor.x, cursor.y)); }
                         }}
-                        onPointerDown={e => { if (ocupado) return; e.currentTarget.setPointerCapture(e.pointerId); trazo.current = { antes: borrador, ultimo: '' }; pintar(e); }}
+                        onPointerDown={e => { if (ocupado) return; if (piso !== 'suelo') setPiso('suelo'); e.currentTarget.setPointerCapture(e.pointerId); trazo.current = { antes: borrador, ultimo: '' }; pintar(e); }}
                         onPointerMove={e => { if (!ocupado) pintar(e); }} onPointerUp={finTrazo} onPointerCancel={finTrazo} /></div>
                     <div className="map-canvas-caption"><span><Paintbrush size={14} /> {nombrePincel} · casilla {cursor.x + 1}, {cursor.y + 1}{borrador.celdas[`${cursor.x},${cursor.y}`] ? ` · ${TACTICO[borrador.celdas[`${cursor.x},${cursor.y}`]]}` : ''}</span><span>{conteo} piezas</span></div>
                 </div>
@@ -146,7 +157,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
                     <label className="map-file-button"><FolderOpen size={16} />Abrir<input aria-label="Abrir mapa YUGEN" type="file" accept=".json,application/json" onChange={e => void abrir(e.target.files?.[0])} /></label>
                     <button type="button" onClick={() => cambiar(inicial)}>Recuperar guardado</button>
                     <button type="button" className="map-primary" disabled={!!problemas.length || ocupado} onClick={async () => {
-                        try { setError(''); if (!borrador.nombre.trim()) throw Error('Ponle un nombre al mapa.'); const m = { ...borrador, id: borrador.id || crypto.randomUUID() }; leerArchivoMapa(JSON.stringify(m)); await onAplicar(m); setAviso('Mapa aplicado y guardado.'); }
+                        try { setError(''); if (!borrador.nombre.trim()) throw Error('Ponle un nombre al mapa.'); const m = conPisosAlDia({ ...borrador, id: borrador.id || crypto.randomUUID() }); leerArchivoMapa(JSON.stringify(m)); await onAplicar(m); setAviso('Mapa aplicado y guardado.'); }
                         catch (e) { setError(mensajeError(e)); }
                     }}>{textoAplicar}</button>
                 </div>

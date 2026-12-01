@@ -80,3 +80,17 @@ El tileset único hacía que las piezas no combinaran: cada recorte traía su pr
 - `validarMapa` cuenta ahora las casillas aisladas respecto al mayor componente.
 
 Pruebas: `tests/mapas-v4.test.mjs` (determinismo, conectividad en todos los tamaños 8–24, validación de archivos, edición y protecciones).
+
+## Pisos del tablero (2026-12-01)
+
+Los mapas de la Forja v4 pueden llevar `mapa.pisos` (`lib/pisos.ts`): **cielo**, **subsuelo** y **agua**, del mismo tamaño que el suelo y alineados casilla por casilla. Se generan con la misma semilla (`generarPisosV4`): el cielo lleva nubes, el subsuelo es roca con túneles conectados y el agua existe solo bajo las casillas de agua del suelo (se recalcula al aplicar).
+
+Reglas (solo en mapas con pisos; los demás conservan el tablero único de siempre):
+- El piso de cada combatiente sale de la primitiva «Capa» de sus estados (o del vuelo del motor). Cada piso tiene su propia ocupación: quien vuela puede estar sobre alguien del suelo.
+- Movimiento por el piso propio: el cielo no tiene muros; bajo tierra solo por los túneles; bajo el agua, solo por el agua. El terreno difícil/peligroso del suelo solo afecta al suelo.
+- Cuerpo a cuerpo (alcance < 2, o sin alcance) solo dentro del mismo piso. A distancia, también al piso contiguo (cielo↔suelo↔subsuelo, suelo↔agua). Las nubes tapan la línea de visión (`ciegas`) y ocultan a quien está dentro a quien mira desde otro piso.
+- Las áreas afectan solo al piso al que se apuntan: el del objetivo o, al apuntar una casilla, el piso que se está mirando (`centro.capa`).
+- Quien no cabe al cambiar de piso (aterriza sobre otro) baja a la casilla libre más cercana.
+- El tablero tiene un selector de piso (por defecto el de quien actúa); las fichas de otros pisos se ven atenuadas.
+
+Pruebas: `tests/pisos.test.mjs`.

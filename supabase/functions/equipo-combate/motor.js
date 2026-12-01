@@ -3085,6 +3085,62 @@ function geometriaAtaque(desde, hasta) {
 
 return { tipoAnimacionArma };
 })();
+const { mapaDeCapa, bloqueoEntrePisos, ocultoEnNubes, validarPisos } = (() => {
+const PISOS = ['aire', 'suelo', 'subsuelo', 'agua'];
+const NOMBRE_PISO = { aire: 'Cielo', suelo: 'Suelo', subsuelo: 'Subsuelo', agua: 'Agua', plano: 'Otro plano' };
+const CONTIGUAS = { aire: ['suelo'], suelo: ['aire', 'subsuelo', 'agua'], subsuelo: ['suelo'], agua: ['suelo'] };
+const vistas = new WeakMap();
+/** ¿El mapa separa a los combatientes por pisos? */
+const tienePisos = (m) => !!m?.pisos;
+/** Vista del mapa en un piso: mismas medidas, celdas tácticas de ese piso. Sin pisos devuelve el mapa tal cual. */
+function mapaDeCapa(m, capa) {
+    if (!m || !m.pisos || !capa || capa === 'suelo' || capa === 'plano')
+        return m;
+    let porCapa = vistas.get(m);
+    if (!porCapa) {
+        porCapa = {};
+        vistas.set(m, porCapa);
+    }
+    if (porCapa[capa])
+        return porCapa[capa];
+    const piso = m.pisos[capa];
+    const vista = { id: m.id, version: m.version, nombre: m.nombre, columnas: m.columnas, filas: m.filas, celdas: piso?.celdas || {}, ...(piso?.ciegas ? { ciegas: piso.ciegas } : {}) };
+    porCapa[capa] = vista;
+    return vista;
+}
+/** Motivo por el que un efecto no llega de un piso a otro (undefined si llega). */
+function bloqueoEntrePisos(desde, hacia, alcance, oculto = false) {
+    if (desde === hacia || desde === 'plano' || hacia === 'plano')
+        return;
+    if (!CONTIGUAS[desde]?.includes(hacia))
+        return `No alcanza: ${NOMBRE_PISO[hacia].toLowerCase()} queda demasiado lejos de tu piso.`;
+    if (alcance < 2)
+        return 'El cuerpo a cuerpo solo alcanza a quien está en tu mismo piso.';
+    if (oculto)
+        return 'Las nubes lo ocultan: no tienes línea de visión.';
+}
+/** ¿Está oculto entre las nubes (para quien mira desde otro piso)? */
+const ocultoEnNubes = (m, capa, claves) => capa === 'aire' && !!m?.pisos?.aire?.ciegas && claves.every(k => m.pisos.aire.ciegas[k]);
+/** Validación de los pisos guardados. */
+function validarPisos(p, w, h) {
+    if (p === undefined)
+        return;
+    if (!p || typeof p !== 'object' || Array.isArray(p))
+        return 'Pisos inválidos.';
+    for (const [capa, piso] of Object.entries(p)) {
+        if (!['aire', 'subsuelo', 'agua'].includes(capa) || !piso || typeof piso !== 'object' || !piso.celdas || typeof piso.celdas !== 'object')
+            return 'Pisos inválidos.';
+        const valida = (k) => { if (!/^\d+,\d+$/.test(k))
+            return false; const [x, y] = k.split(',').map(Number); return x < w && y < h; };
+        if (Object.entries(piso.celdas).some(([k, t]) => !valida(k) || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t)))
+            return 'Terreno de piso inválido.';
+        if (piso.ciegas && (typeof piso.ciegas !== 'object' || Object.entries(piso.ciegas).some(([k, v]) => !valida(k) || v !== true)))
+            return 'Nubes inválidas.';
+    }
+}
+
+return { mapaDeCapa, bloqueoEntrePisos, ocultoEnNubes, validarPisos };
+})();
 const { esqueletoBase } = (() => {
 const FAMILIAS = { corte: 'Corte', estocada: 'Estocada', golpe_pesado: 'Golpe pesado', barrido: 'Barrido', tiro: 'Tiro', impacto_corto: 'Impacto corto' };
 const ESQUELETOS_BASE = [
@@ -5494,8 +5550,18 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error(fallo);
     }
     const posiciones = posicionesTablero(n), origen = posiciones[a.id];
+    // Pisos: el objetivo (o el piso elegido al apuntar una casilla) decide a qué piso llega el efecto.
+    const capaA = pisoDe(n, a), otro = !!t && t.id !== a.id;
+    const capaObjetivo = capaA && (centro?.capa || (otro ? pisoDe(n, t) : capaA));
+    if (capaA && capaObjetivo && capaObjetivo !== capaA && tactica?.origen_area !== 'lanzador') {
+        const oculto = otro && ocultoEnNubes(n.mapa, capaObjetivo, casillasHuella(t, posiciones[t.id]).map(claveHuella));
+        const fallo = bloqueoEntrePisos(capaA, capaObjetivo, tactica?.alcance ?? 1, oculto);
+        if (fallo)
+            throw Error(fallo);
+    }
+    const mapaA = mapaDe(n, a), mapaArea = mapaDeCapa(n.mapa, capaObjetivo), enPiso = (m) => !capaObjetivo || pisoDe(n, m) === capaObjetivo;
     const objetivoEnAlcance = t && tactica && casillasHuella(t, posiciones[t.id])
-        .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, n.mapa))
+        .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, mapaA))
         .sort((p, q) => distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
     const patron = patronDelLanzador(tactica);
     const patronLejano = tactica?.forma === 'personalizada' && !patron;
@@ -5515,7 +5581,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     if (geometria)
         geometriaPendiente.set(n, geometria);
     if (e.portal && tactica && apuntado) {
-        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, n.mapa) || !cabeFichaEn(n, a, apuntado, posiciones))
+        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA) || !cabeFichaEn(n, a, apuntado, posiciones))
             throw Error('El umbral necesita una casilla libre visible dentro del alcance.');
         if (phDisponibles(a) < coste)
             throw Error('PH insuficientes.');
@@ -5553,7 +5619,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
         const excluidos = new Set(e.efecto === 'dano' ? [a.id, emisor?.id, a.manifestacion?.portador].filter((x) => !!x) : [emisor && emisor !== a ? emisor.id : ''].filter(Boolean));
-        objetivos = n.miembros.filter(m => !excluidos.has(m.id) && !m.manifestacion?.unida && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
+        objetivos = n.miembros.filter(m => !excluidos.has(m.id) && !m.manifestacion?.unida && enPiso(m) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
             && (e.efecto !== 'dano' || objetivoDelArea(a, m, e)) && (e.efecto === 'dano' || objetivoDelArea(a, m, { ...e, tablero: { ...tactica, forma: 'individual' } }))
             && !!posiciones[m.id] && casillasHuella(m, posiciones[m.id]).some(q => celdas.has(claveHuella(q))));
         if (e.zona) {
@@ -5574,20 +5640,20 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
         if (!apuntado || (!patron && (!cabeHuella({}, apuntado, dimensiones, () => false) || distanciaEntreFichas(a, origen, {}, apuntado) > tactica.alcance)))
             throw Error('El destino está fuera del alcance de la habilidad.');
-        if (!patron && !alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, n.mapa))
+        if (!patron && !alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA))
             throw Error('Un muro bloquea la trayectoria.');
         if (!punto || requiereAreaMovil && !plan)
             throw Error('No hay un destino válido para el movimiento ofensivo.');
         const area = tactica.origen_area === 'recorrido' && plan
             ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : []),
-                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, n.mapa)) : [])]
-            : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, n.mapa);
+                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, mapaArea)) : [])]
+            : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, mapaArea);
         if (geometria)
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
         objetivos = n.miembros.filter(m => {
             const p = m.id === a.id && plan ? plan.destino : posiciones[m.id];
-            return !(e.suelo && tiene(m, 'vuelo')) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
+            return !(e.suelo && tiene(m, 'vuelo')) && enPiso(m) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
                 && objetivoDelArea(a, m, e) && casillasHuella(m, p).some(q => celdas.has(claveHuella(q)));
         });
         if (e.zona) {
@@ -7742,12 +7808,16 @@ export function huellaReserva(m) {
     // Reserva el rectángulo que contiene tanto la forma activa como la original.
     return { huella: { ancho: Math.max(base.ancho, actual.ancho), alto: Math.max(base.alto, actual.alto) } };
 }
-function casillasOtras(miembros, pos, id) {
-    return miembros.filter(m => m.id !== id && pos[m.id]).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
+function casillasOtras(miembros, pos, id, capa) {
+    return miembros.filter(m => m.id !== id && pos[m.id] && (!capa || capaCombatiente(m) === capa)).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
 }
+/** Piso de un combatiente cuando el mapa tiene pisos (si no, undefined: todos comparten el tablero). */
+export function pisoDe(c, m) { return c.mapa?.pisos ? capaCombatiente(m) : undefined; }
+/** Mapa táctico del piso en el que está el combatiente. */
+export const mapaDe = (c, m) => mapaDeCapa(c.mapa, pisoDe(c, m));
 export function cabeFichaEn(c, m, p, pos = posicionesTablero(c)) {
-    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
-    return cabeHuella(huellaReserva(m), p, dimensionesTablero(c), q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro');
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id, pisoDe(c, m)).map(claveHuella)), mapa = mapaDe(c, m);
+    return cabeHuella(huellaReserva(m), p, dimensionesTablero(c), q => ocupadas.has(claveHuella(q)) || mapa?.celdas[claveHuella(q)] === 'muro');
 }
 /** Tamaño del participante en el encuentro actual. */
 export function configurarHuellaParticipante(c, id, huella) {
@@ -7961,18 +8031,37 @@ function aplicarFormaConEspacio(c, m, forma, rng, empuje = forma.transformacion?
 }
 export function posicionesTablero(c) {
     const d = medidasTablero(c), { columnas, filas } = d, resultado = {}, ocupadas = new Set();
+    // Con pisos, cada piso tiene su propia ocupación y sus propios muros.
+    const capaDe = (m) => pisoDe(c, m) || '', clave = (m, q) => capaDe(m) + '|' + claveHuella(q);
     const colocar = (m, p) => {
-        const ficha = huellaReserva(m);
-        if (!p || !cabeHuella(ficha, p, d, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro'))
+        const ficha = huellaReserva(m), mapa = mapaDe(c, m);
+        if (!p || !cabeHuella(ficha, p, d, q => ocupadas.has(clave(m, q)) || mapa?.celdas[claveHuella(q)] === 'muro'))
             return false;
         resultado[m.id] = { ...p };
         for (const q of casillasHuella(ficha, p))
-            ocupadas.add(claveHuella(q));
+            ocupadas.add(clave(m, q));
         return true;
     };
     const presentes = c.miembros.filter(m => !m.manifestacion?.unida);
     for (const m of presentes)
         colocar(m, m.posicion);
+    // Con pisos, quien no cabe (aterriza sobre otro, sale de un túnel…) va a la casilla libre más cercana.
+    if (c.mapa?.pisos)
+        for (const m of presentes)
+            if (!resultado[m.id] && m.posicion) {
+                const vistas = new Set([claveHuella(m.posicion)]), cola = [m.posicion];
+                for (let i = 0; i < cola.length && !resultado[m.id]; i++) {
+                    if (colocar(m, cola[i]))
+                        break;
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const q = { x: cola[i].x + dx, y: cola[i].y + dy };
+                        if (q.x >= 0 && q.y >= 0 && q.x < columnas && q.y < filas && !vistas.has(claveHuella(q))) {
+                            vistas.add(claveHuella(q));
+                            cola.push(q);
+                        }
+                    }
+                }
+            }
     for (const m of presentes)
         if (!resultado[m.id]) {
             const xs = Array.from({ length: columnas }, (_, i) => m.bando === 'jugador' ? (i + 1) % columnas : (2 * columnas - 2 - i) % columnas);
@@ -8000,8 +8089,8 @@ export function casillasAlcanzables(c, actorId, alcance) {
     const posiciones = posicionesTablero(c), inicio = posiciones[actorId], { columnas, filas } = dimensionesTablero(c);
     // El portador puede entrar en la casilla de su manifestación para unirse.
     const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
-    const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id);
-    return distanciasMovimiento(inicio, otras, columnas, filas, c.mapa, alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
+    const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, pisoDe(c, m));
+    return distanciasMovimiento(inicio, otras, columnas, filas, mapaDe(c, m), alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
 }
 export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, limite, vuelo, ficha = {}) {
     if (!inicio)
@@ -8266,6 +8355,9 @@ export function configurarMapa(c, mapa) {
         throw Error('El mapa debe medir entre 8 y 24 casillas por lado.');
     if (Object.entries(mapa.celdas).some(([k, t]) => { const [x, y] = k.split(',').map(Number); return !/^\d+,\d+$/.test(k) || x >= mapa.columnas || y >= mapa.filas || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t); }))
         throw Error('Terreno inválido.');
+    const fallo = validarPisos(mapa.pisos, mapa.columnas, mapa.filas);
+    if (fallo)
+        throw Error(fallo);
     const n = copia(c);
     n.mapa = copia(mapa);
     const ps = posicionesTablero(n);
@@ -8279,7 +8371,7 @@ export function lineaVisible(a, b, mapa, verMuro = false) {
     if (!mapa)
         return true;
     const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
-    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro';
+    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro' || !!mapa.ciegas?.[`${x},${y}`];
     let { x, y } = a, ix = 0, iy = 0;
     while (ix < dx || iy < dy) {
         const cruce = (1 + 2 * ix) * dy - (1 + 2 * iy) * dx;
@@ -8301,6 +8393,9 @@ export function lineaVisible(a, b, mapa, verMuro = false) {
 function coberturaEntre(c, a, t) {
     if (!c.mapa)
         return 0;
+    if (c.mapa.pisos && pisoDe(c, a) !== pisoDe(c, t))
+        return 0;
+    const mapa = mapaDe(c, t);
     const p = posicionesTablero(c), fuente = casillasHuella(a, p[a.id]), objetivo = casillasHuella(t, p[t.id]);
     if (distanciaEntreFichas(a, p[a.id], t, p[t.id]) <= 1)
         return 0;
@@ -8308,9 +8403,9 @@ function coberturaEntre(c, a, t) {
     for (const q of objetivo)
         for (const u of fuente) {
             const d = distanciaCasillas(u, q);
-            if (d > distancia || !lineaVisible(u, q, c.mapa))
+            if (d > distancia || !lineaVisible(u, q, mapa))
                 continue;
-            const protege = c.mapa.celdas[claveHuella(q)] === 'cobertura';
+            const protege = mapa.celdas[claveHuella(q)] === 'cobertura';
             if (d < distancia) {
                 distancia = d;
                 cubierta = protege;
@@ -8322,7 +8417,7 @@ function coberturaEntre(c, a, t) {
 }
 function aplicarTerreno(c, m, rng = dadoSeguro) {
     const p = posicionesTablero(c)[m.id];
-    if (!tiene(m, 'vuelo') && p && casillasHuella(m, p).some(q => c.mapa?.celdas[claveHuella(q)] === 'peligro') && m.vida > 0) {
+    if (!tiene(m, 'vuelo') && (!c.mapa?.pisos || pisoDe(c, m) === 'suelo') && p && casillasHuella(m, p).some(q => c.mapa?.celdas[claveHuella(q)] === 'peligro') && m.vida > 0) {
         recibir(c, m, m, { ...basico(), efecto: 'dano' }, 2, [], rng);
         log(c, `${m.nombre}: terreno peligroso, 2 de daño.`);
     }

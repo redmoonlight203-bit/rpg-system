@@ -469,3 +469,25 @@ export function dibujarMuestraPieza(ctx: Ctx, pieza: PiezaColocada['pieza'], tam
 }
 /** Muestra de un suelo para la paleta del editor. */
 export function dibujarMuestraSuelo(ctx: Ctx, suelo: SueloV4, tam: number) { ctx.fillStyle = patron(ctx, suelo, 64); ctx.fillRect(0, 0, tam, tam); }
+
+/**
+ * Dibuja un piso del tablero. Cielo: el suelo visto desde arriba, con bruma y nubes encima.
+ * Subsuelo: la caverna. Agua: el suelo con todo lo que no es agua en penumbra.
+ */
+export function dibujarPisoV4(ctx: Ctx, mapa: MapaCombate, piso: 'suelo' | 'aire' | 'subsuelo' | 'agua' | 'plano', tam: number, techos = true) {
+    const w = mapa.columnas, h = mapa.filas, semilla = mapa.procedural?.semilla || 'pisos';
+    if (piso === 'subsuelo' && mapa.pisos?.subsuelo?.escena && mapa.procedural) {
+        dibujarEscenaV4(ctx, { ...mapa, procedural: { ...mapa.procedural, escena: mapa.pisos.subsuelo.escena as EscenaV4 } }, tam, false);
+        return;
+    }
+    dibujarEscenaV4(ctx, mapa, tam, piso === 'aire' ? true : techos);
+    if (piso === 'aire') {
+        ctx.fillStyle = 'rgba(176,210,240,.38)'; ctx.fillRect(0, 0, w * tam, h * tam);
+        const ciegas = mapa.pisos?.aire?.ciegas || {}, es = (x: number, y: number) => !!ciegas[`${x},${y}`];
+        ctx.save(); ctx.globalAlpha = .3; ctx.translate(tam * .3, tam * .45); capaSuelo(ctx, w, h, tam, 'nube', es, semilla, t => { t.fillStyle = 'rgba(30,50,80,.8)'; t.fillRect(0, 0, w * tam, h * tam); }); ctx.restore();
+        ctx.save(); ctx.globalAlpha = .92; capaSuelo(ctx, w, h, tam, 'nube', es, semilla); ctx.restore();
+    } else if (piso === 'agua') {
+        const agua = mapa.pisos?.agua?.celdas || {};
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { ctx.fillStyle = agua[`${x},${y}`] === 'muro' ? 'rgba(4,10,18,.62)' : 'rgba(40,120,170,.25)'; ctx.fillRect(x * tam, y * tam, tam, tam); }
+    }
+}

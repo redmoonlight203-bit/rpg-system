@@ -62,3 +62,8 @@ main.arena-ampliada{position:fixed!important;inset:0!important;z-index:9999;over
 @keyframes nube-destello{0%,85%,100%{opacity:0}87%{opacity:.9}92%{opacity:.15}}
 @media(prefers-reduced-motion:reduce){.capa-nubes-zona,.capa-nube,.nube-rayo,.nube-destello{animation:none!important}.nube-rayo{opacity:.55}}
 .campo-info-zona strong{color:#dfe8f2}
+/* Pisos apilados: selector y fichas de otros pisos atenuadas. */
+.tactical-pisos{display:inline-flex;gap:2px;border:1px solid color-mix(in srgb, var(--color-cyan-500) 40%, transparent);border-radius:8px;padding:2px;background:color-mix(in srgb, var(--color-neutral-950) 70%, transparent)}
+.tactical-pisos button{padding:4px 9px;border-radius:6px;font-size:12px;color:var(--color-neutral-300);background:transparent;border:0;cursor:pointer}
+.tactical-pisos button[aria-pressed=true]{background:var(--color-cyan-800);color:var(--color-cyan-50)}
+.tactical-cell.otro-piso .ficha,.tactical-cell.otro-piso img{opacity:.42;filter:grayscale(.6)}

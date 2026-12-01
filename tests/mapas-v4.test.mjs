@@ -76,3 +76,16 @@ test('v4: todas las combinaciones de ancho y alto quedan conectadas',()=>{
   assert.equal(validarMapa(m).length,0,`${bioma} ${w}x${h} ${i}`);
  }
 });
+
+test('v4: pisos de cielo, subsuelo y agua coherentes con el suelo y portables',()=>{
+ for(let i=0;i<40;i++){
+  const m=v4.generarMapaV4(base(16,12),{semilla:`p${i}`,bioma:'pradera',densidad:.5});
+  const conPisos={...m,pisos:v4.generarPisosV4(m)};
+  assert.doesNotThrow(()=>leerArchivoMapa(JSON.stringify(conPisos)));
+  const e=m.procedural.escena;
+  for(let y=0;y<12;y++)for(let x=0;x<16;x++){const k=`${x},${y}`,agua=(e.suelos[k]||e.sueloBase).startsWith('agua');assert.equal(conPisos.pisos.agua.celdas[k]===undefined,agua,k);}
+  assert.equal(Object.keys(conPisos.pisos.aire.celdas).length,0,'el cielo no bloquea el paso');
+  const sub={...m,celdas:conPisos.pisos.subsuelo.celdas};
+  assert.equal(validarMapa(sub).length,0,'los túneles están conectados');
+ }
+});

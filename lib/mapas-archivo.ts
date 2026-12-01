@@ -1,6 +1,7 @@
 import type { MapaCombate } from './combate';
 import { urlAtlasPermitida } from './tileset-yugen';
 import { BIOMAS_V4, validarEscenaV4, type BiomaV4 } from './mapas-v4';
+import { validarPisos } from './pisos';
 /** Portable documents use the bundled asset URL, never an embedded copy of the large sheet. */
 export function leerArchivoMapa(texto: string): MapaCombate {
     if (texto.length > 1000000)
@@ -12,6 +13,9 @@ export function leerArchivoMapa(texto: string): MapaCombate {
     for (const [k, t] of Object.entries(m.celdas))
         if (!claveValida(k) || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t))
             throw Error('El mapa contiene terrenos inválidos.');
+    const fallo = validarPisos(m.pisos, m.columnas, m.filas);
+    if (fallo) throw Error(fallo);
+    for (const piso of Object.values(m.pisos || {})) if (piso.escena !== undefined) { const e = validarEscenaV4(piso.escena, m.columnas, m.filas); if (e) throw Error(e); }
     const p = m.procedural;
     if (p) {
         if (p.generatorVersion === '4.0.0') {
