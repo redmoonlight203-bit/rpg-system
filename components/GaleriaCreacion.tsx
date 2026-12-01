@@ -23,6 +23,7 @@ import type {ConfiguracionArtefacto} from "../lib/artefactos";
 import type {RequisitosUso} from "../lib/combate";
 import type {VinculoNaturaleza} from "../lib/yunque-borrador";
 import type {InvocacionEditor} from "./EditorInvocacion";
+import type {CategoriaBase} from "../lib/estadisticas";
 
 export type PiezaGaleria = {
   linea_evolutiva?: import('../lib/evolucion').LineaEvolutiva | null;
@@ -43,6 +44,8 @@ export type PiezaGaleria = {
   requisitos_uso?: RequisitosUso;
   naturaleza_vinculo?: VinculoNaturaleza;
   consumible?: boolean;
+  estado?: string;
+  nivel?: number;
   nivel_maximo?: number;
 };
 export type PropsGaleria<T extends PiezaGaleria> = {
@@ -50,6 +53,7 @@ export type PropsGaleria<T extends PiezaGaleria> = {
   items: T[]; cargando: boolean; iconoDe: (item:T)=>string;
   tipoDe: (item: T) => TipoCreacion; clasificacion: (clave: string) => string;
   clasificaciones: { clave: string; nombre: string }[];
+  categorias?: CategoriaBase[];
   etiqueta: (item: T, clave: string) => string;
   onEditar: (item: T) => void; onEntregar: (item: T) => void;
   onRestablecer?: (item:T)=>Promise<void>;

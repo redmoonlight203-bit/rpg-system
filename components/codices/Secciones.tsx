@@ -32,7 +32,7 @@ export function tieneDatos<T extends PiezaGaleria>(ctx:ContextoCodice<T>,clave:C
     case "tirada":return ctx.config.tarot.tirada&&conDados(ctx).length>0;
     case "pasivas":case "ritual":return !!item.reglas_pasivas?.length;
     case "reglas":return !!item.reglas?.length;
-    case "grimorio":return !!item.habilidades?.length;
+    case "grimorio":return ctx.grimorio.length>0;
     case "arsenal":return Object.values(item.equipamiento||{}).some(Boolean);
     case "talismanes":return !!item.pasivas?.length;
     case "vinculos":return vinculosDe(item,ctx.props.items).length>0;
@@ -194,7 +194,7 @@ function Contenido<T extends PiezaGaleria>({ctx,clave,varianteId}:{ctx:ContextoC
     case "pasivas":return <ListaPasivas ctx={ctx}/>;
     case "ritual":return <Ritual ctx={ctx}/>;
     case "reglas":return <ListaReglas ctx={ctx}/>;
-    case "grimorio":return <div className="cx-abanico">{item.habilidades.map((id,i)=><MiniTarot key={id} ctx={ctx} id={id} indice={i-(item.habilidades.length-1)/2}/>)}</div>;
+    case "grimorio":return <div className="cx-abanico">{ctx.grimorio.map(({id,heredada},i)=><MiniTarot key={id} ctx={ctx} id={id} heredada={heredada} indice={i-(ctx.grimorio.length-1)/2}/>)}</div>;
     case "arsenal":return <Arsenal ctx={ctx}/>;
     case "talismanes":return <div className="cx-minis">{item.pasivas.map(id=><MiniSello key={id} ctx={ctx} id={id}/>)}</div>;
     case "vinculos":return <>

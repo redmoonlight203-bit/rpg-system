@@ -38,6 +38,26 @@ test('personaje: preparar batalla y tienda de almas; alma única en uso',()=>{
  assert.match(alma,/Restablecer y devolver a La creación/);
 });
 
+test('el Grimorio incluye el Rei-Gan heredado por linaje y lo muestra una sola vez',()=>{
+ const kuro=fixture('personaje',{id:'cuatro',nombre:'Cuatro Kuro',tipo:'rama-kuro',habilidades:[]});
+ const rei=fixture('habilidad',{id:'rei-gan',nombre:'Rei-Gan',estado:'aprobado',requisitos_uso:{razas:['kuro'],herencia:true}});
+ const bio=fixture('habilidad',{id:'bioelectricidad',nombre:'Bioelectricidad Kuro',estado:'aprobado',
+  requisitos_uso:{razas:['kuro'],clanes:['117680e2-317a-4768-8673-1d5df468f2ea'],herencia:true}});
+ const espejo=fixture('habilidad',{id:'espejo',nombre:'Espejo de Obsidiana',estado:'aprobado',personal_de:kuro.id});
+ const categorias=[{id:'k',clave:'kuro',nombre:'Kuro'},{id:'s',clave:'rama-kuro',nombre:'Rama Kuro',parent_id:'k'}];
+ const dibujar=item=>vista(item,[item,rei,bio,espejo],{props:propsBase([item,rei,bio,espejo],{categorias})});
+ const soloHeredada=dibujar(kuro);
+ assert.match(soloHeredada,/>Grimorio</);
+ assert.match(soloHeredada,/aria-label="Abrir Rei-Gan \(heredada\)"/);
+ assert.match(soloHeredada,/>Heredada</);
+ assert.doesNotMatch(soloHeredada,/aria-label="Abrir Bioelectricidad Kuro/);
+ const conVinculos=dibujar({...kuro,habilidades:[espejo.id,rei.id,bio.id]});
+ assert.equal((conVinculos.match(/aria-label="Abrir Rei-Gan \(heredada\)"/g)||[]).length,1);
+ assert.match(conVinculos,/aria-label="Abrir Espejo de Obsidiana"/);
+ assert.match(conVinculos,/aria-label="Abrir Bioelectricidad Kuro"/);
+ assert.doesNotMatch(dibujar({...kuro,tipo:'humanos'}),/aria-label="Abrir Rei-Gan/);
+});
+
 test('un vínculo a una creación borrada no es un botón',()=>{
  const html=vista(fixture('objeto',{habilidades:['no-existe']}));
  assert.match(html,/Creación no disponible/);

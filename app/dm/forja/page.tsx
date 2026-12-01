@@ -225,6 +225,7 @@ export default function Forja(){
  {operacion&&<ForjaOperacion item={operacion.item} modo={operacion.modo} onClose={()=>setOperacion(null)} onDone={()=>{if(operacion.modo==="batalla")setPreparados(true);setAviso(operacion.modo==="batalla"?"Instancias preparadas con su equipo y habilidades.":operacion.item.ligado_al_alma?"Pertenencia única entregada al baúl del alma de la cuenta.":operacion.item.tipo_creacion==="personaje"?"Personaje entregado a la cuenta.":"Copias entregadas al personaje.");setOperacion(null);setRevision(v=>v+1);}}/>}
  {pestana==="creacion"?<GaleriaCreacion
  esMonstruo={f=>esMonstruo(categorias,f.tipo)}
+ categorias={categorias}
  items={activas} cargando={cargando} iconoDe={f=>iconoCreacion(categorias,f)} tipoDe={f=>tipoDe(f,categorias)}
  clasificacion={nombreClasificacion} clasificaciones={clasificaciones.map(c=>({clave:c.clave,nombre:etiquetaClasificacion(c)}))}
  etiqueta={(f,clave)=>atributosEfectivos(categorias,atributos,f.tipo).find(a=>a.clave===clave)?.etiqueta||clave}
