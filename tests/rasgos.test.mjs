@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cargarDependencia} from './helpers/cargar-ts.mjs';
 import {CB,BIO,bola} from './helpers/kuro.mjs';
-const {validarRasgo,etiquetasDe,potenciar,describirPotenciado,potenciadoresPara}=cargarDependencia('./rasgos');
+const {validarRasgo,etiquetasDe,potenciar,describirPotenciado,potenciadoresPara,sigla}=cargarDependencia('./rasgos');
 test('el rasgo de ejemplo (bioelectricidad) se valida',()=>{assert.equal(validarRasgo(BIO),null);});
+test('el coste de un potenciador usa las siglas que declara el recurso',()=>{
+ assert.equal(sigla('Cargas (CB)'),'CB');
+ assert.equal(sigla('Carga Bioeléctrica'),'CB');
+});
 test('un potenciador acepta al menos una etiqueta y añade algo',()=>{
  assert.match(validarRasgo({...BIO,potenciadores:[{...BIO.potenciadores[0],acepta:[]}]}),/etiqueta/);
  assert.match(validarRasgo({...BIO,potenciadores:[{...BIO.potenciadores[0],componentes_anadidos:[]}]}),/al menos un componente/);

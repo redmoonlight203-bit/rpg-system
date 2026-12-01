@@ -130,7 +130,10 @@ export function potenciar(e:Efecto,rasgos:Rasgo[],elecciones:EleccionPotenciador
  if(comps.length>MAX_COMPONENTES)throw Error(`Una técnica combina como máximo ${MAX_COMPONENTES} componentes.`);
  return {efecto:{...e,componentes:comps},coste,estados,capas};
 }
-export const sigla=(nombre:string)=>nombre.split(/\s+/).filter(p=>p.length>2).map(p=>p[0].toUpperCase()).join('')||nombre.slice(0,3);
+export function sigla(nombre:string){
+ const explicita=nombre.match(/\(([A-ZÁÉÍÓÚÜÑ0-9]{1,6})\)\s*$/)?.[1];
+ return explicita||nombre.split(/\s+/).filter(p=>p.length>2).map(p=>p[0].toUpperCase()).join('')||nombre.slice(0,3);
+}
 const formula=(c:Pick<ComponenteDano,'cantidad'|'caras'|'elemento'>)=>`${c.cantidad}d${c.caras} ${NOMBRE_ELEMENTO[c.elemento]||c.elemento}`;
 /** «Bola de fuego 2d6 fuego + 2d6 electricidad por 2 CB». */
 export function describirPotenciado(nombre:string,e:Efecto,coste:CostePotenciado):string{
