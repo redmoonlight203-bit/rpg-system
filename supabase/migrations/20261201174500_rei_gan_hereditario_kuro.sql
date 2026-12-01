@@ -4,41 +4,44 @@ begin;
 
 -- La instantánea del inventario sustituye la configuración que envía la herencia.
 -- Conserva su marca en esta entrega, después de que se genere la instantánea.
-create function private.rei_gan_marcar_herencia() returns trigger
+create or replace function private.rei_gan_marcar_herencia() returns trigger
 language plpgsql security invoker set search_path='' as $$
 begin
-  new.configuracion:=new.configuracion||'{"heredada":true}'::jsonb;
+  if new.configuracion->'requisitos_uso' @> '{"razas":["kuro"],"herencia":true}'::jsonb
+    and jsonb_path_exists(new.configuracion,'$.efectos[*].transformacion ? (@.familia == "rei_gan")') then
+    new.configuracion:=new.configuracion||'{"heredada":true}'::jsonb;
+  end if;
   return new;
 end;
 $$;
 revoke all on function private.rei_gan_marcar_herencia() from public,anon,authenticated;
-create trigger zz_rei_gan_marcar_herencia before insert on public.inventario_jugador
-for each row when (new.forja_id='61e39bbe-0dcb-459f-95de-f8b709ac4a2a' and new.motivo_entrega='Herencia del linaje')
+create or replace trigger zz_rei_gan_marcar_herencia before insert on public.inventario_jugador
+for each row when (new.forja_id is not null and new.motivo_entrega='Herencia del linaje')
 execute function private.rei_gan_marcar_herencia();
 
 do $rei_gan$
 declare
-  rei constant uuid := '61e39bbe-0dcb-459f-95de-f8b709ac4a2a';
-  anterior constant uuid := '85ddddb6-484c-46f3-9ebf-138d400fdbf2';
-  cuatro constant uuid := '9b0e02b4-9a8d-4e29-92a0-3bc1c8b0f2d3';
-  espejo constant uuid := '0125f072-a83a-4a1d-ac7a-62a2d59df9c5';
+  rei uuid;
+  anterior uuid;
+  cuatro uuid;
   requisitos_linaje constant jsonb := '{"razas":["kuro"],"herencia":true}';
   descripcion_abrir constant text := 'Abre el ojo del linaje Kuro y habilita sus fases según la maestría del Rei-Gan. Cada cristalización desarrolla su propio poder en una habilidad personal.';
   compartido public.forja_maestra%rowtype;
   personal public.forja_maestra%rowtype;
   acciones jsonb;
 begin
-  select * into compartido from public.forja_maestra where id=rei for update;
-  select * into personal from public.forja_maestra where id=anterior for update;
   -- Las bases sin este catálogo de campaña pueden desplegar la plantilla en el Yunque.
-  if compartido.id is null and personal.id is null then return; end if;
-  if compartido.requisitos_uso=requisitos_linaje and personal.estado='archivado' then return; end if;
-  if compartido.id is null or personal.id is null
-    or compartido.nombre<>'Rei-Gan' or compartido.personal_de is not null
-    or personal.personal_de is distinct from cuatro or personal.nombre<>'Cuatro Kuro · Rei-Gan'
-    or compartido.estado<>'aprobado' or personal.estado<>'aprobado'
-    or compartido.tipo_creacion<>'habilidad' or personal.tipo_creacion<>'habilidad'
-    or compartido.niveles_creacion is not null or personal.niveles_creacion is null
+  if not exists(select 1 from public.forja_maestra where nombre in ('Rei-Gan','Cuatro Kuro · Rei-Gan')) then return; end if;
+  select * into strict compartido from public.forja_maestra
+  where nombre='Rei-Gan' and tipo_creacion='habilidad' and personal_de is null and estado='aprobado' for update;
+  if compartido.requisitos_uso=requisitos_linaje then return; end if;
+  select id into strict cuatro from public.forja_maestra
+  where nombre='Cuatro Kuro' and tipo_creacion='personaje' and tipo='kuro' and estado='aprobado' for update;
+  select * into strict personal from public.forja_maestra
+  where nombre='Cuatro Kuro · Rei-Gan' and tipo_creacion='habilidad' and personal_de=cuatro and estado='aprobado' for update;
+  rei:=compartido.id;
+  anterior:=personal.id;
+  if compartido.niveles_creacion is not null or personal.niveles_creacion is null
     or not exists(select 1 from public.categorias_forja where clave='kuro') then
     raise exception 'Las entradas originales de Rei-Gan cambiaron.';
   end if;
@@ -75,7 +78,7 @@ begin
   -- la copia que el motor de herencia entrega al crear al personaje de campaña.
   update public.forja_maestra set habilidades=habilidades-anterior::text where id=cuatro;
   update public.forja_maestra set descripcion='Poder personal de la cristalización de Cuatro. Su clon revela fuego negro al caer.'
-  where id=espejo and personal_de=cuatro and tipo_creacion='habilidad';
+  where nombre='Cuatro Kuro · Espejo de Obsidiana' and personal_de=cuatro and tipo_creacion='habilidad';
 
   -- Conserva el antiguo prototipo ocular sin que ofrezca una segunda habilidad en La Creación.
   update public.forja_maestra set nombre='Rei-Gan · borrador anterior',estado='archivado',personal_de=null,
