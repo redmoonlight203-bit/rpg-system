@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rei-Gan · Cuatro Kuro</title>
+<title>Rei-Gan · YŪGEN</title>
 <style>
 :root{color-scheme:dark;--bg:#110f13;--plate:#1c181e;--line:#3f333e;--ink:#f4e8e6;--muted:#beafb9;--accent:#ff9ca7}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 46% 0%,#271b25,var(--bg) 40%);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
@@ -19,7 +19,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 26px}button, a{font:inheri
 </head>
 <body>
 <main>
-<header><h1>Rei-Gan de Cuatro Kuro</h1><p>Iconos y animaciones de las fases, los clavos y las llamas negras.</p></header>
+<header><h1>Rei-Gan</h1><p>Fases y técnicas oculares del linaje Kuro. Las invocaciones y los clavos de Cuatro tienen sus propios filtros.</p></header>
 <nav id="filtros" aria-label="Familias de técnicas"></nav>
 <div class="layout">
 <section class="visor" aria-label="Animación seleccionada">
@@ -38,7 +38,7 @@ if (!response.ok) throw new Error('No se pudo cargar el catálogo de efectos')
 const pistas = await response.json()
 const ids = (inicio,fin) => Array.from({length:fin-inicio},(_,i)=>inicio+i)
 const grupos = {
- Todos:ids(0,pistas.length),
+ 'Rei-Gan':ids(0,27),
  Fases:ids(0,4),
  Despertado:ids(4,9),
  Cristalizado:[...ids(9,18),26],
@@ -49,7 +49,7 @@ const grupos = {
 const rejilla = document.querySelector('#rejilla')
 const visor = document.querySelector('#visor')
 const filtros = document.querySelector('#filtros')
-let actual = 27
+let actual = 1
 let ciclo = 0
 function asset(path){return './' + path}
 function mostrarIcono(){
@@ -102,7 +102,7 @@ document.querySelector('#reproducir').addEventListener('click',()=>{
  visor.alt='Animación de '+item.nombre
 })
 document.querySelector('#icono').addEventListener('click',mostrarIcono)
-pintar('Todos')
+pintar('Rei-Gan')
 </script>
 </body>
 </html>
