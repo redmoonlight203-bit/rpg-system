@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs';
 import * as motor from '../supabase/functions/equipo-combate/motor.js';
 const entrada=readFileSync(new URL('../supabase/functions/combate-jugador/index.ts',import.meta.url),'utf8').replace(/^import (\{[^}]+\}) from '\.\.\/equipo-combate\/motor.js';/m,'const $1=motor;');
 const jugador='00000000-0000-0000-0000-000000000001', combate='00000000-0000-0000-0000-000000000002';
-function servidor({auth=true,turno=true,usada=false,area=false,sinPH=false,sinCambios=false,timeoutCommit=false,ojo=null,legendaria=false,invoca=false,invocada=null,pendiente=false}={}){
+function servidor({auth=true,turno=true,usada=false,area=false,sinPH=false,sinCambios=false,timeoutCommit=false,ojo=null,legendaria=false,invoca=false,invocada=null,pendiente=false,preparar=null}={}){
  let handler,versionActual=3;const escrituras=[],lecturas=[],recibos=new Map();let c=motor.agregar(motor.nuevoCombate(),{id:'a',nombre:'Axel',stats:{vida:20,ph:10,fatiga:5},configuracion:{tipo_creacion:"personaje"}},'jugador',()=>10);c=motor.agregar(c,{id:'b',nombre:'Secreto enemigo',stats:{vida:100,ph:500},configuracion:{tipo_creacion:"personaje",habilidades:[{nombre:'Ataque secreto',stats:{}}]}},'enemigo',()=>1);if(ojo)c.miembros[0].configuracion.habilidades=[{id:'h',nombre:'Linaje',stats:{},efectos:[{id:'ojo',nombre:'Ojo',efecto:'estado',estado:'Ojo',cantidad:0,caras:4,modificador:0,tipo_dano:'',duracion:0,coste_ph:0,vision:ojo}]}];if(legendaria){c.miembros[0].stats.acciones_legendaria=1;c.miembros[0].configuracion.habilidades=[{id:'h',nombre:'Linaje',stats:{},efectos:[{id:'leg',nombre:'Zarpa',efecto:'dano',cantidad:1,caras:6,modificador:0,tipo_dano:'físico',estado:'',duracion:0,coste_ph:0,presupuesto:'legendaria'},{id:'nor',nombre:'Tajo',efecto:'dano',cantidad:1,caras:6,modificador:0,tipo_dano:'físico',estado:'',duracion:0,coste_ph:0}]}];c.miembros[0].posicion={x:1,y:1};c.miembros[1].posicion={x:2,y:1};}if(invoca){c.miembros[0].configuracion.habilidades=[{id:'sol',nombre:'Sol sagrado',stats:{},efectos:[],configuracion_invocacion:{modo:'jugador_en_combate',claseMaxima:'C',duracionTurnos:3,maxHabilidades:1,costePh:2}}];}c=motor.iniciar(c,()=>10);c.actual=turno?'a':'b';if(pendiente)c.solicitud_invocacion={id:'s1',actor:'a',habilidad:'sol',ronda:c.ronda};if(invocada){c.miembros.push({...structuredClone(c.miembros[1]),id:'inv',nombre:'Lobo',personaje_id:undefined,bando:'jugador',vida:8,stats:{vida:8,movimiento:4},configuracion:{tipo_creacion:'personaje'},invocacion:{invocador:invocada,habilidad:'sol',restantes:3},posicion:{x:3,y:3},estados:[]});c.actual='inv';}c.miembros[0].personaje_id='1';c.miembros[0].accion_usada=usada;
  if(area){c.miembros[0].configuracion.habilidades=[{id:'h',nombre:'Azul',stats:{},efectos:[{id:'azul',nombre:'Azul',efecto:'dano',cantidad:2,caras:6,modificador:0,tipo_dano:'energia',estado:'',duracion:0,coste_ph:2,salvacion:{cd:12,atributo:'salvacion',exito:'mitad'},tablero:{alcance:6,forma:'circulo',tamano:2,afecta:'enemigos',desplazamiento:{tipo:'atraer',casillas:2,cuando:'siempre'},derribo:'fallo_salvacion'}}]}];c.miembros[0].posicion={x:1,y:1};c.miembros[1].posicion={x:6,y:1};}
 
  if(sinPH){c.miembros[0].stats.ph=0;c.miembros[0].ph=99;}
+ if(preparar)c=preparar(c);
  const mock=async(url,options)=>{if(url.endsWith('/jugador_accion_estado_servidor')){const q=JSON.parse(options.body);return Response.json(recibos.get(q.p_action_id)||{confirmada:false});}
  if(url.endsWith('/jugador_preparar_accion_servidor')){const q=JSON.parse(options.body);lecturas.push(q);return Response.json({id:combate,nombre:'Prueba',version:versionActual,combate:c,actor:c.miembros[0],recibo:recibos.get(q.p_action_id)||{confirmada:false}});}
  if(url.endsWith('/jugador_confirmar_accion_servidor')){if(timeoutCommit)return Response.json({message:'canceling statement due to statement timeout',code:'57014'},{status:500});const q=JSON.parse(options.body);if(!recibos.has(q.p_action_id)){escrituras.push(q);c=q.p_datos;versionActual++;recibos.set(q.p_action_id,{confirmada:true,repetida:true,action_id:q.p_action_id,version_aplicada:versionActual,evento:c.evento_visual});}return Response.json({id:combate,nombre:'Prueba',version:versionActual,combate:c,actor:c.miembros[0],recibo:recibos.get(q.p_action_id)});}
@@ -117,4 +118,32 @@ test('no se puede manejar la invocación de otro',async()=>{
  const s=servidor({invocada:'b',turno:false});
  assert.equal((await s.handler(req({operacion:'pasar',version:3,controlado_id:'inv'}))).status,400);
  assert.equal(s.escrituras.length,0);
+});
+
+test('iluminación: las siluetas viajan sin identidad y la antorcha se maneja desde el servidor',async()=>{
+ const oscuro=c=>{c.politica={...c.politica,niebla:'individual',luz:'noche_cerrada'};c.miembros[0].posicion={x:1,y:1};c.miembros[1].posicion={x:5,y:1};c.miembros[1].rumbo='o';return c;};
+ let s=servidor({preparar:c=>oscuro(c)});
+ let data=await(await s.handler(req({}))).json();
+ assert.equal(data.luz.hora,'noche_cerrada');
+ assert.ok(!data.objetivos.some(o=>o.id==='b'),'a oscuras no se ve al enemigo');
+ assert.equal(data.niebla.siluetas,undefined);
+ // Con antorcha (3 de luz y 2 de penumbra), a 4 casillas es una silueta anónima.
+ s=servidor({preparar:c=>{c=oscuro(c);c.miembros[0].antorcha={nombre:'Antorcha',radio:3,penumbra:2,apaga_en_ronda:null};return c;}});
+ data=await(await s.handler(req({}))).json();
+ assert.ok(!data.objetivos.some(o=>o.id==='b'));
+ assert.deepEqual(data.luz.sombras.map(x=>x.posicion),[{x:5,y:1}]);
+ assert.ok(!JSON.stringify(data.luz).includes('Secreto'));
+ assert.equal(data.actor.antorcha.nombre,'Antorcha');
+ const r=await s.handler(req({operacion:'antorcha',antorcha:'soltar',version:3}));
+ assert.equal(r.status,200);
+ assert.equal(s.escrituras.at(-1).p_datos.antorchas.length,1);
+ assert.equal((await s.handler(req({operacion:'antorcha',antorcha:'tirar',version:3}))).status,400);
+});
+test('iluminación: atacar a ciegas una casilla vacía gasta la acción en el servidor',async()=>{
+ const s=servidor({preparar:c=>{c.politica={...c.politica,niebla:'individual',luz:'noche_cerrada'};c.miembros[0].posicion={x:1,y:1};c.miembros[1].posicion={x:6,y:1};return c;}});
+ const r=await s.handler(req({operacion:'atacar_casilla',version:3,accion_id:'ataque',centro:{x:2,y:1}}));
+ assert.equal(r.status,200);
+ const guardado=s.escrituras.at(-1).p_datos;
+ assert.equal(guardado.miembros[0].accion_usada,true);
+ assert.ok(guardado.registro[0].includes('golpe al vacío'));
 });

@@ -26,6 +26,7 @@ import {tipoAnimacionArma} from "./animaciones-armas";
 import {mapaDeCapa,bloqueoEntrePisos,ocultoEnNubes,validarPisos,type CapaTablero,type PisosMapa} from "./pisos";
 import {validarDimension,esPersistente,type DefinicionDimension,type ReglasDimension,type ContenidoDimension,type FichaParticipante,type ObjetoAlmacen} from "./dimensiones";
 import {esqueletoBase,type Esqueleto} from "./esqueletos";
+import {luzAmbiente,iluminar,celdasOnda,esHora,LUZ_PIEZAS,LUZ_BRILLO,ANTORCHA_IMPROVISADA,validarLuz,type HoraEncuentro,type NivelLuz,type FocoLuz,type AntorchaPortada,type AntorchaSuelo,type OndaRuido} from "./luz";
 import {ATRIBUTOS_VIDA,direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,VECTOR_DIRECCION,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
 export type RequisitosUso={razas?:string[];minimos?:Record<string,number>;nivel_minimo?:number;habilidades?:string[];desbloqueo_automatico?:boolean;
  /** Clanes (cualquiera de la lista). Se comprueban al heredar: el servidor entrega y retira la copia. */
@@ -58,7 +59,9 @@ export function faltantesRequisitos(r:RequisitosUso|undefined,razas:string[],sta
 function baseRequisitos(m:Combatiente){return Object.fromEntries(Object.entries(m.stats).map(([k,v])=>[k,v-(m.configuracion.bonos_equipamiento?.[k]||0)]));}
 function requisitosFuente(m:Combatiente,f:{requisitos_uso?:RequisitosUso}){return faltantesRequisitos(f.requisitos_uso,[m.configuracion.raza||'',...(m.configuracion.linaje_raza||[])],baseRequisitos(m),[...(m.configuracion.habilidades_conocidas||[]),...(m.configuracion.habilidades||[]).map(h=>h.forja_id||h.id||'')]);}
 export type Situacion = "activo" | "inconsciente" | "muerto" | "retirado" | "rendido" | "capturado";
-export type PoliticaEncuentro = {campana?:string;niebla?:'individual'|'bando';modo:"oficial"|"entrenamiento"; automatico:boolean; limite_rondas:number; exp_base:number; exp_objetivo:number; dificultad:number; reparto:"replicar"|"repartir"|"participacion"; premiar_retirados:boolean};
+export type PoliticaEncuentro = {campana?:string;niebla?:'individual'|'bando';
+  /** Iluminación (docs/iluminacion.md): hora del encuentro. Sin ella no hay luz ni sus reglas. */
+  luz?:HoraEncuentro;modo:"oficial"|"entrenamiento"; automatico:boolean; limite_rondas:number; exp_base:number; exp_objetivo:number; dificultad:number; reparto:"replicar"|"repartir"|"participacion"; premiar_retirados:boolean};
 export type CierreEncuentro = {id:string; motivo:string; ganador:Bando|null; ronda:number; participantes:{id:string;nombre:string;bando:Bando;personaje_id?:string;situacion:Situacion;invocado:boolean}[]};
 export type EventoDominio = {id:string;tipo:"enemigo_derrotado"|"encuentro_finalizado";actor?:string;objetivo?:string;ronda:number};
 export type Bando = "jugador" | "enemigo";
@@ -123,6 +126,12 @@ export type DimensionActiva={id:string;nombre:string;
   objetos?:ObjetoAlmacen[];ronda_oleada?:number};
 export type Combatiente = {
   rumbo?: DireccionOcular;
+  /** Antorcha en la mano (ocupa una mano). */
+  antorcha?: AntorchaPortada;
+  /** Acaba de lanzar magia: brilla y se ve hasta el inicio de su siguiente turno. */
+  destello?: boolean;
+  /** Ningún rival lo ha detectado todavía: su primer golpe contra quien no lo ve es crítico. */
+  emboscada?: boolean;
   /** Formato antiguo de solicitud (por combatiente); hoy vive en `Combate.solicitud_invocacion`. Se borra al invocar. */
   solicitud_invocacion?: {accion:string;turno:number};
   ultima_defensa?:{id:string;animacion:string};
@@ -279,6 +288,10 @@ export type Combate = {
   dimensiones?: DimensionActiva[];
   /** Conexiones y cables activos (primitiva «Conexión»). */
   conexiones?: ConexionActiva[];
+  /** Antorchas encendidas en el suelo. */
+  antorchas?: AntorchaSuelo[];
+  /** Ruido en la oscuridad: manchas aproximadas de quien atacó o se movió sin luz. */
+  ondas?: OndaRuido[];
 };
 export type Accion = {
   progreso_id?: string;
@@ -1145,6 +1158,9 @@ function area(
   return recibir(c, a, t, e, total, [...antes, ...impacto], rng);
 }
 function entrar(c: Combate, m: Combatiente, rng: RNG) {
+  // Su ruido y su destello duran hasta el inicio de su siguiente turno.
+  if(c.ondas)c.ondas=c.ondas.filter(o=>o.autor!==m.id);
+  delete m.destello;
   aplicarTerreno(c,m,rng);
   if(m.espejo_mental){
     const e=m.espejo_mental;
@@ -1268,6 +1284,7 @@ function iniciarInterno(c: Combate, rng: RNG) {
   const espacios=posicionesTablero(n);
   if(n.miembros.some(m=>!espacios[m.id]))throw Error("No hay espacio para todas las fichas en el mapa.");
   n.fase = "en_curso";
+  marcarEmboscadas(n);
   for (const m of n.miembros) emitirMotor(n, 'inicio_combate', m, m, m, rng);
   for (const m of n.miembros) eventoRecurso(n, m, 'inicio_combate');
   for (const m of n.miembros) if (combatienteActivo(m)) mantenerVisiones(n, m);
@@ -1387,6 +1404,7 @@ function registrar(c: Combate, fn: () => Combate, rng:RNG=dadoSeguro, autor:stri
   if(n.fase==='en_curso'&&n.actual&&!n.miembros.some(m=>m.id===n.actual&&combatienteActivo(m))){n=siguienteInterno(n,rng);evaluarCierre(n);}
   if(n.fase==='en_curso')retirarInvocaciones(n);
   if(n.fase==='en_curso'){
+    actualizarLuz(c,n);
     sincronizarZonas(n,rng);sincronizarDominios(n,rng);sincronizarMiradas(n,rng);
     for(const m of n.miembros)m.estados=m.estados.filter(e=>{
       if(!e.fuente_fase)return true;
@@ -2507,6 +2525,13 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     n.resultado = acierta ? "Impacto" : "Fallo";
   } else if (n.regla === "impacto") {
     let d=rng(20,"Ataque");
+    // Iluminación: quien no ve a su objetivo tira con desventaja; quien ataca sin ser visto, con ventaja.
+    const sombra=sombraDelAtaque(n,a,t);
+    if(sombra&&sombra.ventaja!==sombra.desventaja){
+      const segundo=rng(20,sombra.ventaja?"Ventaja por la oscuridad":"Desventaja por la oscuridad");
+      log(n,sombra.ventaja?`${a.nombre} ataca sin ser visto: ventaja (${d} y ${segundo}).`:`${a.nombre} no distingue a su objetivo: desventaja (${d} y ${segundo}).`);
+      d=sombra.ventaja?Math.max(d,segundo):Math.min(d,segundo);
+    }
     if(e.naturaleza==='magica' && a.ronda_asistida!==n.ronda){
       const apoyo=habilidadesDe(a).flatMap(h=>h.efectos||[]).find(p=>p.companero_magico)?.companero_magico;
       if(apoyo){
@@ -2536,7 +2561,8 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     }
     const impacto = d + (s.bono_impacto || 0) + (debil?.recompensa.impacto || 0);
     totalAtaque=impacto;
-    critico = d === 20 || (!!debil?.recompensa.critico && d !== 1);
+    critico = d === 20 || (!!debil?.recompensa.critico && d !== 1) || (!!sombra?.emboscada && d !== 1);
+    if (sombra?.emboscada && d !== 1) log(n, `¡Emboscada! ${t.nombre} no sabía que ${a.nombre} estaba ahí: crítico.`);
     acierta = critico || (d !== 1 && impacto >= arm);
     n.resultado =
       d === 1
@@ -2819,8 +2845,8 @@ export function actuar(
   centro?: Posicion,
   potenciadores: EleccionPotenciador[] = [],
 ) {
-  const n=registrar(c, () => actuarInterno(c, actorId, accionId, objetivoId, rng, forzar, centro, false, potenciadores),rng,actorId);
   const actor=c.miembros.find(m=>m.id===actorId),accion=actor?acciones(actor).find(a=>a.id===accionId):undefined,efecto=accion?.efecto;
+  const n=registrar(c, () => {const r=actuarInterno(c, actorId, accionId, objetivoId, rng, forzar, centro, false, potenciadores);trasActuarEnLuz(r,actorId,efecto,'accion');return r;},rng,actorId);
   const animado=animarAccion(c,n,actorId,efecto,accionId,objetivoId,centro);
   // El gesto del arma sale de su esqueleto (o del concepto desarmado); el nombre solo para datos antiguos.
   if(actor&&efecto?.efecto==='dano'&&animado.evento_visual&&!animado.evento_visual.arma_visual){const v=esqueletoDeAccion(actor,accion,accionId);if(v)animado.evento_visual={...animado.evento_visual,arma_visual:v,...(esqueletoVisual(efecto)?{esqueleto:esqueletoVisual(efecto)}:{})};}
@@ -3176,12 +3202,16 @@ export const ESPACIOS_EQUIPO:Record<string,{nombre:string;tipos:string[]}>= {
  mano_der:{nombre:'Mano derecha',tipos:['mano','dos_manos']},mano_izq:{nombre:'Mano izquierda',tipos:['mano','dos_manos']},
  ...Object.fromEntries(Array.from({length:6},(_,i)=>[`acc_${i+1}`,{nombre:`Accesorio ${i+1}`,tipos:['accesorio']}])),titulo:{nombre:'Título',tipos:['titulo']}
 };
-export function manosLibres(m:Combatiente):number {
+function manosSinAntorcha(m:Combatiente):number {
  if(m.arma?.efecto.arma_slot==='dos_manos')return 0;
  const equipo={...piezas(m)};
  if(Object.values(equipo).some(p=>p.slot_tipo==='dos_manos'))return 0;
  if(m.arma)equipo[m.arma.slot]={nombre:m.arma.nombre,stats:{}};
  return Number(!equipo.mano_der)+Number(!equipo.mano_izq);
+}
+/** La antorcha en la mano ocupa una de las manos libres. */
+export function manosLibres(m:Combatiente):number {
+ return Math.max(0,manosSinAntorcha(m)-(m.antorcha?1:0));
 }
 function activarEquipo(c:Combate,m:Combatiente,rng:RNG,ids?:Set<string>){
  for(const {clave,regla} of reglasMotor(m))if(regla.evento==='equipar'&&clave.startsWith('equipo:')&&(!ids||ids.has(clave.split(':')[1])))ejecutarRegla(c,m,clave,regla,m,m,rng);
@@ -4402,6 +4432,7 @@ export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: R
     const propia=manifestacionDe(n,m);
     if(propia&&posiciones[propia.id]&&casillasHuella(m,destino).some(q=>casillasHuella(propia,posiciones[propia.id]).some(r=>r.x===q.x&&r.y===q.y)))unirManifestacion(n,propia,`${m.nombre} entra en su casilla`,rng);
     aplicarTerreno(n,m);
+    trasActuarEnLuz(n,m.id,undefined,'movimiento');
     log(n,`${m.nombre} se mueve ${coste} casillas. Movimiento restante: ${movimientoRestante(m)}.`);return n;
   },rng);
 }
@@ -4511,6 +4542,152 @@ function secundariosTablero(c:Combate,a:Combatiente,t:Combatiente,e:Efecto,centr
   log(c,`${t.nombre} queda en el suelo. Levantarse cuesta la mitad de su movimiento máximo.`);
  }
 }
+// ---- Antorchas, ruido y emboscadas (docs/iluminacion.md) ----
+const vecinas=(a:Posicion[],b:Posicion)=>a.some(p=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))<=1);
+/** Fuegos junto a la ficha de los que se puede encender una antorcha improvisada. */
+function fuegoCercano(c:Combate,m:Combatiente):boolean{
+ const pos=posicionesTablero(c),casillas=casillasHuella(m,pos[m.id]);
+ const fuegos:Posicion[]=[
+  ...(c.mapa?.procedural?.escena?.piezas||[]).filter(p=>p.pieza==='antorcha'||p.pieza==='farol').map(p=>({x:p.x,y:p.y})),
+  ...(c.antorchas||[]).map(a=>a.posicion),
+  ...c.miembros.filter(x=>x.id!==m.id&&x.antorcha&&x.vida>0&&mismoTablero(x,m)).flatMap(x=>casillasHuella(x,pos[x.id])),
+  ...(c.zonas||[]).filter(z=>z.def.aspecto==='llamas').flatMap(z=>z.celdas.map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};})),
+ ];
+ return fuegos.some(f=>vecinas(casillas,f));
+}
+function gastarMovimiento(m:Combatiente,coste:number){
+ if(movimientoRestante(m)<coste)throw Error(`Necesitas ${coste} ${coste===1?'casilla':'casillas'} de movimiento.`);
+ m.movimiento={turno:m.turnos,gastado:(m.movimiento?.turno===m.turnos?m.movimiento.gastado:0)+coste};
+}
+function puedeManejarAntorcha(c:Combate,id:string){
+ const m=c.miembros.find(x=>x.id===id);
+ if(!m||!combatienteActivo(m)||c.fase==='finalizado'||c.reaccion_pendiente||c.fase==='en_curso'&&c.actual!==id)
+  throw Error('Solo puedes usar antorchas durante tu turno o en preparación.');
+ if(!c.politica?.luz)throw Error('Este encuentro no usa iluminación.');
+ return m;
+}
+/**
+ * Enciende una antorcha improvisada (10 turnos, 3 de luz y 2 de penumbra). En combate cuesta 2 casillas de
+ * movimiento y necesita un fuego al lado; en preparación el GM la reparte sin coste.
+ */
+export function encenderAntorcha(c:Combate,id:string):Combate{
+ puedeManejarAntorcha(c,id);
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===id)!;
+  if(m.antorcha)throw Error('Ya llevas una antorcha.');
+  if(manosSinAntorcha(m)<1)throw Error('Necesitas una mano libre para la antorcha.');
+  if(n.fase==='en_curso'){
+   if(!fuegoCercano(n,m))throw Error('Necesitas un fuego al lado: una fogata, una antorcha o un farol.');
+   gastarMovimiento(m,2);
+  }
+  const a=ANTORCHA_IMPROVISADA;
+  m.antorcha={nombre:a.nombre,radio:a.radio,penumbra:a.penumbra,apaga_en_ronda:n.ronda+a.duracion};
+  log(n,`${m.nombre} enciende una antorcha.`);
+  return n;
+ },dadoSeguro,id);
+}
+/** Suelta la antorcha encendida en su casilla. No gasta acción ni movimiento. */
+export function soltarAntorcha(c:Combate,id:string):Combate{
+ puedeManejarAntorcha(c,id);
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===id)!;
+  if(!m.antorcha)throw Error('No llevas ninguna antorcha.');
+  dejarCaerAntorcha(n,m,'suelta');
+  return n;
+ },dadoSeguro,id);
+}
+/** Recoge una antorcha del suelo de su casilla o de una vecina: 1 casilla de movimiento en combate. */
+export function recogerAntorcha(c:Combate,id:string):Combate{
+ puedeManejarAntorcha(c,id);
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===id)!;
+  if(m.antorcha)throw Error('Ya llevas una antorcha.');
+  if(manosSinAntorcha(m)<1)throw Error('Necesitas una mano libre para la antorcha.');
+  const casillas=casillasHuella(m,posicionesTablero(n)[m.id]);
+  const i=(n.antorchas||[]).findIndex(a=>vecinas(casillas,a.posicion));
+  if(i<0)throw Error('No hay ninguna antorcha en el suelo a tu lado.');
+  if(n.fase==='en_curso')gastarMovimiento(m,1);
+  const [{id:_id,posicion:_p,...a}]=n.antorchas!.splice(i,1);
+  m.antorcha=a;
+  log(n,`${m.nombre} recoge una antorcha.`);
+  return n;
+ },dadoSeguro,id);
+}
+function dejarCaerAntorcha(n:Combate,m:Combatiente,motivo:'suelta'|'cae'){
+ const a=m.antorcha;if(!a)return;
+ delete m.antorcha;
+ const p=posicionesTablero(n)[m.id];if(!p)return;
+ const h=huellaDe(m),donde={x:p.x+Math.floor((h.ancho-1)/2),y:p.y+Math.floor((h.alto-1)/2)},k=claveHuella(donde);
+ const suelo=n.mapa?.procedural?.escena?.suelos?.[k];
+ if(n.mapa?.celdas[k]==='peligro'||suelo==='agua'||suelo==='agua_profunda'){log(n,`La antorcha de ${m.nombre} cae y se apaga.`);return;}
+ (n.antorchas||=[]).push({...a,id:`antorcha-${m.id}-${n.ronda}-${(n.antorchas||[]).length}`,posicion:donde});
+ log(n,motivo==='suelta'?`${m.nombre} deja su antorcha en el suelo.`:`${m.nombre} cae y su antorcha queda encendida en el suelo.`);
+}
+/** Ruido, destello y fin de la emboscada después de que alguien actúe o se mueva. */
+function trasActuarEnLuz(n:Combate,id:string,efecto:Efecto|undefined,tipo:'accion'|'movimiento'){
+ if(!n.politica?.luz||n.fase!=='en_curso')return;
+ const m=n.miembros.find(x=>x.id===id),p=m&&posicionesTablero(n)[m.id];
+ if(!m||!p)return;
+ if(tipo==='accion')delete m.emboscada;
+ if(efecto&&esMagica(efecto)&&!efecto.sin_destello){
+  if(!m.destello)log(n,`${m.nombre} se delata con el destello de su magia.`);
+  m.destello=true;return;
+ }
+ if(efecto?.sin_ruido||casillasHuella(m,p).some(q=>nivelLuzCasilla(n,q)===2))return;
+ const dosManos=m.arma?.efecto.arma_slot==='dos_manos'||Object.values(piezas(m)).some(x=>x.slot_tipo==='dos_manos');
+ const tamano:OndaRuido['tamano']=tipo==='movimiento'?'pequena':efecto?.efecto==='dano'&&dosManos?'grande':'mediana';
+ n.ondas=[...(n.ondas||[]).filter(o=>o.autor!==m.id),
+  {id:`onda-${m.id}-${n.ronda}-${m.turnos}-${tipo}`,autor:m.id,tamano,ronda:n.ronda,celdas:celdasOnda(p,tamano,dimensionesTablero(n),`${m.id}:${n.ronda}:${m.turnos}:${tipo}`)}];
+}
+/** Tras cada paso: antorchas que se consumen, antorchas que caen y emboscadores descubiertos. */
+function actualizarLuz(antes:Combate,n:Combate){
+ if(!n.politica?.luz||n.fase!=='en_curso')return;
+ for(const m of n.miembros){
+  const previo=antes.miembros.find(x=>x.id===m.id);
+  if(m.antorcha&&(m.vida<=0||tiene(m,'derribado')&&!(previo&&tiene(previo,'derribado'))))dejarCaerAntorcha(n,m,'cae');
+  if(m.antorcha?.apaga_en_ronda!=null&&n.ronda>=m.antorcha.apaga_en_ronda){log(n,`La antorcha de ${m.nombre} se consume.`);delete m.antorcha;}
+ }
+ if(n.antorchas)n.antorchas=n.antorchas.filter(a=>a.apaga_en_ronda==null||n.ronda<a.apaga_en_ronda);
+ for(const m of n.miembros)if(m.emboscada&&(n.ondas?.some(o=>o.autor===m.id)||m.destello||
+  n.miembros.some(e=>e.bando!==m.bando&&!e.neutral&&combatienteActivo(e)&&percibe(n,e.id,m.id)>0)))delete m.emboscada;
+}
+function marcarEmboscadas(n:Combate){
+ if(!n.politica?.luz)return;
+ for(const m of n.miembros)if(combatienteActivo(m)&&!n.miembros.some(e=>e.bando!==m.bando&&!e.neutral&&combatienteActivo(e)&&percibe(n,e.id,m.id)>0))m.emboscada=true;
+}
+/** Modificadores de un ataque por la luz: ventaja si el objetivo no te ve, desventaja si tú no lo ves. */
+function sombraDelAtaque(c:Combate,a:Combatiente,t:Combatiente){
+ if(!c.politica?.luz||a.id===t.id)return undefined;
+ const ve=percibe(c,a.id,t.id),visto=percibe(c,t.id,a.id);
+ return {ventaja:visto===0,desventaja:ve<2,emboscada:!!a.emboscada&&visto===0};
+}
+/**
+ * Ataque a una casilla que el atacante no distingue. Si hay alguien, el ataque sigue con desventaja; si
+ * no, se pierde la acción.
+ */
+export function atacarCasilla(c:Combate,actorId:string,accionId:string,punto:Posicion,rng:RNG=dadoSeguro):Combate{
+ const a=c.miembros.find(m=>m.id===actorId);
+ if(c.fase!=='en_curso'||c.actual!==actorId||!a||!combatienteActivo(a))throw Error('Solo puede actuar el personaje de turno.');
+ if(a.accion_usada)throw Error('Ya utilizó su acción.');
+ const act=acciones(a).find(v=>v.id===accionId);
+ if(!act||act.bloqueada)throw Error('La acción no existe.');
+ if(act.efecto.tablero&&act.efecto.tablero.forma!=='individual')throw Error('A ciegas solo se atacan casillas con acciones de un objetivo.');
+ const dims=dimensionesTablero(c);
+ if(!Number.isInteger(punto?.x)||!Number.isInteger(punto?.y)||punto.x<0||punto.y<0||punto.x>=dims.columnas||punto.y>=dims.filas)throw Error('Casilla inválida.');
+ const pos=posicionesTablero(c),origen=pos[a.id];
+ const distancia=Math.min(...casillasHuella(a,origen).map(q=>Math.max(Math.abs(q.x-punto.x),Math.abs(q.y-punto.y))));
+ if(distancia>(act.efecto.tablero?.alcance??1))throw Error('La casilla está fuera del alcance de la acción.');
+ const ocupante=c.miembros.find(m=>m.id!==a.id&&m.vida>0&&mismoTablero(m,a)&&!m.neutral&&!bajoTierra(m)&&casillasHuella(m,pos[m.id]).some(q=>q.x===punto.x&&q.y===punto.y));
+ if(ocupante)return actuarConReacciones(c,actorId,accionId,ocupante.id,rng);
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===actorId)!;
+  m.accion_usada=true;
+  log(n,`${m.nombre} ataca a ciegas la casilla ${punto.x+1}, ${punto.y+1}: golpe al vacío.`);
+  trasActuarEnLuz(n,m.id,act.efecto,'accion');
+  n.evento_visual={id:crypto.randomUUID(),emisor:m.id,nombre:m.nombre,dados:[],resultado:'Fallo',desde:origen,hasta:punto};
+  return n;
+ },rng,actorId);
+}
 export function levantarse(c:Combate,actorId:string):Combate{
  return registrar(c,()=>{
   const n=copia(c),m=n.miembros.find(m=>m.id===actorId);
@@ -4610,7 +4787,11 @@ export type VistaOcular = {
   amenaza?: string[];
 };
 const bajoTierra = (m: Combatiente) => capaCombatiente(m) === 'subsuelo';
-export type CampoVisual = {casillas:string[];fichas:string[];subsuelo:string[]};
+export type CampoVisual = {casillas:string[];fichas:string[];subsuelo:string[];
+  /** Con iluminación: casillas vistas solo en penumbra (subconjunto de `casillas`). */
+  penumbra?:string[];
+  /** Con iluminación: fichas que se distinguen solo como silueta (sin identidad ni vida). */
+  siluetas?:string[]};
 export function rumboDe(m:Pick<Combatiente,'rumbo'|'bando'>):DireccionOcular{
  return m.rumbo&&Object.hasOwn(VECTOR_DIRECCION,m.rumbo)?m.rumbo:m.bando==='jugador'?'e':'o';
 }
@@ -4629,19 +4810,52 @@ function enCono(origen:Posicion,blanco:Posicion,rumbo:DireccionOcular){
  const {x,y}=VECTOR_DIRECCION[rumbo],dx=blanco.x-origen.x,dy=blanco.y-origen.y;
  return dx*x+dy*y>=Math.abs(dx*y-dy*x);
 }
-/** Las esquinas de una ficha grande también son puntos desde los que puede mirar. */
-export function campoVisualDe(c:Combate,id:string):CampoVisual{
- const propio=c.miembros.find(m=>m.id===id);
- if(!propio)return {casillas:[],fichas:[],subsuelo:[]};
- const posiciones=posicionesTablero(c),dimensiones=dimensionesTablero(c);
- const controladas=c.miembros.filter(m=>m.id===id||m.invocacion?.invocador===id);
- const grupo=c.politica?.niebla==='bando'
-  ?c.miembros.filter(m=>m.bando===propio.bando&&(!m.neutral||m.id===id))
-  :controladas;
- const prestadas=controladosPor(c,id).filter(m=>m.estados.some(e=>e.tipo===DOMINIO_OCULAR.id&&e.fuente===id));
- const observadores=[...new Set([...grupo,...prestadas])];
- const casillas=new Set<string>();
- for(const m of controladas)for(const p of casillasHuella(m,posiciones[m.id]))casillas.add(claveHuella(p));
+// ---- Iluminación (lib/luz.ts, docs/iluminacion.md) ----
+type ContextoLuz={hora:HoraEncuentro;nivel:Map<string,NivelLuz>;oscuras:Set<string>;interior:(k:string)=>'techo'|'subterraneo'|undefined;focos:FocoLuz[]};
+/** Casillas bajo techo (tejados del mapa) o subterráneas (mazmorras, cavernas). */
+function interioresDe(mapa:MapaCombate|undefined):(k:string)=>'techo'|'subterraneo'|undefined{
+ const p=mapa?.procedural,e=p?.escena;
+ if(e?.bioma==='mazmorra'||e?.bioma==='caverna'||!e&&p?.perfil==='mazmorra')return ()=>'subterraneo';
+ if(!e&&p&&(p.perfil==='taberna'||p.perfil==='casa'))return ()=>'techo';
+ const techos=new Set<string>();
+ for(const pz of e?.piezas||[])if(pz.pieza==='tejado')for(let y=pz.y;y<pz.y+pz.alto;y++)for(let x=pz.x;x<pz.x+pz.ancho;x++)techos.add(`${x},${y}`);
+ for(const o of p?.objetos||[])if(o.capa==='techos')for(let y=o.y;y<o.y+o.alto;y++)for(let x=o.x;x<o.x+o.ancho;x++)techos.add(`${x},${y}`);
+ return k=>techos.has(k)?'techo':undefined;
+}
+/** Luz que lleva encima una criatura: antorcha, objetos equipados con luz, brillo o destello mágico. */
+function luzPortada(m:Combatiente):{radio:number;penumbra:number}|undefined{
+ const luces=[...(m.antorcha?[m.antorcha]:[]),
+  ...Object.values(piezas(m)).flatMap(p=>p.efectos||[]).map(e=>e.luz).filter((l):l is NonNullable<Efecto['luz']>=>!!l&&!validarLuz(l)),
+  ...(m.destello||tiene(m,'luminoso')?[LUZ_BRILLO]:[])];
+ if(!luces.length)return undefined;
+ return {radio:Math.max(...luces.map(l=>l.radio)),penumbra:Math.max(...luces.map(l=>l.radio+l.penumbra))-Math.max(...luces.map(l=>l.radio))};
+}
+function contextoLuz(c:Combate):ContextoLuz|undefined{
+ const hora=c.politica?.luz;if(!hora||!esHora(hora))return undefined;
+ const focos:FocoLuz[]=[],oscuras=new Set<string>(),pos=posicionesTablero(c);
+ for(const pz of c.mapa?.procedural?.escena?.piezas||[]){const l=LUZ_PIEZAS[pz.pieza];if(l)focos.push({...l,x:pz.x+Math.floor((pz.ancho-1)/2),y:pz.y+Math.floor((pz.alto-1)/2),origen:'mapa:'+pz.id});}
+ for(const a of c.antorchas||[])focos.push({radio:a.radio,penumbra:a.penumbra,x:a.posicion.x,y:a.posicion.y,origen:'suelo:'+a.id});
+ for(const m of c.miembros){
+  const p=pos[m.id],l=p&&m.vida>0&&!m.en_dimension?luzPortada(m):undefined;if(!l)continue;
+  const h=huellaDe(m);focos.push({...l,x:p.x+Math.floor((h.ancho-1)/2),y:p.y+Math.floor((h.alto-1)/2),origen:'ficha:'+m.id});
+ }
+ for(const z of c.zonas||[]){
+  if(z.def.oscuridad)for(const k of z.celdas)oscuras.add(k);
+  else if(z.def.ilumina!==undefined)for(const k of z.celdas){const [x,y]=k.split(',').map(Number);focos.push({radio:0,penumbra:z.def.ilumina,x,y,origen:'zona:'+z.uid});}
+ }
+ const nivel=iluminar(dimensionesTablero(c),focos,(a,b)=>lineaVisible(a,b,c.mapa,true),oscuras);
+ return {hora,nivel,oscuras,interior:interioresDe(c.mapa),focos};
+}
+/** Nivel de luz de una casilla para quien la mira desde `distancia` casillas, con su visión en la oscuridad. */
+function nivelPara(ctx:ContextoLuz,k:string,distancia:number,oscuridad:number):NivelLuz{
+ if(ctx.oscuras.has(k))return 0;
+ if(oscuridad>=distancia)return 2;
+ return Math.max(ctx.nivel.get(k)||0,luzAmbiente(ctx.hora,ctx.interior(k),distancia)) as NivelLuz;
+}
+const visionOscuridad=(m:Combatiente)=>Math.max(0,...visionesActivas(m).map(({vision})=>vision.oscuridad||0));
+/** Nivel de luz de cada casilla vista por estos observadores (sin iluminación, todo lo visible vale 2). */
+function percepcion(c:Combate,observadores:Combatiente[],luz:ContextoLuz|undefined):Map<string,NivelLuz>{
+ const posiciones=posicionesTablero(c),dimensiones=dimensionesTablero(c),vistas=new Map<string,NivelLuz>();
  for(const m of observadores){
   if(!combatienteActivo(m))continue;
   const huella=huellaDe(m),rumbo=rumboDe(m),origenes=casillasHuella(m,posiciones[m.id]);
@@ -4650,22 +4864,67 @@ export function campoVisualDe(c:Combate,id:string):CampoVisual{
   const alcance360=Math.max(-1,...visiones.filter(v=>v.omnidireccional).map(v=>v.alcance||Infinity));
   const alcance=Math.max(alcanceNormal,...visiones.map(v=>v.alcance||Infinity));
   const atraviesa=Math.max(-1,...visiones.filter(v=>v.atraviesa_muros).map(v=>v.alcance||Infinity));
+  const oscuridad=luz?visionOscuridad(m):0,lejos=luz?alcance*2:alcance;
   for(let y=0;y<dimensiones.filas;y++)for(let x=0;x<dimensiones.columnas;x++){
    const p={x,y},clave=claveHuella(p);
-   if(casillas.has(clave))continue;
-   if(origenes.some(origen=>{
+   if(vistas.get(clave)===2)continue;
+   for(const origen of origenes){
     const distancia=distanciaCasillas(origen,p);
-    return distancia<=alcance&&(distancia<=alcance360||enCono(origen,p,rumbo))&&(distancia<=atraviesa||lineaVisible(origen,p,c.mapa,true));
-   }))casillas.add(clave);
+    if(distancia>lejos||!(distancia<=alcance360||enCono(origen,p,rumbo))||!(distancia<=atraviesa||lineaVisible(origen,p,c.mapa,true)))continue;
+    // Lo iluminado por una fuente se distingue desde el doble de lejos: la antorcha delata a quien la lleva.
+    let nivel:NivelLuz=!luz?(distancia<=alcance?2:0):distancia<=alcance?nivelPara(luz,clave,distancia,oscuridad):luz.nivel.get(clave)===2&&!luz.oscuras.has(clave)?2:0;
+    // A quien está pegado a ti lo sientes aunque no haya luz: al menos una silueta.
+    if(luz&&distancia<=1&&!nivel)nivel=1;
+    if(nivel>(vistas.get(clave)||0))vistas.set(clave,nivel);
+    if(nivel===2)break;
+   }
   }
  }
+ return vistas;
+}
+/** Las esquinas de una ficha grande también son puntos desde los que puede mirar. */
+export function campoVisualDe(c:Combate,id:string):CampoVisual{
+ const propio=c.miembros.find(m=>m.id===id);
+ if(!propio)return {casillas:[],fichas:[],subsuelo:[]};
+ const posiciones=posicionesTablero(c);
+ const controladas=c.miembros.filter(m=>m.id===id||m.invocacion?.invocador===id);
+ const grupo=c.politica?.niebla==='bando'
+  ?c.miembros.filter(m=>m.bando===propio.bando&&(!m.neutral||m.id===id))
+  :controladas;
+ const prestadas=controladosPor(c,id).filter(m=>m.estados.some(e=>e.tipo===DOMINIO_OCULAR.id&&e.fuente===id));
+ const observadores=[...new Set([...grupo,...prestadas])];
+ const luz=contextoLuz(c),vistas=percepcion(c,observadores,luz);
+ for(const m of controladas)for(const p of casillasHuella(m,posiciones[m.id]))vistas.set(claveHuella(p),2);
+ const casillas=new Set([...vistas].filter(([,n])=>n>0).map(([k])=>k));
  const subsuelo=c.miembros.filter(t=>bajoTierra(t)&&observadores.some(m=>combatienteActivo(m)&&visionesActivas(m)
   .some(({vision})=>vision.revelar?.ocultos&&observa(c,m,t,vision,posiciones,true)))).map(m=>m.id);
  const reveladas=new Set(subsuelo),propias=new Set(controladas.map(m=>m.id));
- const fichas=c.miembros.filter(m=>propias.has(m.id)||(!bajoTierra(m)||m.bando===propio.bando||reveladas.has(m.id))
-  &&casillasHuella(m,posiciones[m.id]).some(p=>casillas.has(claveHuella(p)))).map(m=>m.id);
- return {casillas:[...casillas],fichas,subsuelo};
+ const nivelFicha=(m:Combatiente)=>Math.max(0,...casillasHuella(m,posiciones[m.id]).map(p=>vistas.get(claveHuella(p))||0));
+ const candidatas=c.miembros.filter(m=>propias.has(m.id)||(!bajoTierra(m)||m.bando===propio.bando||reveladas.has(m.id))&&nivelFicha(m)>0);
+ // Los aliados se reconocen aunque estén en penumbra; un rival en penumbra es solo una silueta.
+ const fichas=candidatas.filter(m=>propias.has(m.id)||m.bando===propio.bando||nivelFicha(m)===2).map(m=>m.id);
+ const campo:CampoVisual={casillas:[...casillas],fichas,subsuelo};
+ if(luz){
+  campo.penumbra=[...vistas].filter(([,n])=>n===1).map(([k])=>k);
+  campo.siluetas=candidatas.filter(m=>!fichas.includes(m.id)).map(m=>m.id);
+ }
+ return campo;
 }
+/** Cuánto percibe una criatura a otra con sus propios sentidos: 2 la ve, 1 silueta, 0 nada. */
+export function percibe(c:Combate,observador:string,objetivo:string):NivelLuz{
+ const o=c.miembros.find(m=>m.id===observador),t=c.miembros.find(m=>m.id===objetivo);
+ if(!o||!t||!combatienteActivo(o)||!mismoTablero(o,t))return 0;
+ if(o.id===t.id)return 2;
+ const posiciones=posicionesTablero(c),vistas=percepcion(c,[o],contextoLuz(c));
+ return Math.max(0,...casillasHuella(t,posiciones[t.id]).map(p=>vistas.get(claveHuella(p))||0)) as NivelLuz;
+}
+/** Nivel de luz de una casilla visto desde lejos (sin visión en la oscuridad): decide si alguien hace ruido. */
+export function nivelLuzCasilla(c:Combate,p:Posicion):NivelLuz{
+ const luz=contextoLuz(c);if(!luz)return 2;
+ return nivelPara(luz,claveHuella(p),Infinity,0);
+}
+/** Fuentes de luz del encuentro, para dibujar halos. */
+export function focosDeLuz(c:Combate):FocoLuz[]{return contextoLuz(c)?.focos||[];}
 export function mapaVisible(mapa:MapaCombate|undefined,casillas:Set<string>):MapaCombate|undefined{
  if(!mapa)return undefined;
  return {id:mapa.id,nombre:mapa.nombre,version:mapa.version,columnas:mapa.columnas,filas:mapa.filas,
