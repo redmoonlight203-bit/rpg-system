@@ -125,3 +125,34 @@ for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
   assert.equal(m.maxVida(de(c,'cuatro')),85);
  });
 }
+
+
+test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la Arena',()=>{
+ const A=cargar('yunque-arena'),{vacio}=cargar('yunque-borrador');
+ const clonId='5e0827e2-32b0-4193-8b49-3aa77dfa74a6';
+ const plantillas=fuentes.map((f,index)=>({
+  id:index===1?clonId:f.id,nombre:f.nombre,tipo_creacion:'habilidad',stats:f.stats,estado:'aprobado',
+  configuracion_dados:f.efectos,configuracion_invocacion:f.configuracion_invocacion,
+  ...(index===0?{niveles_creacion:{...rei.niveles,inicial:1,visible_desde:undefined,
+   niveles:rei.niveles.niveles.slice(1).map((n,i)=>i?n:{...n,meta:0})}}:{}),
+ }));
+ plantillas[2].requisitos_uso={habilidades:[clonId]};
+ const b={...vacio(),tipo:'personaje',nombre:'Cuatro Kuro',clasificacion:'kuro',
+  habilidades:plantillas.map(p=>p.id),imagen:'/arte/rei-gan/iconos/clon-intacto.png',stats:{vida:40,ph:12,fatiga:14}};
+ const arena=A.crearArena(b,{stats:b.stats,creaciones:plantillas},undefined,undefined,undefined,dado);
+ assert.ok(arena.combate,arena.error);
+ let c=arena.combate;
+ const doll=()=>de(c,'doll');
+ assert.equal(doll().configuracion.imagen_url,b.imagen);
+ assert.equal(ts.progresoCreaciones(doll())[0].nivel,10);
+ assert.match(ts.accionesInvocacion(c,doll()).find(a=>a.id===`invocar:${clonId}`).bloqueada,/fase superior/);
+ for(const etapa of ['despertado','cristalizado','marchitado']){
+  if(etapa!=='despertado')c=A.turno(c,dado);
+  const accion=ts.acciones(doll()).find(a=>a.forma_destino===etapa);
+  assert.ok(accion,etapa);
+  c=A.usar(c,accion.id,'doll',dado);
+  if(etapa==='cristalizado')assert.equal(ts.accionesInvocacion(c,doll()).find(a=>a.id===`invocar:${clonId}`).bloqueada,undefined);
+ }
+ assert.equal(ts.accionesInvocacion(c,doll()).find(a=>a.id==='invocar:cerbero').bloqueada,undefined);
+ assert.equal(doll().configuracion.progresion.avance.rei.ganados,undefined);
+});

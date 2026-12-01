@@ -6,6 +6,7 @@ import {validarReglas} from "./reglas";
 import {validarPasivas} from "./pasivas";
 import {casillasHuella,cabeHuella,normalizarHuella} from "./huellas-combate";
 import {normalizarReaccion} from "./reacciones";
+import type {FuenteNivel, ProgresionCombate} from "./niveles-creaciones";
 /**
  * Arena de dolls del Yunque: un combate aislado en el navegador sobre `lib/combate.ts`.
  * Nunca guarda nada ni toca la red. El portador («doll») lleva la creación del borrador;
@@ -16,7 +17,7 @@ import {normalizarReaccion} from "./reacciones";
 export type AjustesDoll={vida:number;ph:number;fatiga:number;armadura:number;salvacion:number};
 export const DOLL_BASE:AjustesDoll={vida:40,ph:20,fatiga:10,armadura:0,salvacion:0};
 export const SACO_BASE:AjustesDoll={vida:60,ph:0,fatiga:0,armadura:0,salvacion:0};
-export type PiezaArena = Pick<Creacion,"id"|"nombre"> & Partial<Pick<Creacion,"estado"|"stats"|"configuracion_dados"|"slot_tipo"|"tipo_creacion"|"consumible"|"reglas"|"reglas_pasivas"|"requisitos_uso"|"imagen_url"|"configuracion_invocacion">>;
+export type PiezaArena = Pick<Creacion,"id"|"nombre"> & Partial<Pick<Creacion,"estado"|"stats"|"configuracion_dados"|"slot_tipo"|"tipo_creacion"|"consumible"|"reglas"|"reglas_pasivas"|"requisitos_uso"|"imagen_url"|"configuracion_invocacion"|"niveles_creacion">>;
 export type ContextoArena={raciales?:Config['pasivas'];linaje?:string[];creaciones:PiezaArena[];stats:Record<string,number>}; // stats: valores del borrador ya resueltos (valoresBorrador)
 export type Golpe={cantidad:number;caras:number;naturaleza:'fisica'|'magica';elemento?:string};
 const DOLL='doll',SACO='saco',NOMBRE_SACO='Saco de golpes';
@@ -61,6 +62,17 @@ function conEquipo(stats:Record<string,number>,equipo:Record<string,Fuente>){
  const total={...stats};for(const [k,v] of Object.entries(bonos))total[k]=(total[k]||0)+v;
  return {stats:total,bonos};
 }
+/** El laboratorio prueba las etapas disponibles a la maestría de la creación, sin guardar XP. */
+function progresionDeEtapas(fuentes:FuenteNivel[]):ProgresionCombate|undefined{
+ const ensayables=fuentes.filter(f=>f.niveles_creacion&&(f.niveles_creacion.inicial===0||
+  f.efectos?.some(e=>e.transformacion?.etapas.some(et=>et.nivel_creacion_minimo!==undefined))));
+ if(!ensayables.length)return undefined;
+ return {
+  catalogo:Object.fromEntries(ensayables.map(f=>[f.id,f])),
+  copias:Object.fromEntries(ensayables.map(f=>[f.id,f.id])),
+  avance:Object.fromEntries(ensayables.map(f=>[f.id,{puntos:f.niveles_creacion!.niveles.at(-1)?.meta||0}])),
+ };
+}
 /** Las inmunidades permanentes de una pasiva se guardan en sus efectos, no en sus reglas. */
 const inmunidadesPasiva=(efectos:Efecto[]|undefined)=>(efectos||[]).flatMap(e=>e.inmunidades||[]);
 /** Portador según el tipo del borrador. Los requisitos de uso de la propia creación se ignoran: es un banco de pruebas. */
@@ -72,7 +84,11 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   const buscar=(cid:string)=>ctx.creaciones.find(c=>c.id===cid&&vigente(c));
   config.huella=normalizarHuella(b.huella);
   config.raza=b.clasificacion;config.linaje_raza=ctx.linaje;
-  config.habilidades=b.habilidades.map(buscar).filter((c):c is PiezaArena=>!!c).map(fuenteObjeto);
+  config.imagen_url=b.imagen||undefined;
+  const habilidades=b.habilidades.map(buscar).filter((c):c is PiezaArena=>!!c);
+  config.habilidades=habilidades.map(fuenteObjeto);
+  const progresion=progresionDeEtapas(habilidades.map(h=>({...fuenteObjeto(h),id:h.id,tipo_creacion:'habilidad',niveles_creacion:h.niveles_creacion})));
+  if(progresion)config.progresion=progresion;
   config.pasivas=b.pasivas.map(buscar).filter((c):c is PiezaArena=>!!c).map(c=>({id:c.id,nombre:c.nombre,requisitos_uso:c.requisitos_uso,reglas:c.reglas_pasivas||[],reglas_motor:c.reglas||[],inmunidades:inmunidadesPasiva(c.configuracion_dados)}));
   config.pasivas.push(...ctx.raciales||[]);
   const equipo:Record<string,Fuente>={};
@@ -86,12 +102,14 @@ function portador(b:Borrador,ctx:ContextoArena,doll:Partial<AjustesDoll>){
   return {id:DOLL,forja_id:null,nombre:b.nombre.trim()||'Portador',stats,configuracion:config};
  }
  const base:Record<string,number>={...DOLL_BASE,...doll};
- if(b.tipo==='habilidad'&&b.niveles?.inicial===0){
-  config.progresion={catalogo:{[id]:{id,nombre,stats:{},tipo_creacion:'habilidad',niveles_creacion:b.niveles}},
-   copias:{[id]:id},avance:{[id]:{puntos:b.niveles.niveles.at(-1)?.meta||0}}};
- }
  // La invocación del borrador viaja con la habilidad: así la Arena ofrece «Invocar» como el combate.
- if(b.tipo==='habilidad')config.habilidades=[{id,forja_id:b.id,nombre,stats:{...b.stats},efectos:b.efectos,reglas:b.reglas,tipo_creacion:'habilidad',imagen_url:b.imagen,...(b.invocacion?{configuracion_invocacion:b.invocacion}:{})}];
+ if(b.tipo==='habilidad'){
+  const fuente={id,forja_id:b.id,nombre,stats:{...b.stats},efectos:b.efectos,reglas:b.reglas,tipo_creacion:'habilidad',imagen_url:b.imagen,
+   ...(b.invocacion?{configuracion_invocacion:b.invocacion}:{})};
+  config.habilidades=[fuente];
+  const progresion=progresionDeEtapas([{...fuente,niveles_creacion:b.niveles}]);
+  if(progresion)config.progresion=progresion;
+ }
  else if(b.tipo==='pasiva')config.pasivas=[{id,nombre,reglas:b.reglas_pasivas,reglas_motor:b.reglas,inmunidades:inmunidadesPasiva(b.efectos)}];
  else{
   // objeto, título u otro: la pieza va en su ranura.

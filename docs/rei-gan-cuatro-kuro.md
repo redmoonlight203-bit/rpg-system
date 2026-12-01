@@ -19,7 +19,7 @@ Para las pruebas, los clones duran tres turnos propios, cuestan 2 Fatiga y puede
 - **Rei-Gan · Fases oculares** incorpora la curva 0–10, la revelación al nivel 5 y el grafo de fases. El GM puede elegir el linaje desde Requisitos y activar la herencia con la entrada real del catálogo.
 - **Cuatro Kuro · Clavos bioeléctricos**, **Espejo de Obsidiana** y **Cerbero de Luto** son plantillas para creaciones personales. Asocia las tres con el personaje Cuatro Kuro. En Requisitos, enlaza Espejo de Obsidiana como habilidad previa del Cerbero para vincular la evolución a su poder personal.
 - La configuración del motor incluye la migración SQL `20261201143506_progresion_latente_de_creaciones.sql`. Las funciones Edge se publican mediante el flujo de GitHub del repositorio. La migración de la base de datos se gestiona por separado.
-- La Arena abre la progresión de la plantilla de fases al nivel máximo de prueba. Para probar Cuatro completo, equípale las tres creaciones personales junto con el Rei-Gan en un escenario de entrenamiento.
+- Abre la ficha de Cuatro Kuro en la Forja y entra en la Arena del Yunque para probar el personaje con sus cuatro poderes vinculados. El laboratorio simula la maestría de las habilidades con requisitos de fase. La experiencia de la campaña se conserva por separado.
 
 ## Alcance del laboratorio
 
