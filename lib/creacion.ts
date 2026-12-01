@@ -8,6 +8,7 @@ import {validarGrafo} from "./transformaciones-grafo";
 import {migrarTransformacion} from "./transformaciones-migracion";
 import {validarPortada} from "./imagenes-creacion";
 import {validarReglas} from "./reglas";
+import {validarLuz} from "./luz";
 import {validarVision,type Vision} from "./vision";
 import {DISPARADORES,RESULTADOS_POR_DISPARADOR,NOMBRE_DISPARADOR,ACOMPANANTES,CON_ALCANCE,disparadorDe,type ClaveResultado,type DisparadorReaccion} from "./reacciones";
 import { linaje, type CategoriaBase } from "./estadisticas";
@@ -193,6 +194,12 @@ export type Efecto = {
   salvacion_estado_impacto?:{cd:number;atributo:string};
   /** Primitiva «Zona»: el área de la acción queda en el tablero (nube, niebla…) con bonos para quien esté dentro. */
   zona?: DefinicionZona;
+  /** Iluminación: luz que da el objeto (o la pasiva) a quien lo lleva equipado. */
+  luz?: import('./luz').DefinicionLuz;
+  /** La acción no hace ruido en la oscuridad (no deja onda). */
+  sin_ruido?: boolean;
+  /** La magia no delata al lanzador con un destello. */
+  sin_destello?: boolean;
   /** Solo se puede usar mientras quien la usa mantiene una zona con esta clave (p. ej. «cumulonimbus»). */
   requiere_zona?: string;
   contacto_visual?:boolean;
@@ -544,6 +551,9 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     if (e.coste_vida_objeto !== undefined) { const fallo = validarCosteVidaObjeto(e.coste_vida_objeto); if (fallo) return `${e.nombre||'Acción'}: ${fallo}`; }
     if (e.usos_encuentro !== undefined && (!Number.isInteger(e.usos_encuentro) || e.usos_encuentro < 0 || e.usos_encuentro > 20)) return 'Usos por encuentro: de 0 a 20.';
     if (e.estado_solo_fallo !== undefined && typeof e.estado_solo_fallo !== 'boolean') return 'Estado solo al fallar inválido.';
+    if (e.luz !== undefined) { const fallo = validarLuz(e.luz); if (fallo) return `${e.nombre||'Luz'}: ${fallo}`; }
+    if (e.sin_ruido !== undefined && typeof e.sin_ruido !== 'boolean') return 'Acción silenciosa inválida.';
+    if (e.sin_destello !== undefined && typeof e.sin_destello !== 'boolean') return 'Magia sin destello inválida.';
     if (e.requiere_zona !== undefined && (typeof e.requiere_zona !== 'string' || !/^[a-z_][a-z0-9_]{0,40}$/.test(e.requiere_zona))) return 'La zona requerida necesita una clave válida.';
     if (e.reaccion !== undefined) { const fallo = validarReaccion(e.reaccion); if (fallo) return `${e.nombre||'Reacción'}: ${fallo}`; }
     if (e.elemento && !ELEMENTOS.includes(e.elemento))

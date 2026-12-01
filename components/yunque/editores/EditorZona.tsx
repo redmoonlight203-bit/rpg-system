@@ -42,6 +42,10 @@ export default function EditorZona({zona:z,onChange}:{zona:DefinicionZona;onChan
    <label className="yq-campo"><span>{"Máximo a la vez (0: sin límite)"}</span><Rueda nombre="maximo" etiqueta="Máximo a la vez (0: sin límite)" valor={z.max_activas||0} min={0} max={6} onChange={v=>set({max_activas:Math.round(v)||undefined})}/></label>
   </div>
   <Interruptor etiqueta="La acción solo crea la zona (no necesita objetivos ni les aplica su efecto)" valor={!!z.solo_zona} onChange={v=>set({solo_zona:v||undefined})}/>
+  <Fichas etiqueta="Luz (con iluminación en el encuentro)" opciones={[{valor:'nada',nombre:'Sin efecto'},{valor:'ilumina',nombre:'Ilumina'},{valor:'oscuridad',nombre:'Oscuridad mágica'}]}
+   valor={z.oscuridad?'oscuridad':z.ilumina!==undefined?'ilumina':'nada'} onChange={v=>set(v==='ilumina'?{ilumina:z.ilumina??2,oscuridad:undefined}:v==='oscuridad'?{oscuridad:true,ilumina:undefined}:{ilumina:undefined,oscuridad:undefined})} tono="oro"/>
+  {z.ilumina!==undefined&&<label className="yq-campo"><span>{"Anillo de penumbra alrededor (casillas)"}</span><Rueda nombre="penumbra-zona" etiqueta="Anillo de penumbra alrededor" valor={z.ilumina} min={0} max={4} onChange={v=>set({ilumina:Math.round(v)})}/></label>}
+  {z.oscuridad&&<p className="yq-nota">Dentro no funciona ninguna luz ni la visión en la oscuridad.</p>}
   <Bonos titulo="Dentro: aliados" valor={z.aliados} onChange={aliados=>set({aliados})}/>
   <Bonos titulo="Dentro: enemigos" valor={z.enemigos} onChange={enemigos=>set({enemigos})}/>
   <Interruptor etiqueta="Al disiparse aplica un estado a quien siga dentro" valor={!!d} onChange={v=>set({al_disiparse:v?{afecta:'enemigos',estado:'ciego',salvacion:{cd:12,atributo:'salvacion'}}:undefined})}/>

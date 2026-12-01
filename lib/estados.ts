@@ -91,6 +91,7 @@ export const CATALOGO_ESTADOS:DefinicionEstado[]=[
  {id:'guardia',nombre:'Guardia',icono:'escudo',categoria:'fisico',duracion:{tipo:'hasta_su_turno'},efectos:[{tipo:'bonos',bonos:{armadura:2}}]},
  {id:'ciego',nombre:'Ceguera: -4 al próximo ataque',icono:'ojo_cerrado',categoria:'elemental',duracion:{tipo:'combate'},efectos:[{tipo:'bonos',bonos:{bono_impacto:-4}}],descripcion:'Se consume en su próximo ataque.'},
  {id:'escarcha',nombre:'Escarcha: ARM a la mitad hasta el próximo ataque',icono:'hielo',categoria:'elemental',origen:'hielo',duracion:{tipo:'combate'},efectos:[],descripcion:'ARM a la mitad contra el próximo ataque.'},
+ {id:'luminoso',nombre:'Luminoso: brilla y todos lo ven',icono:'corona',categoria:'elemental',origen:'luz_sagrada',duracion:{tipo:'turnos',turnos:3},efectos:[],descripcion:'Con iluminación, emite luz a su alrededor: no puede esconderse en la oscuridad.'},
  {id:'marca_luz',nombre:'Marcado por la Luz',icono:'corona',categoria:'elemental',origen:'luz_sagrada',duracion:{tipo:'combate'},efectos:[],descripcion:'El próximo golpe estalla con 1d6.'},
 ];
 const POR_ID=new Map(CATALOGO_ESTADOS.map(d=>[d.id,d]));
