@@ -1,6 +1,6 @@
 # YŪGEN · Rei-Gan de Cuatro Kuro
 
-La colección incluye 40 iconos PNG y 40 animaciones WebP con transparencia. La galería `/arte/rei-gan/vista-previa.html` permite reproducir y descargar cada recurso desde la aplicación. Las cinco láminas originales se conservan en `public/arte/rei-gan/laminas`.
+La colección incluye 40 iconos PNG y 40 animaciones WebP con transparencia. Los iconos hereditarios representan el ojo y sus técnicas. La galería `/arte/rei-gan/vista-previa.html` abre con el Rei-Gan Despertado y permite filtrar las invocaciones y los clavos de Cuatro. Las láminas de cada familia están en `public/arte/rei-gan/laminas`.
 
 El **Rei-Gan** es una sola habilidad de la Forja con herencia automática para el linaje Kuro. Cada portador tiene su propia maestría y acceso a las fases comunes. El poder único de la cristalización se crea como habilidad personal del portador, con un requisito de fase activa. Un Kuro puede usar las técnicas oculares comunes aunque su poder personal aún no esté definido.
 
