@@ -24,6 +24,7 @@ import {casillasSegmento,casillasCorredor,filtrarParidad,opuesta,claveCasilla,si
 export {describirConcepto};
 import {tipoAnimacionArma} from "./animaciones-armas";
 import {mapaDeCapa,bloqueoEntrePisos,ocultoEnNubes,validarPisos,type CapaTablero,type PisosMapa} from "./pisos";
+import {validarDimension,esPersistente,type DefinicionDimension,type ReglasDimension,type ContenidoDimension,type FichaParticipante,type ObjetoAlmacen} from "./dimensiones";
 import {esqueletoBase,type Esqueleto} from "./esqueletos";
 import {direccionAtaque,puntosDebiles,sumarRecompensas,describirRecompensa,NOMBRE_DIRECCION,VECTOR_DIRECCION,type Vision,type RecompensaPunto,type DireccionOcular,type AparienciaOjo} from "./vision";
 export type RequisitosUso={razas?:string[];minimos?:Record<string,number>;nivel_minimo?:number;habilidades?:string[];desbloqueo_automatico?:boolean;
@@ -114,6 +115,12 @@ export type MapaCombate = {id:string;version:1;nombre:string;columnas:number;fil
   /** Casillas que tapan la vista sin bloquear el paso (nubes de un piso). */
   ciegas?:Record<string,true>};
 export type Posicion = { x: number; y: number };
+/** Dimensión de bolsillo dentro de un encuentro. */
+export type DimensionActiva={id:string;nombre:string;
+  /** Combatiente dueño (puede no estar en el encuentro: entonces la dimensión queda inerte). */
+  dueno:string;dueno_personaje?:string;dueno_bando:Bando;mapa:MapaCombate;reglas:ReglasDimension;
+  turnos_restantes?:number;esfera?:string;oxigeno:Record<string,number>;entradas:Record<string,Posicion>;
+  objetos?:ObjetoAlmacen[];ronda_oleada?:number};
 export type Combatiente = {
   rumbo?: DireccionOcular;
   /** Formato antiguo de solicitud (por combatiente); hoy vive en `Combate.solicitud_invocacion`. Se borra al invocar. */
@@ -169,6 +176,12 @@ export type Combatiente = {
   nivel?: number;
   exp_total?:number;
   invocacion?: {invocador:string;habilidad:string;restantes:number;apariencia?:string};
+  /** Dimensión de bolsillo en la que está (tablero aparte). */
+  en_dimension?: string;
+  /** Monstruo que generó una dimensión: no cuenta para la victoria y puede desvanecerse. */
+  generado_dimension?: string;
+  /** Esfera esfera de una dimensión en el tablero principal. */
+  esfera_de?: string;
   bando: Bando;
   stats: Record<string, number>;
   configuracion: Config;
@@ -253,6 +266,8 @@ export type Combate = {
   objetivo_final?: string;
   /** Zonas persistentes en el tablero (primitiva «Zona»: nubes, niebla…). */
   zonas?: ZonaActiva[];
+  /** Dimensiones de bolsillo presentes en el encuentro. */
+  dimensiones?: DimensionActiva[];
   /** Conexiones y cables activos (primitiva «Conexión»). */
   conexiones?: ConexionActiva[];
 };
@@ -1195,7 +1210,7 @@ function perderTurno(c: Combate, m: Combatiente, rng: RNG) {
 function moverForzado(c: Combate, m: Combatiente, p: Extract<Primitiva, { tipo: 'movimiento_forzado' }>, fuente: string, rng: RNG) {
   const pos = posicionesTablero(c), dims = dimensionesTablero(c), origen = pos[fuente], desde = pos[m.id];
   if (!origen || !desde) return;
-  const ocupadas = new Set(casillasOtras(c.miembros,pos,m.id).map(claveHuella));
+  const ocupadas = new Set(casillasOtras(c.miembros,pos,m.id,mismoSitio(c,m)).map(claveHuella));
   let actual = desde, pasos = 0;
   while (pasos < p.max) {
     const d0 = distanciaCasillas(actual, origen);
@@ -1292,6 +1307,7 @@ function siguienteInterno(c: Combate, rng: RNG) {
     normalizar(a);
     avanzarZonas(n,a,rng);
     mantenerCables(n,a);
+    finTurnoDimension(n,a);
     if(a.invocacion&&!a.manifestacion){a.invocacion.restantes--;if(a.invocacion.restantes<=0){a.vida=0;log(n,`${a.nombre}: termina su invocación.`);}}
   }
   // Una solicitud de invocación no sobrevive al turno en que se pidió.
@@ -1300,7 +1316,7 @@ function siguienteInterno(c: Combate, rng: RNG) {
     idx = lista.findIndex((m) => m.id === n.actual);
   for (let p = 1; p <= lista.length; p++) {
     const i = (Math.max(0, idx) + p) % lista.length;
-    if (i === 0) n.ronda++;
+    if (i === 0) {n.ronda++;oleadasDimension(n,rng);}
     if (combatienteActivo(lista[i])) {
       entrar(n, lista[i], rng);
       if (combatienteActivo(lista[i])) {retirarInvocaciones(n);return n;}
@@ -1317,7 +1333,7 @@ function registrar(c: Combate, fn: () => Combate, rng:RNG=dadoSeguro, autor:stri
   const previo = copia(sinHistorial) as Combate;
   let n = fn();
   for(const m of n.miembros)delete m.reduccion_reaccion;
-  if(c.fase==='en_curso'&&n.fase==='en_curso'){barrerCables(c,n,rng);muertesCercanas(c,n,rng);reconciliarManifestaciones(n,rng);}
+  if(c.fase==='en_curso'&&n.fase==='en_curso'){barrerCables(c,n,rng);muertesCercanas(c,n,rng);reconciliarManifestaciones(n,rng);reconciliarDimensiones(n);}
   if(c.fase==='en_curso'){
     for(const m of n.miembros){
       const anterior=c.miembros.find(x=>x.id===m.id);
@@ -1358,7 +1374,7 @@ function cerrarEncuentro(n:Combate,motivo:string,ganador:Bando|null){
  const originales=copia(n.miembros);
  n.fase='finalizado';n.actual=null;limpiarFinal(n);
  if(motivo==='Bando sin combatientes activos'||motivo==='Sin combatientes activos'){
-  const activos=new Set(n.miembros.filter(combatienteActivo).map(m=>m.bando));ganador=activos.size===1?activos.values().next().value??null:null;
+  const activos=new Set(n.miembros.filter(m=>combatienteActivo(m)&&!m.generado_dimension&&!cautivo(n,m)).map(m=>m.bando));ganador=activos.size===1?activos.values().next().value??null:null;
  }
  n.cierre={id:crypto.randomUUID(),motivo,ganador,ronda:n.ronda,participantes:originales.map(antes=>{const m=n.miembros.find(m=>m.id===antes.id)||antes;return {id:m.id,nombre:m.nombre,bando:m.bando,personaje_id:m.personaje_id,situacion:situacionCombatiente(m),invocado:!!antes.invocacion};})};
  (n.eventos||=[]).push({id:n.cierre.id,tipo:'encuentro_finalizado',ronda:n.ronda});
@@ -1367,9 +1383,10 @@ function evaluarCierre(n:Combate){
  if(n.cierre||n.fase==='preparacion')return;
  if(n.fase==='finalizado'){cerrarEncuentro(n,'Sin combatientes activos',null);return;}
  if(n.politica?.automatico===false)return;
- const bandos=new Set(n.miembros.filter(m=>!m.neutral&&!m.invocacion).map(m=>m.bando));
+ const bandos=new Set(n.miembros.filter(m=>!m.neutral&&!m.invocacion&&!m.generado_dimension).map(m=>m.bando));
  if(bandos.size<2)return;
- const activos=new Set(n.miembros.filter(combatienteActivo).map(m=>m.bando));
+ // Quien está atrapado en una dimensión persistente del bando contrario no cuenta: el combate puede acabar.
+ const activos=new Set(n.miembros.filter(m=>combatienteActivo(m)&&!m.generado_dimension&&!cautivo(n,m)).map(m=>m.bando));
  if(activos.size<=1)cerrarEncuentro(n,'Bando sin combatientes activos',activos.values().next().value??null);
  else if(n.politica?.limite_rondas&&n.ronda>n.politica.limite_rondas)cerrarEncuentro(n,'Límite de rondas',null);
 }
@@ -1382,7 +1399,7 @@ export function cambiarSituacion(c:Combate,id:string,situacion:Situacion){
  if(!['activo','inconsciente','muerto','retirado','rendido','capturado'].includes(situacion))throw Error('Situación inválida.');
  return registrar(c,()=>{const n=copia(c),m=n.miembros.find(m=>m.id===id);if(!m)throw Error('Participante no encontrado.');m.situacion=situacion;if(situacion==='muerto')m.vida=0;log(n,`${m.nombre}: ${situacion}.`);return n;});
 }
-function limpiarFinal(n:Combate){delete n.zonas;delete n.conexiones;for(const m of n.miembros)delete m.separado;n.miembros=n.miembros.filter(m=>!m.invocacion);for(const m of n.miembros){if(m.transformacion)Object.assign(m,terminarTransformacion(m));m.transformaciones_usadas=[];delete m.vidas_formas;emitirMotor(n,'fin_combate',m,m,m,dadoSeguro);for(const d of recursosDe(m)){if(d.recuperacion==='vaciar')m.recursos_especiales={...m.recursos_especiales,[d.id]:0};else if(d.recuperacion!=='conservar'&&m.recursos_especiales)delete m.recursos_especiales[d.id];}m.estados=[];delete m.percepcion_alterada;if(m.motor){m.motor.modificadores=[];m.motor.habilidades=[];}delete m.arma;normalizar(m);}log(n,'Combate terminado: los estados temporales y armas efímeras desaparecen.');}
+function limpiarFinal(n:Combate){cerrarDimensiones(n);delete n.zonas;delete n.conexiones;for(const m of n.miembros)delete m.separado;n.miembros=n.miembros.filter(m=>!m.invocacion);for(const m of n.miembros){if(m.transformacion)Object.assign(m,terminarTransformacion(m));m.transformaciones_usadas=[];delete m.vidas_formas;emitirMotor(n,'fin_combate',m,m,m,dadoSeguro);for(const d of recursosDe(m)){if(d.recuperacion==='vaciar')m.recursos_especiales={...m.recursos_especiales,[d.id]:0};else if(d.recuperacion!=='conservar'&&m.recursos_especiales)delete m.recursos_especiales[d.id];}m.estados=[];delete m.percepcion_alterada;if(m.motor){m.motor.modificadores=[];m.motor.habilidades=[];}delete m.arma;normalizar(m);}log(n,'Combate terminado: los estados temporales y armas efímeras desaparecen.');}
 export function finalizar(c:Combate){if(c.fase==='finalizado')return copia(c);return registrar(c,()=>{const n=copia(c);cerrarEncuentro(n,'Finalización manual del GM',null);return n;});}
 export function descansar(c: Combate) {
   if (c.fase === "en_curso")
@@ -1692,7 +1709,7 @@ function destinoAtaqueMovil(c:Combate,a:Combatiente,t:Combatiente,m:NonNullable<
  const posiciones=posicionesTablero(c),origen=posiciones[a.id],blanco=posiciones[t.id],dim=dimensionesTablero(c);
  if(!origen||!blanco)throw Error('La posición del atacante o del objetivo no existe.');
  if(distanciaEntreFichas(a,origen,t,blanco)<=m.alcance_golpe)return {...origen};
- const ocupadas=new Set(casillasOtras(c.miembros,posiciones,a.id).map(claveHuella));
+ const ocupadas=new Set(casillasOtras(c.miembros,posiciones,a.id,mismoSitio(c,a)).map(claveHuella));
  const libres=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>ocupadas.has(claveHuella(q))||c.mapa?.celdas[claveHuella(q)]==='muro');
  const distancias=new Map<string,number>([[origen.x+','+origen.y,0]]);
  if(m.tipo==='dash'){
@@ -1729,7 +1746,7 @@ function planearAtaqueDeArea(c:Combate,a:Combatiente,punto:Posicion,m:NonNullabl
  const posiciones=posicionesTablero(c),origen=posiciones[a.id],dim=dimensionesTablero(c);
  if(!origen)throw Error('El atacante no tiene posición.');
  const clave=(p:Posicion)=>p.x+','+p.y;
- const ocupados=new Set(casillasOtras(c.miembros,posiciones,a.id).map(claveHuella));
+ const ocupados=new Set(casillasOtras(c.miembros,posiciones,a.id,mismoSitio(c,a)).map(claveHuella));
  const suelo=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>c.mapa?.celdas[clave(q)]==='muro');
  const libre=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>ocupados.has(clave(q))||c.mapa?.celdas[clave(q)]==='muro');
  if(recorrido){
@@ -1979,6 +1996,15 @@ function actuarBase(
     tenderCable(n,a,propia,e.conexion!);
     return n;
   }
+  if(e.dimension){
+    if(phDisponibles(pagador)<coste)throw Error('PH insuficientes.');
+    if(fatiga&&(a.agotado||a.fatiga+fatiga>(s.fatiga||0)))throw Error('Fatiga insuficiente.');
+    usarDimension(n,a,t,e,rng);
+    pagador.ph=phDisponibles(pagador)-coste;a.fatiga+=fatiga;if(fatiga)a.uso_fatiga=true;
+    a.accion_usada=true;if(act.enfriamiento)a.cooldowns[act.id]=act.enfriamiento+1;
+    if(e.usos_encuentro)a.usos_accion={...a.usos_accion,[act.id]:(a.usos_accion?.[act.id]||0)+1};
+    return n;
+  }
   if(e.descarga&&!continua&&!(t&&(n.conexiones||[]).some(k=>k.tipo==='objetivo'&&k.clave===e.descarga!.clave&&k.origen===a.id&&k.destino===t.id)))
     throw Error(`${act.nombre} solo puede dirigirse a un objetivo conectado.`);
   const tactica=e.tablero;
@@ -1986,13 +2012,14 @@ function actuarBase(
   if(tactica){const fallo=validarTactica(e);if(fallo)throw Error(fallo);}
   const posiciones=posicionesTablero(n), origen=posiciones[a.id];
   // Pisos: el objetivo (o el piso elegido al apuntar una casilla) decide a qué piso llega el efecto.
+  if(t&&t.id!==a.id&&!mismoTablero(a,t)&&!e.dimension)throw Error(`${t.nombre} está en otra dimensión: no lo alcanzas.`);
   const capaA=pisoDe(n,a),otro=!!t&&t.id!==a.id;
   const capaObjetivo:CapaTablero|undefined=capaA&&((centro as {capa?:CapaTablero}|undefined)?.capa||(otro?pisoDe(n,t!):capaA));
   if(capaA&&capaObjetivo&&capaObjetivo!==capaA&&tactica?.origen_area!=='lanzador'){
    const oculto=otro&&ocultoEnNubes(n.mapa,capaObjetivo,casillasHuella(t!,posiciones[t!.id]).map(claveHuella));
    const fallo=bloqueoEntrePisos(capaA,capaObjetivo,tactica?.alcance??1,oculto);if(fallo)throw Error(fallo);
   }
-  const mapaA=mapaDe(n,a),mapaArea=mapaDeCapa(n.mapa,capaObjetivo),enPiso=(m:Combatiente)=>!capaObjetivo||pisoDe(n,m)===capaObjetivo;
+  const mapaA=mapaDe(n,a),mapaArea=a.en_dimension?mapaA:mapaDeCapa(n.mapa,capaObjetivo),enPiso=(m:Combatiente)=>mismoTablero(a,m)&&(!capaObjetivo||pisoDe(n,m)===capaObjetivo);
   const objetivoEnAlcance=t&&tactica&&casillasHuella(t,posiciones[t.id])
     .filter(q=>alcanceVisibleEntreFichas(a,origen,{},q,tactica.alcance,mapaA))
     .sort((p,q)=>distanciaEntreFichas(a,origen,{},p)-distanciaEntreFichas(a,origen,{},q))[0];
@@ -2001,7 +2028,7 @@ function actuarBase(
   const apuntaPatron=patron&&tactica?.patron?.orientacion==='apuntar';
   const apuntado=apuntaPatron?(centro||(t&&t.id!==a.id?posiciones[t.id]:undefined))
     :tactica?.origen_area==='lanzador'?origen:centro || objetivoEnAlcance || (t?posiciones[t.id]:undefined);
-  const dimensiones=dimensionesTablero(n);
+  const dimensiones=a.en_dimension?medidasDe(n,a):dimensionesTablero(n);
   const requiereAreaMovil=tactica?.origen_area==='aterrizaje'||tactica?.origen_area==='recorrido';
   const plan=requiereAreaMovil&&tactica?.movimiento_lanzador&&apuntado?planearAtaqueDeArea(n,a,apuntado,tactica.movimiento_lanzador,tactica.origen_area==='recorrido'):undefined;
   let punto=patron?origen:tactica?.origen_area==='aterrizaje'&&plan?plan.destino:apuntado;
@@ -3296,7 +3323,7 @@ function planRecorridoManifestacion(c:Combate,m:Combatiente,destino:Posicion):{c
   const def=m.manifestacion!.def,pos=posicionesTablero(c),inicio=pos[m.id],dims=dimensionesTablero(c);
   const portador=portadorDe(c,m);
   const celdasPortador=new Set(portador&&pos[portador.id]?casillasHuella(portador,pos[portador.id]).map(claveHuella):[]);
-  const ocupadas=new Set(casillasOtras(c.miembros,pos,m.id).map(claveHuella));
+  const ocupadas=new Set(casillasOtras(c.miembros,pos,m.id,mismoSitio(c,m)).map(claveHuella));
   const atraviesa=!!def.atravesar;
   const muro=(p:Posicion)=>p.x<0||p.y<0||p.x>=dims.columnas||p.y>=dims.filas||c.mapa?.celdas[claveHuella(p)]==='muro';
   const limite=movimientoRestante(m);
@@ -3393,7 +3420,7 @@ function moverManifestacion(c:Combate,actorId:string,destino:Posicion,rng:RNG):C
 function caminoMovimiento(c:Combate,id:string,desde:Posicion|undefined,hasta:Posicion):Posicion[]{
   const m=c.miembros.find(x=>x.id===id);if(!m||!desde)return [];
   const pos=posicionesTablero(c),dims=dimensionesTablero(c),propia=manifestacionDe(c,m);
-  const ocupadas=new Set(casillasOtras(propia?c.miembros.filter(x=>x.id!==propia.id):c.miembros,pos,id).map(claveHuella));
+  const ocupadas=new Set(casillasOtras(propia?c.miembros.filter(x=>x.id!==propia.id):c.miembros,pos,id,mismoSitio(c,m)).map(claveHuella));
   const ficha=huellaReserva(m),previo:Record<string,string|null>={[claveHuella(desde)]:null},cola=[desde];
   for(let i=0;i<cola.length&&i<4000;i++){
     const p=cola[i];
@@ -3575,7 +3602,7 @@ function resolverCadena(n:Combate,a:Combatiente,primero:Combatiente,e:Efecto,act
 /** Empuja a `t` alejándolo de `desde` por casillas libres. */
 function empujarDesde(c:Combate,t:Combatiente,desde:Posicion,casillas:number){
   const pos=posicionesTablero(c),dim=dimensionesTablero(c),origen=pos[t.id];if(!origen)return;
-  const ocupadas=new Set(casillasOtras(c.miembros,pos,t.id).map(claveHuella));
+  const ocupadas=new Set(casillasOtras(c.miembros,pos,t.id,mismoSitio(c,t)).map(claveHuella));
   let p={...origen};
   for(let i=0;i<casillas;i++){
     const dx=p.x-desde.x,dy=p.y-desde.y;if(!dx&&!dy)break;
@@ -3671,16 +3698,27 @@ export function huellaReserva(m:FuenteHuella):FuenteHuella {
  // Reserva el rectángulo que contiene tanto la forma activa como la original.
  return {huella:{ancho:Math.max(base.ancho,actual.ancho),alto:Math.max(base.alto,actual.alto)}};
 }
-function casillasOtras(miembros:Combatiente[],pos:Record<string,Posicion>,id:string,capa?:CapaTablero):Posicion[]{
- return miembros.filter(m=>m.id!==id&&pos[m.id]&&(!capa||capaCombatiente(m)===capa)).flatMap(m=>casillasHuella(huellaReserva(m),pos[m.id]));
+function casillasOtras(miembros:Combatiente[],pos:Record<string,Posicion>,id:string,filtro?:(m:Combatiente)=>boolean):Posicion[]{
+ return miembros.filter(m=>m.id!==id&&pos[m.id]&&(!filtro||filtro(m))).flatMap(m=>casillasHuella(huellaReserva(m),pos[m.id]));
 }
+type SitioCombate=Pick<Combate,'mapa'|'dimensiones'>;
+type SitioFicha=Pick<Combatiente,'estados'|'en_dimension'>;
+/** Dimensión de bolsillo en la que está un combatiente. */
+export const dimensionDe=(c:Pick<Combate,'dimensiones'>,m:Pick<Combatiente,'en_dimension'>)=>m.en_dimension?c.dimensiones?.find(d=>d.id===m.en_dimension):undefined;
 /** Piso de un combatiente cuando el mapa tiene pisos (si no, undefined: todos comparten el tablero). */
-export function pisoDe(c:Pick<Combate,'mapa'>,m:Pick<Combatiente,'estados'>):CapaTablero|undefined{return c.mapa?.pisos?capaCombatiente(m):undefined;}
-/** Mapa táctico del piso en el que está el combatiente. */
-export const mapaDe=(c:Pick<Combate,'mapa'>,m:Pick<Combatiente,'estados'>)=>mapaDeCapa(c.mapa,pisoDe(c,m));
-export function cabeFichaEn(c:Pick<Combate,'miembros'|'mapa'>,m:Combatiente,p:Posicion|undefined,pos=posicionesTablero(c)):boolean {
- const ocupadas=new Set(casillasOtras(c.miembros,pos,m.id,pisoDe(c,m)).map(claveHuella)),mapa=mapaDe(c,m);
- return cabeHuella(huellaReserva(m),p,dimensionesTablero(c),q=>ocupadas.has(claveHuella(q))||mapa?.celdas[claveHuella(q)]==='muro');
+export function pisoDe(c:Pick<Combate,'mapa'>,m:SitioFicha):CapaTablero|undefined{return c.mapa?.pisos&&!m.en_dimension?capaCombatiente(m):undefined;}
+/** Mapa táctico del tablero (y piso) en el que está el combatiente. */
+export const mapaDe=(c:SitioCombate,m:SitioFicha)=>m.en_dimension?dimensionDe(c,m)?.mapa:mapaDeCapa(c.mapa,pisoDe(c,m));
+/** Medidas del tablero en el que está el combatiente. */
+export function medidasDe(c:Pick<Combate,'miembros'|'mapa'|'dimensiones'>,m:SitioFicha){const d=dimensionDe(c,m);return d?{columnas:d.mapa.columnas,filas:d.mapa.filas}:medidasTablero(c);}
+/** Tablero + piso: dos combatientes con la misma clave comparten casillas. */
+export const claveSitio=(c:SitioCombate,m:SitioFicha)=>(m.en_dimension?'dim:'+m.en_dimension:'')+'|'+(pisoDe(c,m)||'');
+/** ¿Están en el mismo tablero (principal o la misma dimensión)? */
+export const mismoTablero=(a:Pick<Combatiente,'en_dimension'>,b:Pick<Combatiente,'en_dimension'>)=>(a.en_dimension||'')===(b.en_dimension||'');
+const mismoSitio=(c:SitioCombate,a:SitioFicha)=>{const k=claveSitio(c,a);return (m:Combatiente)=>claveSitio(c,m)===k;};
+export function cabeFichaEn(c:Pick<Combate,'miembros'|'mapa'|'dimensiones'>,m:Combatiente,p:Posicion|undefined,pos=posicionesTablero(c)):boolean {
+ const ocupadas=new Set(casillasOtras(c.miembros,pos,m.id,mismoSitio(c,m)).map(claveHuella)),mapa=mapaDe(c,m);
+ return cabeHuella(huellaReserva(m),p,medidasDe(c,m),q=>ocupadas.has(claveHuella(q))||mapa?.celdas[claveHuella(q)]==='muro');
 }
 /** Tamaño del participante en el encuentro actual. */
 export function configurarHuellaParticipante(c:Combate,id:string,huella:Huella|undefined):Combate{
@@ -3847,27 +3885,28 @@ function aplicarFormaConEspacio(c:Combate,m:Combatiente,forma:Combatiente,rng?:R
  }
  return true;
 }
-export function posicionesTablero(c: Pick<Combate, 'miembros'|'mapa'>): Record<string, Posicion> {
+export function posicionesTablero(c: Pick<Combate, 'miembros'|'mapa'|'dimensiones'>): Record<string, Posicion> {
   const d=medidasTablero(c),{columnas,filas}=d,resultado:Record<string,Posicion>={},ocupadas=new Set<string>();
-  // Con pisos, cada piso tiene su propia ocupación y sus propios muros.
-  const capaDe=(m:Combatiente)=>pisoDe(c,m)||'',clave=(m:Combatiente,q:Posicion)=>capaDe(m)+'|'+claveHuella(q);
+  // Con pisos o dimensiones, cada tablero/piso tiene su propia ocupación, sus muros y sus medidas.
+  const clave=(m:Combatiente,q:Posicion)=>claveSitio(c,m)+'|'+claveHuella(q);
   const colocar=(m:Combatiente,p:Posicion|undefined)=>{
    const ficha=huellaReserva(m),mapa=mapaDe(c,m);
-   if(!p||!cabeHuella(ficha,p,d,q=>ocupadas.has(clave(m,q))||mapa?.celdas[claveHuella(q)]==='muro'))return false;
+   if(!p||!cabeHuella(ficha,p,medidasDe(c,m),q=>ocupadas.has(clave(m,q))||mapa?.celdas[claveHuella(q)]==='muro'))return false;
    resultado[m.id]={...p};for(const q of casillasHuella(ficha,p))ocupadas.add(clave(m,q));
    return true;
   };
   const presentes=c.miembros.filter(m=>!m.manifestacion?.unida);
   for(const m of presentes)colocar(m,m.posicion);
   // Con pisos, quien no cabe (aterriza sobre otro, sale de un túnel…) va a la casilla libre más cercana.
-  if(c.mapa?.pisos)for(const m of presentes)if(!resultado[m.id]&&m.posicion){
-   const vistas=new Set([claveHuella(m.posicion)]),cola=[m.posicion];
+  if(c.mapa?.pisos||c.dimensiones?.length)for(const m of presentes)if(!resultado[m.id]&&(m.posicion||m.en_dimension)){
+   const md=medidasDe(c,m),inicio=m.posicion&&m.posicion.x<md.columnas&&m.posicion.y<md.filas?m.posicion:{x:Math.floor(md.columnas/2),y:Math.floor(md.filas/2)};
+   const vistas=new Set([claveHuella(inicio)]),cola=[inicio];
    for(let i=0;i<cola.length&&!resultado[m.id];i++){
     if(colocar(m,cola[i]))break;
-    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const q={x:cola[i].x+dx,y:cola[i].y+dy};if(q.x>=0&&q.y>=0&&q.x<columnas&&q.y<filas&&!vistas.has(claveHuella(q))){vistas.add(claveHuella(q));cola.push(q);}}
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const q={x:cola[i].x+dx,y:cola[i].y+dy};if(q.x>=0&&q.y>=0&&q.x<md.columnas&&q.y<md.filas&&!vistas.has(claveHuella(q))){vistas.add(claveHuella(q));cola.push(q);}}
    }
   }
-  for(const m of presentes)if(!resultado[m.id]){
+  for(const m of presentes)if(!resultado[m.id]&&!m.en_dimension){
    const xs=Array.from({length:columnas},(_,i)=>m.bando==='jugador'?(i+1)%columnas:(2*columnas-2-i)%columnas);
    for(const x of xs){
     for(let y=1;y<=filas;y++)if(colocar(m,{x,y:y%filas}))break;
@@ -3884,10 +3923,10 @@ export function movimientoRestante(m: Combatiente) {
 export function casillasAlcanzables(c: Combate, actorId: string, alcance?:number): Record<string, number> {
   const m = c.miembros.find(m => m.id === actorId); if (!m || tiene(m,'derribado')) return {};
   if (m.manifestacion && alcance === undefined) return alcanzablesManifestacion(c, m);
-  const posiciones = posicionesTablero(c), inicio = posiciones[actorId], {columnas,filas} = dimensionesTablero(c);
+  const posiciones = posicionesTablero(c), inicio = posiciones[actorId], {columnas,filas} = medidasDe(c,m);
   // El portador puede entrar en la casilla de su manifestación para unirse.
   const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
-  const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, pisoDe(c,m));
+  const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, mismoSitio(c,m));
   return distanciasMovimiento(inicio,otras,columnas,filas,mapaDe(c,m),alcance??movimientoRestante(m),tiene(m,'vuelo'),huellaReserva(m));
 }
 export function distanciasMovimiento(inicio:Posicion,posiciones:Posicion[],columnas:number,filas:number,mapa:MapaCombate|undefined,limite:number,vuelo:boolean,ficha:FuenteHuella={}):Record<string,number>{
@@ -4018,7 +4057,7 @@ function secundariosTablero(c:Combate,a:Combatiente,t:Combatiente,e:Efecto,centr
  const d=config.desplazamiento;
  if(d&&(d.cuando==='siempre'||!supera)){
   const posiciones=posicionesTablero(c),dim=dimensionesTablero(c),origen=posiciones[t.id];let p={...origen};
-  const ocupadas=new Set(casillasOtras(c.miembros,posiciones,t.id).map(claveHuella));
+  const ocupadas=new Set(casillasOtras(c.miembros,posiciones,t.id,mismoSitio(c,t)).map(claveHuella));
   for(let i=0;i<d.casillas;i++){
    let dx=centro.x-p.x,dy=centro.y-p.y;
    if(d.tipo==='atraer'&&dx===0&&dy===0)break;
@@ -4345,3 +4384,182 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
 
 /** Proyección del espejo mental para la vista de un jugador (la Edge Function la aplica a su respuesta). */
 export {proyectarVista,desproyectar,proyectarRespuesta,reflejarRumbo};
+
+// ── Dimensiones de bolsillo (lib/dimensiones.ts): tableros aparte con sus propias reglas. ──
+const dentroDe=(c:Pick<Combate,'miembros'>,d:DimensionActiva)=>c.miembros.filter(m=>m.en_dimension===d.id&&!m.generado_dimension);
+/** Atrapado en una dimensión persistente del bando contrario: no cuenta para la victoria. */
+function cautivo(c:Combate,m:Combatiente){const d=dimensionDe(c,m);return !!d&&esPersistente(d.reglas)&&m.bando!==d.dueno_bando;}
+function sincronizarPosiciones(n:Combate){const pos=posicionesTablero(n);for(const m of n.miembros)if(pos[m.id])m.posicion=pos[m.id];}
+function meterEnDimension(n:Combate,d:DimensionActiva,m:Combatiente,rng:RNG){
+ const antes=posicionesTablero(n)[m.id];
+ if(antes&&!m.en_dimension)d.entradas[m.id]={...antes};
+ m.en_dimension=d.id;m.posicion={x:Math.floor(d.mapa.columnas/2),y:Math.floor(d.mapa.filas/2)};
+ if(d.reglas.oxigeno&&d.oxigeno[m.id]===undefined)d.oxigeno[m.id]=d.reglas.oxigeno.turnos;
+ if(d.reglas.salida.tipo==='tiempo'&&d.turnos_restantes===undefined)d.turnos_restantes=d.reglas.salida.turnos;
+ if(d.reglas.salida.tipo==='esfera'&&!d.esfera)crearEsfera(n,d,rng);
+ sincronizarPosiciones(n);
+}
+function sacarDeDimension(n:Combate,d:DimensionActiva,m:Combatiente){
+ const dueno=n.miembros.find(x=>x.id===d.dueno),pos=posicionesTablero(n);
+ const esfera=d.esfera?pos[d.esfera]:undefined;
+ delete m.en_dimension;
+ m.posicion=d.entradas[m.id]||esfera||(dueno&&!dueno.en_dimension?pos[dueno.id]:undefined)||{x:0,y:0};
+ delete d.entradas[m.id];delete d.oxigeno[m.id];
+ sincronizarPosiciones(n);
+}
+function crearEsfera(n:Combate,d:DimensionActiva,rng:RNG){
+ const dueno=n.miembros.find(x=>x.id===d.dueno);if(!dueno)return;
+ const pos=posicionesTablero(n),base=dueno.en_dimension?d.entradas[dueno.id]:pos[dueno.id];
+ const temporal={...n,fase:'preparacion' as const,miembros:n.miembros.map(m=>({...m,posicion:pos[m.id]}))};
+ const r=agregar(temporal,{id:`esfera:${d.id}:${n.ronda}`,forja_id:null,nombre:`Esfera de ${d.nombre}`,stats:{vida:d.reglas.salida.vida_esfera||10,armadura:d.reglas.salida.armadura_esfera||0,iniciativa:-99},configuracion:{tipo_creacion:'personaje'} as Config},dueno.bando,rng);
+ const esfera=r.miembros[r.miembros.length-1];
+ esfera.neutral=true;esfera.esfera_de=d.id;esfera.posicion=base?{...base}:undefined;
+ // Se añade al array existente: quien llama conserva sus referencias a los combatientes.
+ n.miembros.push(esfera);n.registro=r.registro;d.esfera=esfera.id;
+ sincronizarPosiciones(n);
+ log(n,`${dueno.nombre} deja ${esfera.nombre} en el campo: si se destruye, la dimensión se rompe.`);
+}
+/** Todos los que están dentro vuelven (los monstruos generados que se desvanecen, desaparecen). */
+function vaciarDimension(n:Combate,d:DimensionActiva,motivo:string){
+ const dentro=dentroDe(n,d);
+ if(!dentro.length&&!d.esfera)return;
+ for(const m of dentro)sacarDeDimension(n,d,m);
+ if(d.reglas.monstruos?.desaparecen)n.miembros=n.miembros.filter(m=>m.generado_dimension!==d.id);
+ terminarSesion(n,d);
+ if(dentro.length)log(n,`${d.nombre}: ${motivo}. ${dentro.map(m=>m.nombre).join(', ')} vuelve${dentro.length>1?'n':''} al campo.`);
+}
+function terminarSesion(n:Combate,d:DimensionActiva){
+ if(d.esfera)n.miembros=n.miembros.filter(m=>m.id!==d.esfera);
+ // Sin nadie dentro, los monstruos que se desvanecen se van con la sesión.
+ if(d.reglas.monstruos?.desaparecen&&!dentroDe(n,d).length)n.miembros=n.miembros.filter(m=>m.generado_dimension!==d.id||m.id===n.actual);
+ delete d.esfera;delete d.turnos_restantes;
+}
+function reconciliarDimensiones(n:Combate){
+ for(const d of n.dimensiones||[]){
+  n.miembros=n.miembros.filter(m=>!(m.generado_dimension===d.id&&m.vida<=0&&m.id!==n.actual));
+  const dueno=n.miembros.find(x=>x.id===d.dueno),dentro=dentroDe(n,d);
+  if(d.esfera){const esfera=n.miembros.find(m=>m.id===d.esfera);if(!esfera||esfera.vida<=0){vaciarDimension(n,d,'la esfera se rompe');continue;}}
+  if(dueno&&dentro.length&&!combatienteActivo(dueno)){vaciarDimension(n,d,`${dueno.nombre} ya no puede sostenerla`);continue;}
+  if(!dentro.length&&(d.esfera||d.turnos_restantes!==undefined||n.miembros.some(m=>m.generado_dimension===d.id)))terminarSesion(n,d);
+ }
+}
+function finTurnoDimension(n:Combate,a:Combatiente){
+ const d=dimensionDe(n,a);
+ if(d&&a.vida>0&&!a.esfera_de){
+  const r=d.reglas,cura=r.curacion;
+  if(cura&&(cura.a==='todos'||cura.a==='dueno'&&a.id===d.dueno||cura.a==='aliados'&&a.bando===d.dueno_bando)&&a.vida<maxVida(a)){
+   const antes=a.vida;curarCombatiente(a,cura.cantidad);log(n,`${d.nombre} cura a ${a.nombre}: ${antes} → ${a.vida}.`);
+  }
+  if(r.oxigeno&&!a.generado_dimension&&(r.oxigeno.afecta==='todos'||a.id!==d.dueno)){
+   const o=(d.oxigeno[a.id]??r.oxigeno.turnos)-1;d.oxigeno[a.id]=o;
+   if(o<0){a.vida=Math.max(0,a.vida-r.oxigeno.dano);log(n,`${a.nombre} se asfixia en ${d.nombre}: ${r.oxigeno.dano} de daño.`);}
+   else log(n,`${a.nombre}: ${o} turno${o===1?'':'s'} de oxígeno en ${d.nombre}.`);
+  }
+ }
+ for(const x of n.dimensiones||[])if(x.dueno===a.id&&x.turnos_restantes!==undefined){
+  x.turnos_restantes--;
+  if(x.turnos_restantes<=0)vaciarDimension(n,x,'se acaba el tiempo');
+ }
+}
+function oleadasDimension(n:Combate,rng:RNG){
+ for(const d of n.dimensiones||[]){
+  const m=d.reglas.monstruos;
+  if(!m||!dentroDe(n,d).length||n.ronda-(d.ronda_oleada??0)<m.cada_rondas)continue;
+  if(n.miembros.filter(x=>x.generado_dimension===d.id&&x.vida>0).length>=m.maximo)continue;
+  d.ronda_oleada=n.ronda;
+  const ficha=m.fichas[Math.floor(rng(m.fichas.length))-1]||m.fichas[0],pos=posicionesTablero(n);
+  const bando:Bando=m.bando==='dueno'?d.dueno_bando:d.dueno_bando==='jugador'?'enemigo':'jugador';
+  const temporal={...n,fase:'preparacion' as const,miembros:n.miembros.map(x=>({...x,posicion:pos[x.id]}))};
+  const r=agregar(temporal,{...ficha,id:crypto.randomUUID(),configuracion:ficha.configuracion as Config},bando,rng);
+  const nuevo=r.miembros[r.miembros.length-1];
+  nuevo.en_dimension=d.id;nuevo.generado_dimension=d.id;
+  nuevo.posicion={x:Math.floor(rng(d.mapa.columnas))-1,y:Math.floor(rng(d.mapa.filas))-1};
+  n.miembros.push(nuevo);n.registro=r.registro;sincronizarPosiciones(n);
+  log(n,`${d.nombre}: aparece ${nuevo.nombre}.`);
+ }
+}
+/** Al acabar el encuentro: las dimensiones con tiempo u oxígeno expulsan a todos; las persistentes conservan
+ *  a los cautivos del bando contrario (no a los personajes de jugador). */
+function cerrarDimensiones(n:Combate){
+ for(const d of n.dimensiones||[]){
+  const persistente=esPersistente(d.reglas);
+  for(const m of dentroDe(n,d))if(!persistente||m.personaje_id||m.bando===d.dueno_bando)sacarDeDimension(n,d,m);
+  if(d.reglas.monstruos?.desaparecen!==false)n.miembros=n.miembros.filter(m=>m.generado_dimension!==d.id);
+  terminarSesion(n,d);
+ }
+}
+function dimensionPropia(n:Combate,a:Combatiente,id?:string){
+ const d=(n.dimensiones||[]).find(x=>x.dueno===a.id&&(!id||x.id===id));
+ if(!d)throw Error('No tienes una dimensión de bolsillo en este encuentro.');
+ return d;
+}
+function usarDimension(n:Combate,a:Combatiente,t:Combatiente|undefined,e:Efecto,rng:RNG){
+ const cfg=e.dimension!,modo=cfg.modo;
+ if(modo==='salir'){
+  const d=dimensionDe(n,a);if(!d)throw Error('No estás dentro de ninguna dimensión.');
+  if(d.dueno!==a.id)throw Error('Solo el dueño puede salir por su cuenta.');
+  sacarDeDimension(n,d,a);log(n,`${a.nombre} sale de ${d.nombre}.`);return;
+ }
+ const d=dimensionPropia(n,a,cfg.dimension_id);
+ if(modo==='entrar'){
+  if(a.en_dimension===d.id)throw Error('Ya estás dentro.');
+  meterEnDimension(n,d,a,rng);log(n,`${a.nombre} entra en ${d.nombre}.`);return;
+ }
+ if(modo==='expulsar'){
+  const fuera=t&&t.id!==a.id?[t]:dentroDe(n,d).filter(m=>m.id!==a.id);
+  if(!fuera.length||fuera.some(m=>m.en_dimension!==d.id))throw Error('No hay nadie a quien expulsar.');
+  for(const m of fuera)sacarDeDimension(n,d,m);
+  log(n,`${a.nombre} expulsa de ${d.nombre} a ${fuera.map(m=>m.nombre).join(', ')}.`);
+  if(!dentroDe(n,d).length)terminarSesion(n,d);
+  return;
+ }
+ // absorber
+ const ent=d.reglas.entrada;
+ if(!t||t.id===a.id)throw Error('Elige a quién absorber.');
+ if(!ent.arrastrar||ent.quien==='solo_dueno')throw Error(`${d.nombre} solo admite a su dueño.`);
+ if(ent.quien==='dueno_y_aliados'&&t.bando!==a.bando)throw Error(`${d.nombre} solo admite aliados.`);
+ if(t.en_dimension||!mismoTablero(a,t)&&!(a.en_dimension===d.id&&!t.en_dimension))throw Error(`${t.nombre} no está a tu alcance.`);
+ if(t.esfera_de||t.neutral)throw Error('No se puede absorber eso.');
+ const pos=posicionesTablero(n),desde=a.en_dimension?d.entradas[a.id]:pos[a.id];
+ if(e.tablero&&desde&&pos[t.id]&&distanciaEntreFichas(a,desde,t,pos[t.id])>e.tablero.alcance)throw Error(`${t.nombre} está fuera del alcance.`);
+ if(dentroDe(n,d).filter(m=>m.id!==d.dueno).length>=ent.capacidad)throw Error(`${d.nombre} está llena.`);
+ if(t.bando!==a.bando&&ent.salvacion&&salvacion(n,t,ent.salvacion.cd,ent.salvacion.atributo,rng)){log(n,`${t.nombre} resiste ser absorbido por ${d.nombre}.`);return;}
+ meterEnDimension(n,d,t,rng);
+ log(n,`${a.nombre} absorbe a ${t.nombre} en ${d.nombre}.`);
+}
+/** El GM añade una dimensión al encuentro (en preparación), con lo que se quedó dentro la última vez. */
+export function prepararDimension(c:Combate,def:DefinicionDimension,dueno:{id:string;bando:Bando;personaje_id?:string},contenido:ContenidoDimension={prisioneros:[],objetos:[]},rng:RNG=dadoSeguro):Combate{
+ if(c.fase!=='preparacion')throw Error('Añade las dimensiones antes de iniciar el encuentro.');
+ const fallo=validarDimension(def);if(fallo)throw Error(fallo);
+ if((c.dimensiones||[]).some(d=>d.id===def.id))throw Error('Esa dimensión ya está en el encuentro.');
+ let n=copia(c);
+ n.dimensiones=[...(n.dimensiones||[]),{id:def.id,nombre:def.nombre,dueno:dueno.id,dueno_bando:dueno.bando,...(dueno.personaje_id?{dueno_personaje:dueno.personaje_id}:{}),mapa:copia(def.mapa),reglas:copia(def.reglas),oxigeno:{},entradas:{},objetos:copia(contenido.objetos||[])}];
+ for(const p of contenido.prisioneros||[]){
+  if(n.miembros.some(m=>m.id===p.id))continue;
+  n=agregar(n,{...p,configuracion:p.configuracion as Config},p.bando||(dueno.bando==='jugador'?'enemigo':'jugador'),rng);
+  const m=n.miembros[n.miembros.length-1];m.en_dimension=def.id;m.posicion=undefined;
+ }
+ sincronizarPosiciones(n);
+ log(n,`${def.nombre} se une al encuentro${contenido.prisioneros?.length?` con ${contenido.prisioneros.length} cautivo${contenido.prisioneros.length>1?'s':''} dentro`:''}.`);
+ return n;
+}
+export function quitarDimension(c:Combate,id:string):Combate{
+ if(c.fase!=='preparacion')throw Error('Solo en preparación.');
+ const n=copia(c);n.dimensiones=(n.dimensiones||[]).filter(d=>d.id!==id);n.miembros=n.miembros.filter(m=>m.en_dimension!==id);
+ return n;
+}
+/** Lo que se guarda de la dimensión al terminar: cautivos y objetos. */
+export function contenidoDimension(c:Combate,id:string):ContenidoDimension{
+ const d=c.dimensiones?.find(x=>x.id===id);if(!d)return {prisioneros:[],objetos:[]};
+ const prisioneros:FichaParticipante[]=c.miembros.filter(m=>m.en_dimension===id&&!m.generado_dimension&&!m.personaje_id&&m.situacion!=='muerto'&&m.vida>0).map(m=>({id:m.id,bando:m.bando,forja_id:m.forja_id,nombre:m.nombre,nivel:m.nivel,stats:m.stats,configuracion:m.configuracion as FichaParticipante['configuracion'],vida_actual:m.vida,ph_actual:m.ph,fatiga_actual:m.fatiga}));
+ return {prisioneros,objetos:d.objetos||[]};
+}
+/** El GM mueve a alguien dentro o fuera de una dimensión a mano (narrativa). */
+export function moverADimension(c:Combate,miembroId:string,dimensionId:string|null,rng:RNG=dadoSeguro):Combate{
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===miembroId);if(!m)throw Error('Participante no encontrado.');
+  if(dimensionId){const d=n.dimensiones?.find(x=>x.id===dimensionId);if(!d)throw Error('Dimensión no encontrada.');if(m.en_dimension===d.id)return n;if(m.en_dimension)sacarDeDimension(n,dimensionDe(n,m)!,m);meterEnDimension(n,d,m,rng);log(n,`El GM lleva a ${m.nombre} a ${d.nombre}.`);}
+  else{const d=dimensionDe(n,m);if(!d)return n;sacarDeDimension(n,d,m);log(n,`El GM saca a ${m.nombre} de ${d.nombre}.`);}
+  return n;
+ },rng);
+}
