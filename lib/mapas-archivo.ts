@@ -1,5 +1,7 @@
 import type { MapaCombate } from './combate';
 import { urlAtlasPermitida } from './tileset-yugen';
+import { BIOMAS_V4, validarEscenaV4, type BiomaV4 } from './mapas-v4';
+import { validarPisos } from './pisos';
 /** Portable documents use the bundled asset URL, never an embedded copy of the large sheet. */
 export function leerArchivoMapa(texto: string): MapaCombate {
     if (texto.length > 1000000)
@@ -11,8 +13,18 @@ export function leerArchivoMapa(texto: string): MapaCombate {
     for (const [k, t] of Object.entries(m.celdas))
         if (!claveValida(k) || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t))
             throw Error('El mapa contiene terrenos inválidos.');
+    const fallo = validarPisos(m.pisos, m.columnas, m.filas);
+    if (fallo) throw Error(fallo);
+    for (const piso of Object.values(m.pisos || {})) if (piso.escena !== undefined) { const e = validarEscenaV4(piso.escena, m.columnas, m.filas); if (e) throw Error(e); }
     const p = m.procedural;
     if (p) {
+        if (p.generatorVersion === '4.0.0') {
+            if (p.schemaVersion !== 1 || typeof p.semilla !== 'string' || p.semilla.length > 120 || !([...BIOMAS_V4, 'cielo', 'caverna'] as string[]).includes(p.perfil as BiomaV4) || !Number.isFinite(p.densidad) || p.densidad < 0 || p.densidad > 1 || !Array.isArray(p.protegidas) || p.protegidas.length > 576 || p.protegidas.some(k => typeof k !== 'string' || !claveValida(k)))
+                throw Error('Procedencia del mapa inválida.');
+            const error = validarEscenaV4(p.escena, m.columnas, m.filas);
+            if (error) throw Error(error);
+            return m;
+        }
         if (p.schemaVersion !== 1 || !['1.0.0', '2.0.0', '3.0.0'].includes(p.generatorVersion) || typeof p.semilla !== 'string' || p.semilla.length > 120 || !['taberna', 'casa', 'bosque', 'pueblo', 'mazmorra', 'ruinas'].includes(p.perfil) || !Number.isFinite(p.densidad) || p.densidad < 0 || p.densidad > 1 || !Array.isArray(p.protegidas) || p.protegidas.length > 576 || p.protegidas.some(k => typeof k !== 'string' || !claveValida(k)))
             throw Error('Procedencia del mapa inválida.');
         const a = p.atlas;

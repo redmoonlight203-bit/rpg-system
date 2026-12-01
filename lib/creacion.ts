@@ -213,6 +213,8 @@ export type Efecto = {
   axioma?:boolean;
   suelo?:boolean;
   portal?:boolean;
+  /** Dimensión de bolsillo: absorber a otro, entrar, salir o expulsar (efecto «estado»). */
+  dimension?:{modo:'absorber'|'entrar'|'salir'|'expulsar';dimension_id?:string};
   vuelo?:boolean;
   aterrizar?:boolean;
   /** Clave de plantilla de las creaciones antiguas; al cargar se convierte en `reaccion` (normalizarReaccion). */

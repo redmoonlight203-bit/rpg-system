@@ -3482,6 +3482,144 @@ function geometriaAtaque(desde, hasta) {
 
 return { tipoAnimacionArma };
 })();
+const { mapaDeCapa, bloqueoEntrePisos, ocultoEnNubes, validarPisos } = (() => {
+const PISOS = ['aire', 'suelo', 'subsuelo', 'agua'];
+const NOMBRE_PISO = { aire: 'Cielo', suelo: 'Suelo', subsuelo: 'Subsuelo', agua: 'Agua', plano: 'Otro plano' };
+const CONTIGUAS = { aire: ['suelo'], suelo: ['aire', 'subsuelo', 'agua'], subsuelo: ['suelo'], agua: ['suelo'] };
+const vistas = new WeakMap();
+/** ¿El mapa separa a los combatientes por pisos? */
+const tienePisos = (m) => !!m?.pisos;
+/** Vista del mapa en un piso: mismas medidas, celdas tácticas de ese piso. Sin pisos devuelve el mapa tal cual. */
+function mapaDeCapa(m, capa) {
+    if (!m || !m.pisos || !capa || capa === 'suelo' || capa === 'plano')
+        return m;
+    let porCapa = vistas.get(m);
+    if (!porCapa) {
+        porCapa = {};
+        vistas.set(m, porCapa);
+    }
+    if (porCapa[capa])
+        return porCapa[capa];
+    const piso = m.pisos[capa];
+    const vista = { id: m.id, version: m.version, nombre: m.nombre, columnas: m.columnas, filas: m.filas, celdas: piso?.celdas || {}, ...(piso?.ciegas ? { ciegas: piso.ciegas } : {}) };
+    porCapa[capa] = vista;
+    return vista;
+}
+/** Motivo por el que un efecto no llega de un piso a otro (undefined si llega). */
+function bloqueoEntrePisos(desde, hacia, alcance, oculto = false) {
+    if (desde === hacia || desde === 'plano' || hacia === 'plano')
+        return;
+    if (!CONTIGUAS[desde]?.includes(hacia))
+        return `No alcanza: ${NOMBRE_PISO[hacia].toLowerCase()} queda demasiado lejos de tu piso.`;
+    if (alcance < 2)
+        return 'El cuerpo a cuerpo solo alcanza a quien está en tu mismo piso.';
+    if (oculto)
+        return 'Las nubes lo ocultan: no tienes línea de visión.';
+}
+/** ¿Está oculto entre las nubes (para quien mira desde otro piso)? */
+const ocultoEnNubes = (m, capa, claves) => capa === 'aire' && !!m?.pisos?.aire?.ciegas && claves.every(k => m.pisos.aire.ciegas[k]);
+/** Validación de los pisos guardados. */
+function validarPisos(p, w, h) {
+    if (p === undefined)
+        return;
+    if (!p || typeof p !== 'object' || Array.isArray(p))
+        return 'Pisos inválidos.';
+    for (const [capa, piso] of Object.entries(p)) {
+        if (!['aire', 'subsuelo', 'agua'].includes(capa) || !piso || typeof piso !== 'object' || !piso.celdas || typeof piso.celdas !== 'object')
+            return 'Pisos inválidos.';
+        const valida = (k) => { if (!/^\d+,\d+$/.test(k))
+            return false; const [x, y] = k.split(',').map(Number); return x < w && y < h; };
+        if (Object.entries(piso.celdas).some(([k, t]) => !valida(k) || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t)))
+            return 'Terreno de piso inválido.';
+        if (piso.ciegas && (typeof piso.ciegas !== 'object' || Object.entries(piso.ciegas).some(([k, v]) => !valida(k) || v !== true)))
+            return 'Nubes inválidas.';
+    }
+}
+
+return { mapaDeCapa, bloqueoEntrePisos, ocultoEnNubes, validarPisos };
+})();
+const { validarDimension, esPersistente } = (() => {
+const REGLAS_BASE = { salida: { tipo: 'sin_rastro' }, entrada: { quien: 'dueno_y_aliados', arrastrar: true, capacidad: 6 } };
+const NOMBRE_SALIDA = { sin_rastro: 'Sin rastro (como el Kamui): sale cuando el dueño decide o cae', tiempo: 'Por tiempo: expulsa a todos al acabar', esfera: 'Con esfera: deja fuera una esfera que puede destruirse' };
+const NOMBRE_QUIEN = { solo_dueno: 'Solo el dueño', dueno_y_aliados: 'El dueño y sus aliados', cualquiera: 'Cualquiera (también enemigos)' };
+/** Conserva a quien quede dentro al acabar el combate: ni tiempo ni oxígeno. */
+const esPersistente = (r) => r.salida.tipo !== 'tiempo' && !r.oxigeno;
+const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+function validarReglasDimension(r) {
+    const x = r;
+    if (!x || typeof x !== 'object' || !x.salida || !x.entrada)
+        return 'Reglas de dimensión inválidas.';
+    if (!['sin_rastro', 'tiempo', 'esfera'].includes(x.salida.tipo))
+        return 'Tipo de salida inválido.';
+    if (x.salida.tipo === 'tiempo' && !entero(x.salida.turnos, 1, 30))
+        return 'La duración debe ser de 1 a 30 turnos del dueño.';
+    if (x.salida.tipo === 'esfera' && (!entero(x.salida.vida_esfera, 1, 1000) || (x.salida.armadura_esfera !== undefined && !entero(x.salida.armadura_esfera, 0, 100))))
+        return 'Configura la vida (1–1000) y armadura (0–100) dla esfera.';
+    if (!['solo_dueno', 'dueno_y_aliados', 'cualquiera'].includes(x.entrada.quien) || typeof x.entrada.arrastrar !== 'boolean' || !entero(x.entrada.capacidad, 1, 40))
+        return 'Configura quién entra y la capacidad (1–40).';
+    if (x.entrada.salvacion && (!entero(x.entrada.salvacion.cd, 1, 40) || typeof x.entrada.salvacion.atributo !== 'string' || x.entrada.salvacion.atributo.length > 40))
+        return 'Salvación de entrada inválida.';
+    if (x.curacion && (!entero(x.curacion.cantidad, 1, 200) || !['dueno', 'aliados', 'todos'].includes(x.curacion.a)))
+        return 'Curación inválida (1–200).';
+    if (x.oxigeno && (!entero(x.oxigeno.turnos, 1, 30) || !entero(x.oxigeno.dano, 1, 200) || !['todos', 'no_dueno'].includes(x.oxigeno.afecta)))
+        return 'Oxígeno inválido.';
+    if (x.monstruos && (!Array.isArray(x.monstruos.fichas) || x.monstruos.fichas.length < 1 || x.monstruos.fichas.length > 10 || !entero(x.monstruos.cada_rondas, 1, 20) || !entero(x.monstruos.maximo, 1, 20) || typeof x.monstruos.desaparecen !== 'boolean' || (x.monstruos.bando !== undefined && !['dueno', 'contrario'].includes(x.monstruos.bando)) || x.monstruos.fichas.some(f => !f || typeof f.nombre !== 'string' || !f.configuracion || f.configuracion.tipo_creacion !== 'personaje')))
+        return 'Monstruos inválidos: de 1 a 10 fichas de personaje, cada 1–20 rondas, máximo 1–20.';
+    if (x.almacen && !entero(x.almacen.capacidad, 1, 200))
+        return 'Capacidad del almacén inválida (1–200).';
+}
+function validarDimension(d) {
+    const x = d;
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || typeof x.nombre !== 'string' || !x.nombre.trim() || x.nombre.length > 120)
+        return 'Ponle nombre a la dimensión.';
+    const m = x.mapa;
+    if (!m || !Number.isInteger(m.columnas) || !Number.isInteger(m.filas) || m.columnas < 8 || m.filas < 8 || m.columnas > 24 || m.filas > 24 || !m.celdas)
+        return 'La dimensión necesita un mapa de 8 a 24 casillas.';
+    if (m.pisos)
+        return 'Las dimensiones no usan pisos de cielo o subsuelo.';
+    return validarReglasDimension(x.reglas);
+}
+/** ¿Respeta el cambio del jugador los permisos y límites que fijó el GM? */
+function validarCambioJugador(antes, despues, p) {
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (!p.mapa && !igual(antes.mapa, despues.mapa))
+        return 'El GM no te deja cambiar el mapa de esta dimensión.';
+    if (p.mapa && (antes.mapa.columnas !== despues.mapa.columnas || antes.mapa.filas !== despues.mapa.filas))
+        return 'El tamaño de la dimensión lo decide el GM.';
+    if (!p.reglas) {
+        if (!igual(antes.reglas, despues.reglas))
+            return 'El GM no te deja cambiar las reglas de esta dimensión.';
+        return;
+    }
+    // Con reglas editables, el jugador solo ajusta curación y oxígeno dentro de los límites; el resto es del GM.
+    const fijo = (r) => ({ ...r, curacion: undefined, oxigeno: undefined });
+    if (!igual(fijo(antes.reglas), fijo(despues.reglas)))
+        return 'Solo puedes ajustar la curación y el oxígeno; el resto lo decide el GM.';
+    const lim = p.limites || {};
+    if (despues.reglas.curacion && despues.reglas.curacion.cantidad > (lim.curacion_max ?? antes.reglas.curacion?.cantidad ?? 0))
+        return `La curación no puede superar ${lim.curacion_max ?? antes.reglas.curacion?.cantidad ?? 0}.`;
+    if (antes.reglas.oxigeno && !despues.reglas.oxigeno)
+        return 'No puedes quitar el límite de oxígeno.';
+    if (despues.reglas.oxigeno && despues.reglas.oxigeno.turnos < (lim.oxigeno_min ?? 1))
+        return `El oxígeno no puede bajar de ${lim.oxigeno_min ?? 1} turnos.`;
+    if (antes.reglas.oxigeno && despues.reglas.oxigeno && despues.reglas.oxigeno.turnos > antes.reglas.oxigeno.turnos && lim.oxigeno_min === undefined)
+        return 'No puedes alargar el oxígeno.';
+}
+/** Describe las reglas en una frase para la ficha y el tablero. */
+function describirReglas(r) {
+    const partes = [
+        r.salida.tipo === 'tiempo' ? `dura ${r.salida.turnos} turnos del dueño` : r.salida.tipo === 'esfera' ? `deja una esfera de ${r.salida.vida_esfera} de vida` : 'no deja rastro',
+        NOMBRE_QUIEN[r.entrada.quien].toLowerCase() + (r.entrada.arrastrar ? ', puede absorber a otros' : ''),
+        r.curacion ? `cura ${r.curacion.cantidad} por turno (${r.curacion.a === 'dueno' ? 'al dueño' : r.curacion.a === 'aliados' ? 'a los aliados' : 'a todos'})` : '',
+        r.oxigeno ? `${r.oxigeno.turnos} turnos de oxígeno, luego ${r.oxigeno.dano} de daño` : '',
+        r.monstruos ? `aparecen monstruos cada ${r.monstruos.cada_rondas} rondas (máx. ${r.monstruos.maximo})` : '',
+        r.almacen ? `guarda hasta ${r.almacen.capacidad} objetos` : '',
+    ].filter(Boolean);
+    return partes.join(' · ');
+}
+
+return { validarDimension, esPersistente };
+})();
 const { esqueletoBase } = (() => {
 const FAMILIAS = { corte: 'Corte', estocada: 'Estocada', golpe_pesado: 'Golpe pesado', barrido: 'Barrido', tiro: 'Tiro', impacto_corto: 'Impacto corto' };
 const ESQUELETOS_BASE = [
@@ -4849,7 +4987,7 @@ function moverForzado(c, m, p, fuente, rng) {
     const pos = posicionesTablero(c), dims = dimensionesTablero(c), origen = pos[fuente], desde = pos[m.id];
     if (!origen || !desde)
         return;
-    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id, mismoSitio(c, m)).map(claveHuella));
     let actual = desde, pasos = 0;
     while (pasos < p.max) {
         const d0 = distanciaCasillas(actual, origen);
@@ -4982,6 +5120,7 @@ function siguienteInterno(c, rng) {
         normalizar(a);
         avanzarZonas(n, a, rng);
         mantenerCables(n, a);
+        finTurnoDimension(n, a);
         if (a.invocacion && !a.manifestacion && a.vida > 0) {
             a.invocacion.restantes--;
             if (a.invocacion.restantes <= 0) {
@@ -5004,6 +5143,7 @@ function siguienteInterno(c, rng) {
         if (i === 0) {
             n.ronda++;
             avanzarZonasSinCreador(n, rng);
+            oleadasDimension(n, rng);
         }
         if (combatienteActivo(lista[i])) {
             sincronizarDominios(n, rng);
@@ -5032,6 +5172,7 @@ function registrar(c, fn, rng = dadoSeguro, autor = c.actual) {
         barrerCables(c, n, rng);
         muertesCercanas(c, n, rng);
         reconciliarManifestaciones(n, rng);
+        reconciliarDimensiones(n);
     }
     if (c.fase === 'en_curso') {
         for (const m of n.miembros) {
@@ -5106,7 +5247,7 @@ function cerrarEncuentro(n, motivo, ganador) {
     n.actual = null;
     limpiarFinal(n);
     if (motivo === 'Bando sin combatientes activos' || motivo === 'Sin combatientes activos') {
-        const activos = new Set(n.miembros.filter(combatienteActivo).map(m => m.bando));
+        const activos = new Set(n.miembros.filter(m => combatienteActivo(m) && !m.generado_dimension && !cautivo(n, m)).map(m => m.bando));
         ganador = activos.size === 1 ? activos.values().next().value ?? null : null;
     }
     n.cierre = { id: crypto.randomUUID(), motivo, ganador, ronda: n.ronda, participantes: originales.map(antes => { const m = n.miembros.find(m => m.id === antes.id) || antes; return { id: m.id, nombre: m.nombre, bando: m.bando, personaje_id: m.personaje_id, situacion: situacionCombatiente(m), invocado: !!antes.invocacion }; }) };
@@ -5121,10 +5262,11 @@ function evaluarCierre(n) {
     }
     if (n.politica?.automatico === false)
         return;
-    const bandos = new Set(n.miembros.filter(m => !m.neutral && !m.invocacion).map(m => m.bando));
+    const bandos = new Set(n.miembros.filter(m => !m.neutral && !m.invocacion && !m.generado_dimension).map(m => m.bando));
     if (bandos.size < 2)
         return;
-    const activos = new Set(n.miembros.filter(combatienteActivo).map(m => m.bando));
+    // Quien está atrapado en una dimensión persistente del bando contrario no cuenta: el combate puede acabar.
+    const activos = new Set(n.miembros.filter(m => combatienteActivo(m) && !m.generado_dimension && !cautivo(n, m)).map(m => m.bando));
     if (activos.size <= 1)
         cerrarEncuentro(n, 'Bando sin combatientes activos', activos.values().next().value ?? null);
     else if (n.politica?.limite_rondas && n.ronda > n.politica.limite_rondas)
@@ -5144,7 +5286,7 @@ export function cambiarSituacion(c, id, situacion) {
         throw Error('Participante no encontrado.'); m.situacion = situacion; if (situacion === 'muerto')
         m.vida = 0; log(n, `${m.nombre}: ${situacion}.`); return n; });
 }
-function limpiarFinal(n) { delete n.zonas; delete n.conexiones; for (const m of n.miembros)
+function limpiarFinal(n) { cerrarDimensiones(n); delete n.zonas; delete n.conexiones; for (const m of n.miembros)
     delete m.separado; n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
     if (m.transformacion)
         Object.assign(m, terminarTransformacion(m));
@@ -5548,7 +5690,7 @@ function destinoAtaqueMovil(c, a, t, m) {
         throw Error('La posición del atacante o del objetivo no existe.');
     if (distanciaEntreFichas(a, origen, t, blanco) <= m.alcance_golpe)
         return { ...origen };
-    const ocupadas = new Set(casillasOtras(c.miembros, posiciones, a.id).map(claveHuella));
+    const ocupadas = new Set(casillasOtras(c.miembros, posiciones, a.id, mismoSitio(c, a)).map(claveHuella));
     const libres = (p) => cabeHuella(huellaReserva(a), p, dim, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro');
     const distancias = new Map([[origen.x + ',' + origen.y, 0]]);
     if (m.tipo === 'dash') {
@@ -5592,7 +5734,7 @@ function planearAtaqueDeArea(c, a, punto, m, recorrido = m.tipo === 'carrera') {
     if (!origen)
         throw Error('El atacante no tiene posición.');
     const clave = (p) => p.x + ',' + p.y;
-    const ocupados = new Set(casillasOtras(c.miembros, posiciones, a.id).map(claveHuella));
+    const ocupados = new Set(casillasOtras(c.miembros, posiciones, a.id, mismoSitio(c, a)).map(claveHuella));
     const suelo = (p) => cabeHuella(huellaReserva(a), p, dim, q => c.mapa?.celdas[clave(q)] === 'muro');
     const libre = (p) => cabeHuella(huellaReserva(a), p, dim, q => ocupados.has(clave(q)) || c.mapa?.celdas[clave(q)] === 'muro');
     if (recorrido) {
@@ -5971,6 +6113,23 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         tenderCable(n, a, propia, e.conexion);
         return n;
     }
+    if (e.dimension) {
+        if (phDisponibles(pagador) < coste)
+            throw Error('PH insuficientes.');
+        if (fatiga && (a.agotado || a.fatiga + fatiga > (s.fatiga || 0)))
+            throw Error('Fatiga insuficiente.');
+        usarDimension(n, a, t, e, rng);
+        pagador.ph = phDisponibles(pagador) - coste;
+        a.fatiga += fatiga;
+        if (fatiga)
+            a.uso_fatiga = true;
+        a.accion_usada = true;
+        if (act.enfriamiento)
+            a.cooldowns[act.id] = act.enfriamiento + 1;
+        if (e.usos_encuentro)
+            a.usos_accion = { ...a.usos_accion, [act.id]: (a.usos_accion?.[act.id] || 0) + 1 };
+        return n;
+    }
     if (e.descarga && !continua && !(t && (n.conexiones || []).some(k => k.tipo === 'objetivo' && k.clave === e.descarga.clave && k.origen === a.id && k.destino === t.id)))
         throw Error(`${act.nombre} solo puede dirigirse a un objetivo conectado.`);
     const tactica = e.tablero;
@@ -5981,15 +6140,27 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error(fallo);
     }
     const posiciones = posicionesTablero(n), origen = posiciones[a.id];
+    // Pisos: el objetivo (o el piso elegido al apuntar una casilla) decide a qué piso llega el efecto.
+    if (t && t.id !== a.id && !mismoTablero(a, t) && !e.dimension)
+        throw Error(`${t.nombre} está en otra dimensión: no lo alcanzas.`);
+    const capaA = pisoDe(n, a), otro = !!t && t.id !== a.id;
+    const capaObjetivo = capaA && (centro?.capa || (otro ? pisoDe(n, t) : capaA));
+    if (capaA && capaObjetivo && capaObjetivo !== capaA && tactica?.origen_area !== 'lanzador') {
+        const oculto = otro && ocultoEnNubes(n.mapa, capaObjetivo, casillasHuella(t, posiciones[t.id]).map(claveHuella));
+        const fallo = bloqueoEntrePisos(capaA, capaObjetivo, tactica?.alcance ?? 1, oculto);
+        if (fallo)
+            throw Error(fallo);
+    }
+    const mapaA = mapaDe(n, a), mapaArea = a.en_dimension ? mapaA : mapaDeCapa(n.mapa, capaObjetivo), enPiso = (m) => mismoTablero(a, m) && (!capaObjetivo || pisoDe(n, m) === capaObjetivo);
     const objetivoEnAlcance = t && tactica && casillasHuella(t, posiciones[t.id])
-        .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, n.mapa))
+        .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, mapaA))
         .sort((p, q) => distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
     const patron = patronDelLanzador(tactica);
     const patronLejano = tactica?.forma === 'personalizada' && !patron;
     const apuntaPatron = patron && tactica?.patron?.orientacion === 'apuntar';
     const apuntado = apuntaPatron ? (centro || (t && t.id !== a.id ? posiciones[t.id] : undefined))
         : tactica?.origen_area === 'lanzador' ? origen : centro || objetivoEnAlcance || (t ? posiciones[t.id] : undefined);
-    const dimensiones = dimensionesTablero(n);
+    const dimensiones = a.en_dimension ? medidasDe(n, a) : dimensionesTablero(n);
     const requiereAreaMovil = tactica?.origen_area === 'aterrizaje' || tactica?.origen_area === 'recorrido';
     const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador, tactica.origen_area === 'recorrido') : undefined;
     let punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
@@ -6002,7 +6173,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     if (geometria)
         geometriaPendiente.set(n, geometria);
     if (e.portal && tactica && apuntado) {
-        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, n.mapa) || !cabeFichaEn(n, a, apuntado, posiciones))
+        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA) || !cabeFichaEn(n, a, apuntado, posiciones))
             throw Error('El umbral necesita una casilla libre visible dentro del alcance.');
         if (phDisponibles(a) < coste)
             throw Error('PH insuficientes.');
@@ -6040,7 +6211,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
         const excluidos = new Set(e.efecto === 'dano' ? [a.id, emisor?.id, a.manifestacion?.portador].filter((x) => !!x) : [emisor && emisor !== a ? emisor.id : ''].filter(Boolean));
-        objetivos = n.miembros.filter(m => !excluidos.has(m.id) && !m.manifestacion?.unida && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
+        objetivos = n.miembros.filter(m => !excluidos.has(m.id) && !m.manifestacion?.unida && enPiso(m) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
             && (e.efecto !== 'dano' || objetivoDelArea(a, m, e)) && (e.efecto === 'dano' || objetivoDelArea(a, m, { ...e, tablero: { ...tactica, forma: 'individual' } }))
             && !!posiciones[m.id] && casillasHuella(m, posiciones[m.id]).some(q => celdas.has(claveHuella(q))));
         if (e.zona) {
@@ -6061,20 +6232,20 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
         if (!apuntado || (!patron && (!cabeHuella({}, apuntado, dimensiones, () => false) || distanciaEntreFichas(a, origen, {}, apuntado) > tactica.alcance)))
             throw Error('El destino está fuera del alcance de la habilidad.');
-        if (!patron && !alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, n.mapa))
+        if (!patron && !alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA))
             throw Error('Un muro bloquea la trayectoria.');
         if (!punto || requiereAreaMovil && !plan)
             throw Error('No hay un destino válido para el movimiento ofensivo.');
         const area = tactica.origen_area === 'recorrido' && plan
             ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : []),
-                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, n.mapa)) : [])]
-            : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, n.mapa);
+                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, mapaArea)) : [])]
+            : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, mapaArea);
         if (geometria)
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
         objetivos = n.miembros.filter(m => {
             const p = m.id === a.id && plan ? plan.destino : posiciones[m.id];
-            return !(e.suelo && tiene(m, 'vuelo')) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
+            return !(e.suelo && tiene(m, 'vuelo')) && enPiso(m) && (m.vida > 0 || e.efecto === 'curacion' && situacionCombatiente(m) !== 'muerto')
                 && objetivoDelArea(a, m, e) && casillasHuella(m, p).some(q => celdas.has(claveHuella(q)));
         });
         if (e.zona) {
@@ -7995,7 +8166,7 @@ function planRecorridoManifestacion(c, m, destino) {
     const def = m.manifestacion.def, pos = posicionesTablero(c), inicio = pos[m.id], dims = dimensionesTablero(c);
     const portador = portadorDe(c, m);
     const celdasPortador = new Set(portador && pos[portador.id] ? casillasHuella(portador, pos[portador.id]).map(claveHuella) : []);
-    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id, mismoSitio(c, m)).map(claveHuella));
     const atraviesa = !!def.atravesar;
     const muro = (p) => p.x < 0 || p.y < 0 || p.x >= dims.columnas || p.y >= dims.filas || c.mapa?.celdas[claveHuella(p)] === 'muro';
     const limite = movimientoRestante(m);
@@ -8122,7 +8293,7 @@ function caminoMovimiento(c, id, desde, hasta) {
     if (!m || !desde)
         return [];
     const pos = posicionesTablero(c), dims = dimensionesTablero(c), propia = manifestacionDe(c, m);
-    const ocupadas = new Set(casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, pos, id).map(claveHuella));
+    const ocupadas = new Set(casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, pos, id, mismoSitio(c, m)).map(claveHuella));
     const ficha = huellaReserva(m), previo = { [claveHuella(desde)]: null }, cola = [desde];
     for (let i = 0; i < cola.length && i < 4000; i++) {
         const p = cola[i];
@@ -8364,7 +8535,7 @@ function empujarDesde(c, t, desde, casillas) {
     const pos = posicionesTablero(c), dim = dimensionesTablero(c), origen = pos[t.id];
     if (!origen)
         return;
-    const ocupadas = new Set(casillasOtras(c.miembros, pos, t.id).map(claveHuella));
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, t.id, mismoSitio(c, t)).map(claveHuella));
     let p = { ...origen };
     for (let i = 0; i < casillas; i++) {
         const dx = p.x - desde.x, dy = p.y - desde.y;
@@ -8679,12 +8850,25 @@ export function huellaReserva(m) {
     // Reserva el rectángulo que contiene tanto la forma activa como la original.
     return { huella: { ancho: Math.max(base.ancho, actual.ancho), alto: Math.max(base.alto, actual.alto) } };
 }
-function casillasOtras(miembros, pos, id) {
-    return miembros.filter(m => m.id !== id && pos[m.id]).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
+function casillasOtras(miembros, pos, id, filtro) {
+    return miembros.filter(m => m.id !== id && pos[m.id] && (!filtro || filtro(m))).flatMap(m => casillasHuella(huellaReserva(m), pos[m.id]));
 }
+/** Dimensión de bolsillo en la que está un combatiente. */
+export const dimensionDe = (c, m) => m.en_dimension ? c.dimensiones?.find(d => d.id === m.en_dimension) : undefined;
+/** Piso de un combatiente cuando el mapa tiene pisos (si no, undefined: todos comparten el tablero). */
+export function pisoDe(c, m) { return c.mapa?.pisos && !m.en_dimension ? capaCombatiente(m) : undefined; }
+/** Mapa táctico del tablero (y piso) en el que está el combatiente. */
+export const mapaDe = (c, m) => m.en_dimension ? dimensionDe(c, m)?.mapa : mapaDeCapa(c.mapa, pisoDe(c, m));
+/** Medidas del tablero en el que está el combatiente. */
+export function medidasDe(c, m) { const d = dimensionDe(c, m); return d ? { columnas: d.mapa.columnas, filas: d.mapa.filas } : medidasTablero(c); }
+/** Tablero + piso: dos combatientes con la misma clave comparten casillas. */
+export const claveSitio = (c, m) => (m.en_dimension ? 'dim:' + m.en_dimension : '') + '|' + (pisoDe(c, m) || '');
+/** ¿Están en el mismo tablero (principal o la misma dimensión)? */
+export const mismoTablero = (a, b) => (a.en_dimension || '') === (b.en_dimension || '');
+const mismoSitio = (c, a) => { const k = claveSitio(c, a); return (m) => claveSitio(c, m) === k; };
 export function cabeFichaEn(c, m, p, pos = posicionesTablero(c)) {
-    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id).map(claveHuella));
-    return cabeHuella(huellaReserva(m), p, dimensionesTablero(c), q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro');
+    const ocupadas = new Set(casillasOtras(c.miembros, pos, m.id, mismoSitio(c, m)).map(claveHuella)), mapa = mapaDe(c, m);
+    return cabeHuella(huellaReserva(m), p, medidasDe(c, m), q => ocupadas.has(claveHuella(q)) || mapa?.celdas[claveHuella(q)] === 'muro');
 }
 /** Tamaño del participante en el encuentro actual. */
 export function configurarHuellaParticipante(c, id, huella) {
@@ -8898,20 +9082,40 @@ function aplicarFormaConEspacio(c, m, forma, rng, empuje = forma.transformacion?
 }
 export function posicionesTablero(c) {
     const d = medidasTablero(c), { columnas, filas } = d, resultado = {}, ocupadas = new Set();
+    // Con pisos o dimensiones, cada tablero/piso tiene su propia ocupación, sus muros y sus medidas.
+    const clave = (m, q) => claveSitio(c, m) + '|' + claveHuella(q);
     const colocar = (m, p) => {
-        const ficha = huellaReserva(m);
-        if (!p || !cabeHuella(ficha, p, d, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro'))
+        const ficha = huellaReserva(m), mapa = mapaDe(c, m);
+        if (!p || !cabeHuella(ficha, p, medidasDe(c, m), q => ocupadas.has(clave(m, q)) || mapa?.celdas[claveHuella(q)] === 'muro'))
             return false;
         resultado[m.id] = { ...p };
         for (const q of casillasHuella(ficha, p))
-            ocupadas.add(claveHuella(q));
+            ocupadas.add(clave(m, q));
         return true;
     };
     const presentes = c.miembros.filter(m => !m.manifestacion?.unida);
     for (const m of presentes)
         colocar(m, m.posicion);
+    // Con pisos, quien no cabe (aterriza sobre otro, sale de un túnel…) va a la casilla libre más cercana.
+    if (c.mapa?.pisos || c.dimensiones?.length)
+        for (const m of presentes)
+            if (!resultado[m.id] && (m.posicion || m.en_dimension)) {
+                const md = medidasDe(c, m), inicio = m.posicion && m.posicion.x < md.columnas && m.posicion.y < md.filas ? m.posicion : { x: Math.floor(md.columnas / 2), y: Math.floor(md.filas / 2) };
+                const vistas = new Set([claveHuella(inicio)]), cola = [inicio];
+                for (let i = 0; i < cola.length && !resultado[m.id]; i++) {
+                    if (colocar(m, cola[i]))
+                        break;
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const q = { x: cola[i].x + dx, y: cola[i].y + dy };
+                        if (q.x >= 0 && q.y >= 0 && q.x < md.columnas && q.y < md.filas && !vistas.has(claveHuella(q))) {
+                            vistas.add(claveHuella(q));
+                            cola.push(q);
+                        }
+                    }
+                }
+            }
     for (const m of presentes)
-        if (!resultado[m.id]) {
+        if (!resultado[m.id] && !m.en_dimension) {
             const xs = Array.from({ length: columnas }, (_, i) => m.bando === 'jugador' ? (i + 1) % columnas : (2 * columnas - 2 - i) % columnas);
             for (const x of xs) {
                 for (let y = 1; y <= filas; y++)
@@ -8934,11 +9138,11 @@ export function casillasAlcanzables(c, actorId, alcance) {
         return {};
     if (m.manifestacion && alcance === undefined)
         return alcanzablesManifestacion(c, m);
-    const posiciones = posicionesTablero(c), inicio = posiciones[actorId], { columnas, filas } = dimensionesTablero(c);
+    const posiciones = posicionesTablero(c), inicio = posiciones[actorId], { columnas, filas } = medidasDe(c, m);
     // El portador puede entrar en la casilla de su manifestación para unirse.
     const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
-    const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id);
-    return distanciasMovimiento(inicio, otras, columnas, filas, c.mapa, alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
+    const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, mismoSitio(c, m));
+    return distanciasMovimiento(inicio, otras, columnas, filas, mapaDe(c, m), alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
 }
 export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, limite, vuelo, ficha = {}) {
     if (!inicio)
@@ -9118,7 +9322,7 @@ function secundariosTablero(c, a, t, e, centro, supera) {
     if (d && (d.cuando === 'siempre' || !supera)) {
         const posiciones = posicionesTablero(c), dim = dimensionesTablero(c), origen = posiciones[t.id];
         let p = { ...origen };
-        const ocupadas = new Set(casillasOtras(c.miembros, posiciones, t.id).map(claveHuella));
+        const ocupadas = new Set(casillasOtras(c.miembros, posiciones, t.id, mismoSitio(c, t)).map(claveHuella));
         for (let i = 0; i < d.casillas; i++) {
             let dx = centro.x - p.x, dy = centro.y - p.y;
             if (d.tipo === 'atraer' && dx === 0 && dy === 0)
@@ -9203,6 +9407,9 @@ export function configurarMapa(c, mapa) {
         throw Error('El mapa debe medir entre 8 y 24 casillas por lado.');
     if (Object.entries(mapa.celdas).some(([k, t]) => { const [x, y] = k.split(',').map(Number); return !/^\d+,\d+$/.test(k) || x >= mapa.columnas || y >= mapa.filas || !['muro', 'dificil', 'cobertura', 'peligro'].includes(t); }))
         throw Error('Terreno inválido.');
+    const fallo = validarPisos(mapa.pisos, mapa.columnas, mapa.filas);
+    if (fallo)
+        throw Error(fallo);
     const n = copia(c);
     n.mapa = copia(mapa);
     const ps = posicionesTablero(n);
@@ -9216,7 +9423,7 @@ export function lineaVisible(a, b, mapa, verMuro = false) {
     if (!mapa)
         return true;
     const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
-    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro';
+    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro' || !!mapa.ciegas?.[`${x},${y}`];
     let { x, y } = a, ix = 0, iy = 0;
     while (ix < dx || iy < dy) {
         const cruce = (1 + 2 * ix) * dy - (1 + 2 * iy) * dx;
@@ -9238,6 +9445,9 @@ export function lineaVisible(a, b, mapa, verMuro = false) {
 function coberturaEntre(c, a, t) {
     if (!c.mapa)
         return 0;
+    if (c.mapa.pisos && pisoDe(c, a) !== pisoDe(c, t))
+        return 0;
+    const mapa = mapaDe(c, t);
     const p = posicionesTablero(c), fuente = casillasHuella(a, p[a.id]), objetivo = casillasHuella(t, p[t.id]);
     if (distanciaEntreFichas(a, p[a.id], t, p[t.id]) <= 1)
         return 0;
@@ -9245,9 +9455,9 @@ function coberturaEntre(c, a, t) {
     for (const q of objetivo)
         for (const u of fuente) {
             const d = distanciaCasillas(u, q);
-            if (d > distancia || !lineaVisible(u, q, c.mapa))
+            if (d > distancia || !lineaVisible(u, q, mapa))
                 continue;
-            const protege = c.mapa.celdas[claveHuella(q)] === 'cobertura';
+            const protege = mapa.celdas[claveHuella(q)] === 'cobertura';
             if (d < distancia) {
                 distancia = d;
                 cubierta = protege;
@@ -9259,7 +9469,7 @@ function coberturaEntre(c, a, t) {
 }
 function aplicarTerreno(c, m, rng = dadoSeguro) {
     const p = posicionesTablero(c)[m.id];
-    if (!tiene(m, 'vuelo') && p && casillasHuella(m, p).some(q => c.mapa?.celdas[claveHuella(q)] === 'peligro') && m.vida > 0) {
+    if (!tiene(m, 'vuelo') && (!c.mapa?.pisos || pisoDe(c, m) === 'suelo') && p && casillasHuella(m, p).some(q => c.mapa?.celdas[claveHuella(q)] === 'peligro') && m.vida > 0) {
         recibir(c, m, m, { ...basico(), efecto: 'dano' }, 2, [], rng);
         log(c, `${m.nombre}: terreno peligroso, 2 de daño.`);
     }
@@ -9547,3 +9757,281 @@ export function vistaOcular(c, id) {
 }
 /** Proyección del espejo mental para la vista de un jugador (la Edge Function la aplica a su respuesta). */
 export { proyectarVista, desproyectar, proyectarRespuesta, reflejarRumbo };
+// ── Dimensiones de bolsillo (lib/dimensiones.ts): tableros aparte con sus propias reglas. ──
+const dentroDe = (c, d) => c.miembros.filter(m => m.en_dimension === d.id && !m.generado_dimension);
+/** Atrapado en una dimensión persistente del bando contrario: no cuenta para la victoria. */
+function cautivo(c, m) { const d = dimensionDe(c, m); return !!d && esPersistente(d.reglas) && m.bando !== d.dueno_bando; }
+function sincronizarPosiciones(n) { const pos = posicionesTablero(n); for (const m of n.miembros)
+    if (pos[m.id])
+        m.posicion = pos[m.id]; }
+function meterEnDimension(n, d, m, rng) {
+    const antes = posicionesTablero(n)[m.id];
+    if (antes && !m.en_dimension)
+        d.entradas[m.id] = { ...antes };
+    m.en_dimension = d.id;
+    m.posicion = { x: Math.floor(d.mapa.columnas / 2), y: Math.floor(d.mapa.filas / 2) };
+    if (d.reglas.oxigeno && d.oxigeno[m.id] === undefined)
+        d.oxigeno[m.id] = d.reglas.oxigeno.turnos;
+    if (d.reglas.salida.tipo === 'tiempo' && d.turnos_restantes === undefined)
+        d.turnos_restantes = d.reglas.salida.turnos;
+    if (d.reglas.salida.tipo === 'esfera' && !d.esfera)
+        crearEsfera(n, d, rng);
+    sincronizarPosiciones(n);
+}
+function sacarDeDimension(n, d, m) {
+    const dueno = n.miembros.find(x => x.id === d.dueno), pos = posicionesTablero(n);
+    const esfera = d.esfera ? pos[d.esfera] : undefined;
+    delete m.en_dimension;
+    m.posicion = d.entradas[m.id] || esfera || (dueno && !dueno.en_dimension ? pos[dueno.id] : undefined) || { x: 0, y: 0 };
+    delete d.entradas[m.id];
+    delete d.oxigeno[m.id];
+    sincronizarPosiciones(n);
+}
+function crearEsfera(n, d, rng) {
+    const dueno = n.miembros.find(x => x.id === d.dueno);
+    if (!dueno)
+        return;
+    const pos = posicionesTablero(n), base = dueno.en_dimension ? d.entradas[dueno.id] : pos[dueno.id];
+    const temporal = { ...n, fase: 'preparacion', miembros: n.miembros.map(m => ({ ...m, posicion: pos[m.id] })) };
+    const r = agregar(temporal, { id: `esfera:${d.id}:${n.ronda}`, forja_id: null, nombre: `Esfera de ${d.nombre}`, stats: { vida: d.reglas.salida.vida_esfera || 10, armadura: d.reglas.salida.armadura_esfera || 0, iniciativa: -99 }, configuracion: { tipo_creacion: 'personaje' } }, dueno.bando, rng);
+    const esfera = r.miembros[r.miembros.length - 1];
+    esfera.neutral = true;
+    esfera.esfera_de = d.id;
+    esfera.posicion = base ? { ...base } : undefined;
+    // Se añade al array existente: quien llama conserva sus referencias a los combatientes.
+    n.miembros.push(esfera);
+    n.registro = r.registro;
+    d.esfera = esfera.id;
+    sincronizarPosiciones(n);
+    log(n, `${dueno.nombre} deja ${esfera.nombre} en el campo: si se destruye, la dimensión se rompe.`);
+}
+/** Todos los que están dentro vuelven (los monstruos generados que se desvanecen, desaparecen). */
+function vaciarDimension(n, d, motivo) {
+    const dentro = dentroDe(n, d);
+    if (!dentro.length && !d.esfera)
+        return;
+    for (const m of dentro)
+        sacarDeDimension(n, d, m);
+    if (d.reglas.monstruos?.desaparecen)
+        n.miembros = n.miembros.filter(m => m.generado_dimension !== d.id);
+    terminarSesion(n, d);
+    if (dentro.length)
+        log(n, `${d.nombre}: ${motivo}. ${dentro.map(m => m.nombre).join(', ')} vuelve${dentro.length > 1 ? 'n' : ''} al campo.`);
+}
+function terminarSesion(n, d) {
+    if (d.esfera)
+        n.miembros = n.miembros.filter(m => m.id !== d.esfera);
+    // Sin nadie dentro, los monstruos que se desvanecen se van con la sesión.
+    if (d.reglas.monstruos?.desaparecen && !dentroDe(n, d).length)
+        n.miembros = n.miembros.filter(m => m.generado_dimension !== d.id || m.id === n.actual);
+    delete d.esfera;
+    delete d.turnos_restantes;
+}
+function reconciliarDimensiones(n) {
+    for (const d of n.dimensiones || []) {
+        n.miembros = n.miembros.filter(m => !(m.generado_dimension === d.id && m.vida <= 0 && m.id !== n.actual));
+        const dueno = n.miembros.find(x => x.id === d.dueno), dentro = dentroDe(n, d);
+        if (d.esfera) {
+            const esfera = n.miembros.find(m => m.id === d.esfera);
+            if (!esfera || esfera.vida <= 0) {
+                vaciarDimension(n, d, 'la esfera se rompe');
+                continue;
+            }
+        }
+        if (dueno && dentro.length && !combatienteActivo(dueno)) {
+            vaciarDimension(n, d, `${dueno.nombre} ya no puede sostenerla`);
+            continue;
+        }
+        if (!dentro.length && (d.esfera || d.turnos_restantes !== undefined || n.miembros.some(m => m.generado_dimension === d.id)))
+            terminarSesion(n, d);
+    }
+}
+function finTurnoDimension(n, a) {
+    const d = dimensionDe(n, a);
+    if (d && a.vida > 0 && !a.esfera_de) {
+        const r = d.reglas, cura = r.curacion;
+        if (cura && (cura.a === 'todos' || cura.a === 'dueno' && a.id === d.dueno || cura.a === 'aliados' && a.bando === d.dueno_bando) && a.vida < maxVida(a)) {
+            const antes = a.vida;
+            curarCombatiente(a, cura.cantidad);
+            log(n, `${d.nombre} cura a ${a.nombre}: ${antes} → ${a.vida}.`);
+        }
+        if (r.oxigeno && !a.generado_dimension && (r.oxigeno.afecta === 'todos' || a.id !== d.dueno)) {
+            const o = (d.oxigeno[a.id] ?? r.oxigeno.turnos) - 1;
+            d.oxigeno[a.id] = o;
+            if (o < 0) {
+                a.vida = Math.max(0, a.vida - r.oxigeno.dano);
+                log(n, `${a.nombre} se asfixia en ${d.nombre}: ${r.oxigeno.dano} de daño.`);
+            }
+            else
+                log(n, `${a.nombre}: ${o} turno${o === 1 ? '' : 's'} de oxígeno en ${d.nombre}.`);
+        }
+    }
+    for (const x of n.dimensiones || [])
+        if (x.dueno === a.id && x.turnos_restantes !== undefined) {
+            x.turnos_restantes--;
+            if (x.turnos_restantes <= 0)
+                vaciarDimension(n, x, 'se acaba el tiempo');
+        }
+}
+function oleadasDimension(n, rng) {
+    for (const d of n.dimensiones || []) {
+        const m = d.reglas.monstruos;
+        if (!m || !dentroDe(n, d).length || n.ronda - (d.ronda_oleada ?? 0) < m.cada_rondas)
+            continue;
+        if (n.miembros.filter(x => x.generado_dimension === d.id && x.vida > 0).length >= m.maximo)
+            continue;
+        d.ronda_oleada = n.ronda;
+        const ficha = m.fichas[Math.floor(rng(m.fichas.length)) - 1] || m.fichas[0], pos = posicionesTablero(n);
+        const bando = m.bando === 'dueno' ? d.dueno_bando : d.dueno_bando === 'jugador' ? 'enemigo' : 'jugador';
+        const temporal = { ...n, fase: 'preparacion', miembros: n.miembros.map(x => ({ ...x, posicion: pos[x.id] })) };
+        const r = agregar(temporal, { ...ficha, id: crypto.randomUUID(), configuracion: ficha.configuracion }, bando, rng);
+        const nuevo = r.miembros[r.miembros.length - 1];
+        nuevo.en_dimension = d.id;
+        nuevo.generado_dimension = d.id;
+        nuevo.posicion = { x: Math.floor(rng(d.mapa.columnas)) - 1, y: Math.floor(rng(d.mapa.filas)) - 1 };
+        n.miembros.push(nuevo);
+        n.registro = r.registro;
+        sincronizarPosiciones(n);
+        log(n, `${d.nombre}: aparece ${nuevo.nombre}.`);
+    }
+}
+/** Al acabar el encuentro: las dimensiones con tiempo u oxígeno expulsan a todos; las persistentes conservan
+ *  a los cautivos del bando contrario (no a los personajes de jugador). */
+function cerrarDimensiones(n) {
+    for (const d of n.dimensiones || []) {
+        const persistente = esPersistente(d.reglas);
+        for (const m of dentroDe(n, d))
+            if (!persistente || m.personaje_id || m.bando === d.dueno_bando)
+                sacarDeDimension(n, d, m);
+        if (d.reglas.monstruos?.desaparecen !== false)
+            n.miembros = n.miembros.filter(m => m.generado_dimension !== d.id);
+        terminarSesion(n, d);
+    }
+}
+function dimensionPropia(n, a, id) {
+    const d = (n.dimensiones || []).find(x => x.dueno === a.id && (!id || x.id === id));
+    if (!d)
+        throw Error('No tienes una dimensión de bolsillo en este encuentro.');
+    return d;
+}
+function usarDimension(n, a, t, e, rng) {
+    const cfg = e.dimension, modo = cfg.modo;
+    if (modo === 'salir') {
+        const d = dimensionDe(n, a);
+        if (!d)
+            throw Error('No estás dentro de ninguna dimensión.');
+        if (d.dueno !== a.id)
+            throw Error('Solo el dueño puede salir por su cuenta.');
+        sacarDeDimension(n, d, a);
+        log(n, `${a.nombre} sale de ${d.nombre}.`);
+        return;
+    }
+    const d = dimensionPropia(n, a, cfg.dimension_id);
+    if (modo === 'entrar') {
+        if (a.en_dimension === d.id)
+            throw Error('Ya estás dentro.');
+        meterEnDimension(n, d, a, rng);
+        log(n, `${a.nombre} entra en ${d.nombre}.`);
+        return;
+    }
+    if (modo === 'expulsar') {
+        const fuera = t && t.id !== a.id ? [t] : dentroDe(n, d).filter(m => m.id !== a.id);
+        if (!fuera.length || fuera.some(m => m.en_dimension !== d.id))
+            throw Error('No hay nadie a quien expulsar.');
+        for (const m of fuera)
+            sacarDeDimension(n, d, m);
+        log(n, `${a.nombre} expulsa de ${d.nombre} a ${fuera.map(m => m.nombre).join(', ')}.`);
+        if (!dentroDe(n, d).length)
+            terminarSesion(n, d);
+        return;
+    }
+    // absorber
+    const ent = d.reglas.entrada;
+    if (!t || t.id === a.id)
+        throw Error('Elige a quién absorber.');
+    if (!ent.arrastrar || ent.quien === 'solo_dueno')
+        throw Error(`${d.nombre} solo admite a su dueño.`);
+    if (ent.quien === 'dueno_y_aliados' && t.bando !== a.bando)
+        throw Error(`${d.nombre} solo admite aliados.`);
+    if (t.en_dimension || !mismoTablero(a, t) && !(a.en_dimension === d.id && !t.en_dimension))
+        throw Error(`${t.nombre} no está a tu alcance.`);
+    if (t.esfera_de || t.neutral)
+        throw Error('No se puede absorber eso.');
+    const pos = posicionesTablero(n), desde = a.en_dimension ? d.entradas[a.id] : pos[a.id];
+    if (e.tablero && desde && pos[t.id] && distanciaEntreFichas(a, desde, t, pos[t.id]) > e.tablero.alcance)
+        throw Error(`${t.nombre} está fuera del alcance.`);
+    if (dentroDe(n, d).filter(m => m.id !== d.dueno).length >= ent.capacidad)
+        throw Error(`${d.nombre} está llena.`);
+    if (t.bando !== a.bando && ent.salvacion && salvacion(n, t, ent.salvacion.cd, ent.salvacion.atributo, rng)) {
+        log(n, `${t.nombre} resiste ser absorbido por ${d.nombre}.`);
+        return;
+    }
+    meterEnDimension(n, d, t, rng);
+    log(n, `${a.nombre} absorbe a ${t.nombre} en ${d.nombre}.`);
+}
+/** El GM añade una dimensión al encuentro (en preparación), con lo que se quedó dentro la última vez. */
+export function prepararDimension(c, def, dueno, contenido = { prisioneros: [], objetos: [] }, rng = dadoSeguro) {
+    if (c.fase !== 'preparacion')
+        throw Error('Añade las dimensiones antes de iniciar el encuentro.');
+    const fallo = validarDimension(def);
+    if (fallo)
+        throw Error(fallo);
+    if ((c.dimensiones || []).some(d => d.id === def.id))
+        throw Error('Esa dimensión ya está en el encuentro.');
+    let n = copia(c);
+    n.dimensiones = [...(n.dimensiones || []), { id: def.id, nombre: def.nombre, dueno: dueno.id, dueno_bando: dueno.bando, ...(dueno.personaje_id ? { dueno_personaje: dueno.personaje_id } : {}), mapa: copia(def.mapa), reglas: copia(def.reglas), oxigeno: {}, entradas: {}, objetos: copia(contenido.objetos || []) }];
+    for (const p of contenido.prisioneros || []) {
+        if (n.miembros.some(m => m.id === p.id))
+            continue;
+        n = agregar(n, { ...p, configuracion: p.configuracion }, p.bando || (dueno.bando === 'jugador' ? 'enemigo' : 'jugador'), rng);
+        const m = n.miembros[n.miembros.length - 1];
+        m.en_dimension = def.id;
+        m.posicion = undefined;
+    }
+    sincronizarPosiciones(n);
+    log(n, `${def.nombre} se une al encuentro${contenido.prisioneros?.length ? ` con ${contenido.prisioneros.length} cautivo${contenido.prisioneros.length > 1 ? 's' : ''} dentro` : ''}.`);
+    return n;
+}
+export function quitarDimension(c, id) {
+    if (c.fase !== 'preparacion')
+        throw Error('Solo en preparación.');
+    const n = copia(c);
+    n.dimensiones = (n.dimensiones || []).filter(d => d.id !== id);
+    n.miembros = n.miembros.filter(m => m.en_dimension !== id);
+    return n;
+}
+/** Lo que se guarda de la dimensión al terminar: cautivos y objetos. */
+export function contenidoDimension(c, id) {
+    const d = c.dimensiones?.find(x => x.id === id);
+    if (!d)
+        return { prisioneros: [], objetos: [] };
+    const prisioneros = c.miembros.filter(m => m.en_dimension === id && !m.generado_dimension && !m.personaje_id && m.situacion !== 'muerto' && m.vida > 0).map(m => ({ id: m.id, bando: m.bando, forja_id: m.forja_id, nombre: m.nombre, nivel: m.nivel, stats: m.stats, configuracion: m.configuracion, vida_actual: m.vida, ph_actual: m.ph, fatiga_actual: m.fatiga }));
+    return { prisioneros, objetos: d.objetos || [] };
+}
+/** El GM mueve a alguien dentro o fuera de una dimensión a mano (narrativa). */
+export function moverADimension(c, miembroId, dimensionId, rng = dadoSeguro) {
+    return registrar(c, () => {
+        const n = copia(c), m = n.miembros.find(x => x.id === miembroId);
+        if (!m)
+            throw Error('Participante no encontrado.');
+        if (dimensionId) {
+            const d = n.dimensiones?.find(x => x.id === dimensionId);
+            if (!d)
+                throw Error('Dimensión no encontrada.');
+            if (m.en_dimension === d.id)
+                return n;
+            if (m.en_dimension)
+                sacarDeDimension(n, dimensionDe(n, m), m);
+            meterEnDimension(n, d, m, rng);
+            log(n, `El GM lleva a ${m.nombre} a ${d.nombre}.`);
+        }
+        else {
+            const d = dimensionDe(n, m);
+            if (!d)
+                return n;
+            sacarDeDimension(n, d, m);
+            log(n, `El GM saca a ${m.nombre} de ${d.nombre}.`);
+        }
+        return n;
+    }, rng);
+}

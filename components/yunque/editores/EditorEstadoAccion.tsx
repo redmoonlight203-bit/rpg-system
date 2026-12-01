@@ -17,6 +17,14 @@ const ESTADOS:Opcion<string>[]=[
  ...CATALOGO_ESTADOS.filter(d=>!['guardia','ciego','escarcha','marca_luz'].includes(d.id)).map(d=>({valor:d.id,nombre:d.nombre.split(':')[0],icono:iconoEstado(d),ayuda:d.descripcion})),
  {valor:'propio',nombre:'Estado propio',icono:'libro',ayuda:'Combina primitivas en un estado nuevo.'},
 ];
+/** Acciones de dimensión de bolsillo (lib/dimensiones.ts). */
+const DIMENSION:Opcion<string>[]=[
+ {valor:'ninguna',nombre:'No',icono:'libro'},
+ {valor:'absorber',nombre:'Absorber',icono:'portal',ayuda:'Mete a un objetivo al alcance dentro de la dimensión.'},
+ {valor:'entrar',nombre:'Entrar',icono:'portal',ayuda:'El dueño entra en su dimensión.'},
+ {valor:'salir',nombre:'Salir',icono:'portal',ayuda:'El dueño vuelve a la casilla por la que entró.'},
+ {valor:'expulsar',nombre:'Expulsar',icono:'portal',ayuda:'Saca a todos los que están dentro (o al objetivo elegido).'},
+];
 /** Tipos antiguos cuyo daño o curación por turno sale de los dados de la acción. */
 const CON_DADOS=['veneno','quemadura','regeneracion'];
 const BONOS:[string,string][]=['armadura','dano','bono_impacto','salvacion','movimiento','iniciativa'].map(k=>[k,cortoAtributo(k)]);
@@ -69,7 +77,11 @@ export default function EditorEstadoAccion({e,patch}:{e:Efecto;patch:(p:Partial<
   <fieldset className="yq-bonos"><legend>Bonos extra mientras dura</legend>
    {BONOS.map(([k,n])=><label key={k} className={e.bonos_estado?.[k]?'is-activo':undefined}><span>{n}</span><Rueda nombre={'estado_'+k} etiqueta={`${n} mientras dura el estado`} valor={e.bonos_estado?.[k]||0} min={-999} max={999} onChange={v=>{const bonos={...e.bonos_estado};if(v)bonos[k]=v;else delete bonos[k];patch({bonos_estado:Object.keys(bonos).length?bonos:undefined});}} compacta/></label>)}
   </fieldset>
-  <details className="yq-mente"><summary>Usos especiales{e.aterrizar?' · aterrizar':e.aprendizaje?' · aprender':''}</summary>
+  <details className="yq-mente"><summary>Usos especiales{e.aterrizar?' · aterrizar':e.aprendizaje?' · aprender':e.dimension?' · dimensión de bolsillo':''}</summary>
+   <Fichas etiqueta="Dimensión de bolsillo" opciones={DIMENSION} valor={e.dimension?.modo||'ninguna'} onChange={modo=>patch(modo==='ninguna'?{dimension:undefined}:{dimension:{modo:modo as 'absorber'},aterrizar:undefined,vuelo:undefined,aprendizaje:undefined,
+    // Entrar, salir y expulsar a todos actúan sobre el propio lanzador; absorber necesita un objetivo al alcance.
+    tablero:modo==='absorber'?{alcance:e.tablero?.alcance||3,forma:'individual',tamano:0,afecta:'todos'}:{alcance:0,forma:'individual',tamano:0,afecta:'yo',origen_area:'lanzador'}})}/>
+   {e.dimension&&<p className="yq-nota">Usa la dimensión de bolsillo que el GM asignó al personaje (Kuroi · Dimensiones de bolsillo). Sus reglas (quién entra, salvación, oxígeno…) están en la dimensión, no aquí.</p>}
    <Interruptor etiqueta="Aterrizar desde la capa de vuelo" valor={!!e.aterrizar} onChange={v=>patch({aterrizar:v||undefined,vuelo:undefined,aprendizaje:undefined})}/>
    <Interruptor etiqueta="Aprender el último hechizo observado del objetivo" valor={!!e.aprendizaje} onChange={v=>patch({aterrizar:undefined,vuelo:undefined,aprendizaje:v?{bono:0,cd:15}:undefined})}/>
    {e.aprendizaje&&<div className="yq-costes">{(['bono','cd'] as const).map(k=><label key={k}>{k==='cd'?'CD del GM':'Bono al d20'}<Rueda nombre={k} etiqueta={k==='cd'?'CD de aprendizaje':'Bono de aprendizaje'} valor={e.aprendizaje![k]} min={k==='cd'?1:-100} max={100} onChange={v=>patch({aprendizaje:{...e.aprendizaje!,[k]:v}})}/></label>)}</div>}
