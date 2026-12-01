@@ -10,6 +10,7 @@
  * el Yunque y la interfaz del combate.
  */
 import {etiquetaClave} from './etiquetas';
+export const ATRIBUTOS_VIDA=new Set(['vida','vida_actual','vida_maxima','max_vida','vida_max','hp']);
 export type PatronOjo = 'anillos' | 'aspas' | 'espiral' | 'estrella' | 'rejilla' | 'petalos' | 'rendija' | 'luna';
 export type DireccionOcular = 'n' | 'ne' | 'e' | 'se' | 's' | 'so' | 'o' | 'no';
 export type ModoVision = 'abrir' | 'con_accion' | 'permanente';

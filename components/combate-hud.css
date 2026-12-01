@@ -1,24 +1,12 @@
-/* Combate de Yugen: barra fija, héroe activo, previsualización y capas.
-   Todas las animaciones usan solo transform/translate y opacity, y respetan prefers-reduced-motion. */
+/* Capas del tablero y HUD de combate. */
 
-/* ── Estabilidad: el tablero vive en un contenedor de altura fija ───────────────── */
 .campo-escenario{position:relative}
-.tactical-field .tactical-scroll{height:min(62dvh,600px);max-height:none}
-.tactical-field .tactical-board.arena-vista-completa{width:min(100%,calc((min(62dvh,600px) - 12px) * var(--cols,12) / var(--rows,8)));margin-inline:auto}
-.tactical-field-header{min-height:52px;flex-wrap:nowrap}
-.tactical-field-header>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
-.tactical-field-header>span>svg{display:inline;vertical-align:-3px;margin-right:6px}
-.tactical-field-tools{display:flex;align-items:center;gap:10px;flex:none}
-.tactical-field-tools .tactical-roof-toggle{margin:0;padding:5px 10px}
-.tactical-second-click{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-muted,#a9aaa5);cursor:pointer;white-space:nowrap}
-.tactical-second-click input{accent-color:var(--color-gold-bright,#e8c46a)}
-.campo-info{height:76px;min-height:0;overflow:hidden}
 
 /* Avisos sobre el tablero: flotan, nunca empujan la barra. */
 .campo-escenario>.tactical-area-summary{position:absolute;top:8px;left:8px;right:8px;z-index:20;border:1px solid rgb(var(--oro,212 175 55)/.35);border-radius:8px;background:rgb(10 10 14/.86);padding:6px 12px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-wrap:nowrap}
 .campo-escenario>.tactical-area-summary>span{overflow:hidden;text-overflow:ellipsis}
 .campo-escenario>.tactical-area-summary button{pointer-events:auto}
-/* Arriba a la izquierda: la barra fija tapa la parte baja del tablero. */
+
 .campo-preview,.tactical-move-hint{position:absolute;left:10px;top:10px;z-index:25;pointer-events:none;max-width:min(340px,calc(100% - 20px))}
 .campo-preview{display:grid;gap:3px;padding:10px 12px;border:1px solid rgb(var(--oro,212 175 55)/.55);border-radius:10px;background:linear-gradient(#1c1a16f2,#0e0d0bf2);box-shadow:0 10px 30px #000b,inset 0 1px #ffffff12;font-size:12.5px;line-height:1.35;color:var(--color-neutral-200,#e5e5e5);animation:campo-aparece .14s ease-out}
 .campo-preview strong{font:600 14px var(--font-serif,Georgia,serif);color:var(--color-gold-bright,#e8c46a)}
@@ -72,33 +60,6 @@
 /* Objetivo en el aire: la casilla exacta del suelo queda marcada. */
 .capa-punto{position:absolute;left:50%;bottom:4%;z-index:4;translate:-50% 0;color:var(--color-gold-bright,#e8c46a);filter:drop-shadow(0 0 4px #000);pointer-events:none}
 
-/* ── Barra inferior: ranuras de tamaño constante ─────────────────────────── */
-.tactical-dock{display:grid;grid-template-columns:minmax(230px,270px) minmax(0,1fr) 88px;align-items:stretch}
-.tactical-controls{--ranura-ancho:104px;--ranura-arte:66px;min-width:0;display:grid;grid-template-rows:24px auto;gap:6px}
-.tactical-tabs{height:24px;margin:0;white-space:nowrap;overflow:hidden}
-.tactical-slots{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scrollbar-width:thin}
-.tactical-slots>button{flex:0 0 var(--ranura-ancho);width:var(--ranura-ancho);min-height:0;overflow:hidden;gap:3px;padding:16px 6px 5px;justify-content:flex-start}
-.tactical-slots>button>svg{flex:none;width:24px;height:var(--ranura-arte)}
-.tactical-slot-arte{position:relative;display:grid;place-items:center;flex:none;width:100%;height:var(--ranura-arte);overflow:hidden;border-radius:4px;background:#17131a}
-.tactical-slot-arte>svg{width:24px;height:24px}
-.tactical-hud .tactical-slots>button:has(.tactical-slot-arte):disabled{opacity:.65}
-.tactical-slots strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex:none;overflow:hidden;max-width:100%;font-size:12px;line-height:14px;height:28px;overflow-wrap:break-word;hyphens:auto}
-.tactical-slots small{display:block;flex:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;line-height:14px}
-.tactical-slots>button.pending{outline:2px dashed var(--color-gold-bright,#e8c46a);outline-offset:-4px;animation:campo-pendiente 1s ease-in-out infinite}
-.tactical-slots-sep{flex:0 0 1px;margin:10px 2px;background:color-mix(in srgb,var(--color-yellow-500,#eab308) 45%,transparent)}
-.tactical-consumable{border-color:color-mix(in srgb,var(--color-emerald-400,#34d399) 45%,transparent)!important}
-.tactical-count{position:absolute;right:5px;top:2px;font-size:12px;font-weight:700;color:var(--color-emerald-300,#6ee7b7)}
-.tactical-cooldown{position:absolute;top:19px;right:9px;z-index:2;display:grid;place-items:center;min-width:20px;height:20px;padding-inline:4px;border:1px solid #ffffff40;border-radius:4px;background:#17131a;color:#fff;font:700 13px/1 var(--font-sans,system-ui);pointer-events:none}
-.tactical-end{height:auto;min-height:0}
-/* Panel de información: altura fija, el texto largo se desplaza dentro. */
-.tactical-description{height:96px;overflow:hidden;align-items:stretch}
-.tactical-description>div:first-child{overflow-y:auto;min-width:0}
-.tactical-description>div:first-child p{margin:2px 0}
-.tactical-description>div:last-child{justify-content:center}
-.tactical-description .is-pendiente{color:var(--color-gold-bright,#e8c46a);font-weight:600}
-/* El dado vive a la derecha, lejos de los estados del panel de información. */
-.tactical-hud .tactical-die{left:auto;right:12px;transform:none}
-
 /* ── Héroe activo ──────────────────────────────────────────────────────── */
 .heroe-activo{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:center;min-width:0;padding-right:12px;border-right:1px solid color-mix(in srgb,var(--color-cyan-600,#0891b2) 20%,transparent);animation:heroe-entra .28s ease-out}
 .heroe-retrato{position:relative;width:62px;height:78px}
@@ -126,37 +87,6 @@
 .resumen-turno strong{font:600 14px var(--font-serif,Georgia,serif);color:var(--color-gold-bright,#e8c46a)}
 .resumen-turno ul{display:grid;gap:2px;margin:0;padding-left:16px;list-style:disc}
 
-/* ── Móvil ─────────────────────────────────────────────────────────────── */
-@media(max-width:700px){
- .tactical-field .tactical-scroll{height:46dvh}
- .tactical-field .tactical-board.arena-vista-completa{width:min(100%,calc((46dvh - 12px) * var(--cols,12) / var(--rows,8)))}
- .tactical-field-header{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:20px 30px;gap:6px;min-height:0;height:80px}
- .tactical-field-tools{justify-content:space-between;gap:6px}
- .tactical-field-tools>small{display:none}
- .tactical-field-tools .arena-full{padding:4px 8px}
- .tactical-dock{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}
- .heroe-activo{grid-column:1;border:0;padding:0;grid-template-columns:44px minmax(0,1fr);gap:8px}
- .heroe-retrato,.heroe-retrato .battle-portrait{width:44px;height:54px}
- .tactical-dock>.tactical-end{grid-column:2;grid-row:1;align-self:center;width:auto;flex-direction:row;padding:8px;border-radius:6px}
- .tactical-controls{--ranura-ancho:94px;--ranura-arte:56px;grid-column:1/-1;grid-row:2}
- .tactical-description{height:92px}
- .tactical-description>div:last-child{max-width:46%}
- .campo-preview{font-size:12px;padding:8px 10px}
- .campo-nota{left:10px;right:10px;max-width:none}
-}
-@media(prefers-reduced-motion:reduce){
- .capa-transicion{display:none}
- .tactical-cell .tactical-token{transition:none}
- .tactical-cell.capa-agua .capa-sombra,.tactical-cell.capa-plano .capa-sombra,.tactical-cell.pending,.tactical-slots>button.pending,.heroe-activo,.resumen-turno,.campo-preview,.campo-nota{animation:none}
-}
-
-/* ── Móvil en horizontal / pantallas bajas ─────────────────────────────────
-   Con 500 px de alto o menos, la barra fija (sticky) tapa casi todo el tablero.
-   Ahí pasa a ir debajo del tablero; se llega a ella desplazando la página. */
-@media(max-height:500px){
- .tactical-hud{position:static;margin-top:16px}
- .tactical-field .tactical-scroll{height:calc(100dvh - 110px)}
-}
 /* Recursos del catálogo (plan maestro, Apéndice C) y estados con icono, duración y frase (Apéndice B · paso 11). */
 .heroe-recursos{display:grid;gap:4px;margin-top:4px}
 .recurso-barra{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font:600 11px var(--font-sans);color:var(--color-text-muted)}
@@ -179,3 +109,362 @@
 @media (prefers-reduced-motion:reduce){.recurso-gemas i.llena,.estado-chip{animation:none}.recurso-linea i{transition:none}}
 .heroe-estados.heroe-estados--detalle{height:auto;overflow:visible}
 .battle-recurso{border-color:var(--recurso)!important;color:var(--recurso)}
+
+/* El mapa conserva el espacio al alternar entre vista completa y casillas ampliadas. */
+.campo {
+ --campo-alto: clamp(250px, 43dvh, 540px);
+ container-type:inline-size;
+}
+.campo .tactical-field-header {
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:space-between;
+ align-items:center;
+ gap:8px 16px;
+ padding:10px 14px;
+}
+.tactical-field-title {display:flex;align-items:center;gap:10px;color:#e8c998}
+.tactical-field-title strong {display:block;font:600 17px/1.2 var(--font-serif,Georgia,serif);color:#f8e8ce}
+.campo .tactical-field-title small {display:block;color:#bac0c4;font-size:11px}
+.tactical-field-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tactical-field-tools .tactical-roof-toggle {margin:0;padding:5px 10px}
+.tactical-second-click {display:flex;align-items:center;gap:6px;font-size:12px;color:#c3c2be;cursor:pointer}
+.tactical-second-click input {accent-color:#e8c998}
+.campo .tactical-field-header .arena-full {
+ min-height:36px;
+ min-width:159px;
+ justify-content:center;
+ padding:5px 11px;
+ border-radius:5px;
+ border-color:#977952;
+ background:#332820;
+ color:#f8ddb0;
+ font-weight:600;
+}
+.campo .tactical-field-header .arena-full:hover {background:#463427}
+.campo .tactical-scroll {height:var(--campo-alto);max-height:none;scrollbar-color:#7d654e #151419}
+.campo .tactical-scroll.is-completa {display:grid;place-items:center;overflow:hidden}
+.campo .tactical-board {
+ width:max(112%,calc(var(--cols) * 48px));
+ min-width:0;
+ aspect-ratio:var(--cols) / var(--rows);
+ grid-template:repeat(var(--rows),minmax(0,1fr)) / repeat(var(--cols),minmax(0,1fr));
+}
+.campo .tactical-board.arena-vista-completa {
+ width:min(100%,calc(var(--campo-alto) * var(--cols) / var(--rows)));
+ overflow:clip;
+}
+.campo .tactical-cell {min-height:0}
+.campo-indicaciones {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:12px;
+ height:42px;
+ padding:6px 14px;
+ background:#171719;
+ color:#ddd4c5;
+ font-size:12px;
+}
+.campo-indicaciones>span:first-child {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:pretty}
+.campo-leyenda {display:flex;flex:none;align-items:center;gap:5px;color:#bcbab4}
+.campo-leyenda i:nth-child(2) {margin-left:5px}
+.campo .campo-info {height:68px;min-height:0;gap:12px;overflow:hidden}
+.campo .campo-info>.battle-portrait {width:42px;height:42px}
+.campo .campo-info-nombre {min-width:0;flex:0 1 180px}
+.campo .campo-info-nombre strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:18px}
+.campo .campo-info-vida {min-width:85px}
+.campo .campo-info-vida strong {font-size:23px}
+.campo .campo-info-estados {max-height:100%;overflow:auto;scrollbar-width:thin}
+.campo .campo-info-terreno {min-width:0;max-width:30%;overflow:hidden;text-overflow:ellipsis}
+.campo-ocular {
+ position:absolute;
+ z-index:27;
+ right:8px;
+ bottom:8px;
+ width:min(285px,calc(100% - 16px));
+ max-height:58%;
+ overflow:auto;
+ overscroll-behavior:contain;
+}
+.campo-ocular .ocular-panel {margin:0}
+
+.tactical-hud {
+ --hud-fondo:#151618;
+ --hud-panel:#1e2023;
+ --hud-linea:#574634;
+ --hud-oro:#f0c589;
+ --hud-texto:#eee3d2;
+ --hud-suave:#c3bcb2;
+ --hud-azul:#93cdec;
+ position:relative;
+ z-index:15;
+ container-type:inline-size;
+ bottom:auto;
+ margin:0;
+ color:var(--hud-texto);
+}
+.tactical-player .tactical-hud {margin:0}
+.tactical-hud .tactical-dock {
+ display:grid;
+ grid-template-columns:minmax(160px,.78fr) minmax(0,2.36fr) minmax(206px,1fr);
+ gap:0;
+ padding:0;
+ overflow:hidden;
+ border:1px solid var(--hud-linea);
+ border-top-color:#97754c;
+ border-radius:9px;
+ background:var(--hud-fondo);
+ box-shadow:0 12px 28px #0005;
+}
+.tactical-hero-panel,.tactical-hud .tactical-controls,.tactical-hud .tactical-description {min-width:0;padding:12px}
+.tactical-hero-panel {display:flex;flex-direction:column;gap:9px;background:linear-gradient(160deg,#262218,var(--hud-fondo) 60%)}
+.tactical-hero-panel .heroe-activo {grid-template-columns:44px minmax(0,1fr);gap:8px;border:0;padding:0;animation:none}
+.tactical-hero-panel .heroe-retrato,.tactical-hero-panel .heroe-retrato .battle-portrait {width:44px;height:56px}
+.tactical-hero-panel .heroe-reservas {display:flex;flex-wrap:wrap}
+.tactical-hero-panel .heroe-reservas>* {flex:1 1 55px}
+.tactical-hero-panel .y3-barra-cab small {white-space:nowrap}
+.tactical-hero-panel .heroe-datos {max-height:122px;overflow:auto;padding:0 3px 3px 0;scrollbar-width:thin}
+.tactical-budget {
+ display:block;
+ color:var(--hud-suave);
+ font-size:11px;
+ line-height:1.3;
+}
+.tactical-budget.disponible {color:var(--hud-oro)}
+.tactical-utilities {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.tactical-utilities>button {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:4px;
+ min-height:32px;
+ padding:4px;
+ border:1px solid var(--hud-linea);
+ border-radius:4px;
+ background:#242426;
+ color:var(--hud-texto);
+ font-size:11px;
+ line-height:1.2;
+ overflow-wrap:anywhere;
+}
+.tactical-utilities svg {flex:none}
+.tactical-utilities>button[aria-pressed=true] {border-color:#a7794d;background:#38291c;color:#ffdfab}
+.tactical-utilities>button.selector-dados>span {display:none}
+.tactical-hud .tactical-end {
+ flex-direction:row;
+ justify-content:space-between;
+ width:100%;
+ min-height:36px;
+ margin-top:auto;
+ padding:6px 10px;
+ border:1px solid #ae8253;
+ border-radius:5px;
+ background:linear-gradient(#684428,#4a2f1e);
+ color:#ffe5ba;
+ font-size:13px;
+}
+.tactical-hud .tactical-controls {
+ display:grid;
+ order:0;
+ grid-template-rows:30px 32px 136px 28px;
+ gap:7px;
+ border-inline:1px solid var(--hud-linea);
+}
+.tactical-catalog-header,.tactical-pagination {display:flex;align-items:center;gap:7px}
+.tactical-catalog-header {justify-content:space-between}
+.tactical-catalog-header h2 {color:var(--hud-texto);font:600 19px/1 var(--font-serif,Georgia,serif)}
+.tactical-catalog-header select,.tactical-search {
+ border:1px solid var(--hud-linea);
+ border-radius:5px;
+ background:#202123;
+ color:var(--hud-texto);
+}
+.tactical-catalog-header select {max-width:62%;min-height:28px;padding:3px 5px;font-size:12px}
+.tactical-search {display:flex;align-items:center;gap:7px;padding-inline:8px;color:var(--hud-suave)}
+.tactical-search input {width:100%;min-width:0;min-height:0;padding:0;border:0;background:none;color:var(--hud-texto);font-size:13px}
+.tactical-search input::placeholder {color:#aaa399}
+.tactical-search input:focus {outline:0}
+.tactical-search:focus-within {outline:2px solid var(--hud-oro);outline-offset:1px}
+.tactical-hud .tactical-slots {
+ display:grid;
+ grid-template:repeat(2,minmax(0,1fr)) / repeat(var(--ranuras,5),minmax(0,1fr));
+ gap:6px;
+ padding:0;
+ overflow:visible;
+}
+.tactical-hud .tactical-slots>button {
+ position:relative;
+ display:grid;
+ grid-template-rows:20px minmax(0,1fr) auto;
+ justify-items:center;
+ align-items:center;
+ gap:2px;
+ width:100%;
+ min-width:0;
+ min-height:0;
+ padding:3px 3px 4px;
+ overflow:hidden;
+ border:1px solid #574939;
+ border-radius:4px;
+ background:linear-gradient(155deg,#2b2825,#19191c);
+ color:var(--hud-texto);
+}
+.tactical-hud .tactical-slots>button:hover {border-color:#c69259;background:#302a23}
+.tactical-hud .tactical-slots>button.chosen {border-color:#edba76;box-shadow:inset 0 0 0 1px #8d6239;background:#392a20;color:#ffe6bf}
+.tactical-hud .tactical-slots>button.pending {outline:2px dashed var(--hud-oro);outline-offset:-3px}
+.tactical-hud button[aria-disabled=true],.tactical-hud .tactical-slots>button[aria-disabled=true] {cursor:not-allowed;color:#b4afa6;background:#1d1d20}
+.tactical-hud .tactical-slots>button[aria-disabled=true] .tactical-slot-arte {opacity:.55}
+.tactical-hud .tactical-slots>button:focus-visible,.tactical-hud button:focus-visible,.tactical-inspection:focus-visible {
+ outline:2px solid var(--hud-oro);
+ outline-offset:-2px;
+}
+.tactical-slots strong,.tactical-slots small {width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tactical-hud .tactical-slots strong {
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ font-size:11px;
+ line-height:1;
+}
+.tactical-hud .tactical-slots small {color:var(--hud-suave);font-size:10px;line-height:1.15}
+.tactical-slot-arte {position:relative;width:25px;height:21px;overflow:hidden;border-radius:4px;background:#231c1a}
+.tactical-hud .tactical-slots svg {width:20px;height:20px;color:var(--hud-oro)}
+.tactical-slot-arte svg {position:absolute;inset:0;margin:auto}
+.tactical-hud .tactical-key,.tactical-hud .tactical-count,.tactical-hud .tactical-cooldown {
+ position:absolute;
+ z-index:1;
+ top:3px;
+ padding:1px 2px;
+ border-radius:3px;
+ background:#121214;
+ font-size:9px;
+ line-height:1;
+}
+.tactical-hud .tactical-key {left:3px;color:#c7ac83}
+.tactical-hud .tactical-count {right:3px;color:#b8e0bd}
+.tactical-hud .tactical-cooldown {right:3px;color:#ffcca4}
+.tactical-hud .tactical-count+.tactical-cooldown {top:16px}
+.tactical-slots>button.tactical-consumable {border-color:#47664e}
+.tactical-empty {
+ grid-area:1/1/-1/-1;
+ display:grid;
+ place-items:center;
+ border:1px dashed var(--hud-linea);
+ border-radius:5px;
+ color:var(--hud-suave);
+ font-size:13px;
+}
+.tactical-pagination {justify-content:flex-end;font-size:12px;color:var(--hud-suave)}
+.tactical-pagination small {margin-right:auto;font-size:11px;font-variant-numeric:tabular-nums}
+.tactical-pagination button {
+ display:grid;
+ place-items:center;
+ width:30px;
+ height:27px;
+ border:1px solid var(--hud-linea);
+ border-radius:4px;
+ background:#242426;
+ color:var(--hud-oro);
+}
+.tactical-hud .tactical-description {
+ display:grid;
+ grid-template-rows:minmax(0,1fr) 56px 37px;
+ gap:6px;
+ height:100%;
+ min-height:0;
+ border:0;
+ border-radius:0;
+ background:var(--hud-panel);
+ font-size:12px;
+}
+.tactical-hud .tactical-description>div {min-width:0;max-width:none}
+.tactical-inspection {overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.tactical-inspection strong {display:block;font:600 17px/1.15 var(--font-serif,Georgia,serif);color:var(--hud-oro);overflow-wrap:anywhere}
+.tactical-hud .tactical-inspection p {color:var(--hud-texto);margin:5px 0}
+.tactical-inspection ul {display:grid;gap:3px;list-style:disc;padding-left:16px;color:var(--hud-suave)}
+.tactical-inspection-footer {overflow:auto;scrollbar-width:thin;color:var(--hud-azul)}
+.tactical-hud .tactical-inspection-footer p {display:flex;gap:5px;align-items:flex-start;margin:0;color:inherit}
+.tactical-inspection-footer svg {flex:none;margin-top:2px}
+.tactical-hud .tactical-inspection-footer label {align-items:start;margin-top:4px;color:var(--hud-suave)}
+.tactical-inspection-footer input {accent-color:var(--hud-oro)}
+.tactical-inspection-footer .is-pendiente {color:var(--hud-oro)}
+.tactical-hud .tactical-roll-button {
+ min-width:0;
+ display:flex;
+ align-items:center;
+ gap:8px;
+ padding:4px 7px;
+ border:1px solid var(--hud-linea);
+ border-radius:5px;
+ background:#302721;
+ color:var(--hud-oro);
+ text-align:left;
+}
+.tactical-roll-button>svg {flex:none}
+.tactical-roll-button>span,.tactical-roll-button strong,.tactical-roll-button small {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tactical-roll-button small {color:var(--hud-suave);line-height:1.2}
+.tactical-roll-dialog {
+ position:fixed;
+ inset:0;
+ margin:auto;
+ width:min(568px,calc(100% - 22px));
+ max-height:86dvh;
+ overflow:auto;
+ border:1px solid #a5825b;
+ border-radius:10px;
+ background:#201d21;
+ color:#f4e6d2;
+ box-shadow:0 20px 80px #000b;
+}
+.tactical-roll-dialog::backdrop {background:#08080ac9}
+.tactical-roll-dialog>div {padding:16px}
+.tactical-roll-dialog header {display:flex;align-items:start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tactical-roll-dialog header h2 {font:600 21px/1.15 var(--font-serif,Georgia,serif);color:#f0c589}
+.tactical-roll-dialog header p {color:#d0c2b4}
+.tactical-roll-dialog header button {padding:4px;border:1px solid #675545;border-radius:4px;color:#f0c589}
+
+@container (max-width:900px) {
+ .tactical-hud .tactical-dock {grid-template-columns:minmax(0,1fr) minmax(195px,.62fr)}
+ .tactical-hero-panel {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1fr) auto;align-items:center;border-bottom:1px solid var(--hud-linea)}
+ .tactical-hero-panel .heroe-activo {grid-row:1/3}
+ .tactical-utilities {grid-row:1/3}
+ .tactical-hero-panel .tactical-end {grid-column:3;margin:0}
+ .tactical-hud .tactical-controls {border-inline:0;border-right:1px solid var(--hud-linea)}
+}
+@container (max-width:570px) {
+ .tactical-hud .tactical-dock {grid-template-columns:minmax(0,1fr)}
+ .tactical-hero-panel {grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .tactical-hero-panel .heroe-activo {grid-row:1/3}
+ .tactical-hero-panel .tactical-end {grid-column:2}
+ .tactical-utilities {grid-row:3;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr)) 34px}
+ .tactical-hud .tactical-controls {border:0;border-bottom:1px solid var(--hud-linea)}
+ .tactical-hud .tactical-description {height:184px}
+}
+@media(max-width:600px) {
+ .tactical-player-inner {gap:10px}
+ .campo .tactical-scroll {--campo-alto:clamp(190px,calc(100cqw * var(--rows) / var(--cols)),min(42dvh,420px))}
+ .campo .tactical-field-header {padding:8px;gap:6px}
+ .tactical-field-tools .arena-full {min-height:32px}
+ .tactical-field-tools .tactical-second-click {order:2}
+ .campo-indicaciones {height:49px;padding-inline:9px}
+ .campo-leyenda {display:none}
+ .campo .campo-info {height:61px;gap:8px;padding:6px 8px}
+ .campo .campo-info>.battle-portrait {width:32px;height:32px}
+ .campo .campo-info-nombre {flex-basis:110px}
+ .campo .campo-info-nombre strong {font-size:14px}
+ .campo .campo-info-vida {min-width:55px}
+ .campo .campo-info-vida strong {font-size:18px}
+ .campo .campo-info-vida strong i {font-size:12px}
+ .campo .campo-info-terreno {display:none}
+ .campo-preview {font-size:12px;padding:8px 10px}
+ .campo-nota {left:10px;right:10px;max-width:none}
+}
+
+@media(prefers-reduced-motion:reduce){
+ .capa-transicion{display:none}
+ .tactical-cell .tactical-token{transition:none}
+ .tactical-cell.capa-agua .capa-sombra,.tactical-cell.capa-plano .capa-sombra,.tactical-cell.pending,.resumen-turno,.campo-preview,.campo-nota{animation:none}
+}

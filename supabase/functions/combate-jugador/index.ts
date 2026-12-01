@@ -3,6 +3,15 @@ import {casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMi
 /** La animación sale del esqueleto del arma (motor: esqueletoDeAccion), nunca del nombre. */
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const respuesta=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
+// El registro también contiene entradas antiguas. Conserva las acciones y oculta los saldos de vida.
+function registroPublico(linea){
+ const numero='-?\\d+(?:\\.\\d+)?';
+ return linea
+  .replace(new RegExp(` Vida ${numero}, (?=ARM )`, 'g'), ' ')
+  .replace(new RegExp(`[;,] vida ${numero}\\.$`), '.')
+  .replace(new RegExp(`(sacrifica ${numero} de su vida) \\(${numero}/${numero}\\)\\.$`), '$1.')
+  .replace(new RegExp(`(cura a .+): ${numero} → ${numero}\\.$`), '$1.');
+}
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
  if(req.method!=='POST')return respuesta({error:'Método no permitido.'},405);
@@ -36,7 +45,7 @@ Deno.serve(async req=>{
   mediciones.lectura_ms=performance.now()-lectura;
   if(ctx.sin_cambios)return respuesta(ctx);
   if(!body.combate_id){if(body.operacion)throw Error('Selecciona un encuentro.');return respuesta({encuentros:ctx});}
-  const dados=[];const rng=caras=>{const valor=dadoSeguro(caras);dados.push({caras,valor});return valor;};
+  const dados=[];const rng=(caras,motivo)=>{const valor=dadoSeguro(caras);dados.push({caras,valor,motivo});return valor;};
   let resultado;
   if(body.operacion&&!ctx.recibo?.confirmada){
    const motorInicio=performance.now();
@@ -97,7 +106,7 @@ Deno.serve(async req=>{
    }else throw Error('Operación no permitida.');
    if(!['mover','girar','invocar','cancelar_invocacion','evolucion_creacion'].includes(body.operacion)){
     const quien=dirigido||m,accion=body.operacion==='actuar'?acciones(quien).find(a=>a.id===body.accion_id):undefined;
-    next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),emisor:quien.id,nombre:quien.nombre,dados,resultado,arma_visual:esqueletoDeAccion(quien,accion,body.accion_id),esqueleto:esqueletoVisual(accion?.efecto)};
+    next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),emisor:quien.id,nombre:quien.nombre,accion:accion?.nombre||(body.operacion==='pasar'?'Inicio del turno':undefined),dados,resultado,arma_visual:esqueletoDeAccion(quien,accion,body.accion_id),esqueleto:esqueletoVisual(accion?.efecto)};
    }
    delete next.historial;
    mediciones.motor_ms=performance.now()-motorInicio;
@@ -109,7 +118,10 @@ Deno.serve(async req=>{
   }
   const c=ctx.combate,m=ctx.actor,posiciones=posicionesTablero(c);
   mediciones.total_ms=performance.now()-inicio;
-  const vistaReal={progresion:progresoCreaciones(m),recibo:ctx.recibo,mediciones,propios:ctx.propios,id:ctx.id,nombre:ctx.nombre,version:ctx.version,fase:c.fase,ronda:c.ronda,actual:c.miembros.find(x=>x.id===c.actual)?.nombre||'',reaccion:c.reaccion_pendiente?.oferta.defensor===m.id&&!reaccionLaDecideGM(m)?c.reaccion_pendiente.oferta:undefined,reaccion_esperando:c.reaccion_pendiente&&c.reaccion_pendiente.oferta.defensor!==m.id?c.reaccion_pendiente.oferta.nombre:undefined,es_turno:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual===m.id&&!m.transformacion?.descontrolada&&!estaDominado(m),puede_legendaria:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual!==m.id&&m.vida>0&&!m.transformacion?.descontrolada&&!estaDominado(m)&&presupuestoRestante(c,m).legendaria>0&&acciones(m).some(a=>a.presupuesto==='legendaria'&&!a.bloqueada),mapa:c.mapa,cierre:c.cierre,modo:c.politica?.modo,evento_visual:c.evento_visual,actual_id:c.actual,tablero:dimensionesTablero(c),movimiento_restante:movimientoRestante(m),alcanzables:casillasAlcanzables(c,m.id),registro:c.registro.slice(0,12),actor:{control_perdido:!!m.transformacion?.descontrolada,derribado:m.estados.some(e=>e.tipo==='derribado'),agotado:m.agotado,imagen_url:m.transformacion?.imagen_etapa||m.configuracion.imagen_url,id:m.id,personaje_id:m.personaje_id,nombre:m.nombre,vida:m.vida,max_vida:maxVida(m),ph:phDisponibles(m),fatiga:m.fatiga,stats:estadisticas(m),accion_usada:m.accion_usada,presupuesto:presupuestoRestante(c,m),rafaga:m.rafaga,estados:m.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(m),recursos:recursosVisibles(m),guardia:{nombre:conceptosDe(m).guardia.nombre,frase:describirConcepto(conceptosDe(m).guardia)},controlado_por:controlDe(m)?.controlador||undefined,controlados:[...controladosPor(c,m.id),...invocacionesDe(c,m.id).filter(x=>combatienteActivo(x)&&!controladosPor(c,m.id).some(y=>y.id===x.id))].map(x=>({id:x.id,nombre:x.nombre,turno:c.actual===x.id,invocada:x.invocacion?.invocador===m.id,restantes:x.invocacion?.restantes,derribado:x.estados.some(e=>e.tipo==='derribado'),vida:x.vida,max_vida:maxVida(x),movimiento_restante:c.actual===x.id?movimientoRestante(x):0,alcanzables:c.actual===x.id&&x.invocacion?.invocador===m.id?casillasAlcanzables(c,x.id):{},acciones:acciones(x).filter(a=>!a.bloqueada).map(a=>({id:a.id,nombre:a.nombre,efecto:a.efecto,potenciadores:a.potenciadores}))})),reacciones:reaccionesDe(c,m),dominado:estaDominado(m),voz:m.voz_artefacto?.estado==='activa'?{...m.voz_artefacto,puede_resistir:!m.voz_resistida}:undefined},acciones:accionesEnCombate(c,m).map(a=>({...a,invocacion:undefined,enfriamiento:a.regla?Math.max(0,(m.motor?.proximos[a.regla]||0)-m.turnos):m.cooldowns[a.id]||0})),invocaciones:fuentesInvocacion(m).map(h=>({id:h.id,nombre:h.nombre,config:h.configuracion_invocacion})),solicitud_invocacion:c.solicitud_invocacion?.actor===m.id?{id:c.solicitud_invocacion.id,habilidad:c.solicitud_invocacion.habilidad}:null,invocacion_rechazada:c.invocacion_rechazada?.actor===m.id?c.invocacion_rechazada:null,objetivos:c.miembros.map(x=>({vfx:x.transformacion?.vfx,id:x.id,nombre:x.nombre,bando:x.bando,caido:x.vida<=0,vida:x.vida,max_vida:maxVida(x),imagen_url:x.transformacion?.imagen_etapa||x.configuracion.imagen_url,estados:x.estados.map(e=>e.nombre),capa:capaCombatiente(x),estados_detalle:estadosVisibles(x),posicion:posiciones[x.id],huella:huellaDe(x),huella_reserva:huellaDe(huellaReserva(x)),rumbo:rumboDe(x)})),ocular:vistaOcular(c,m.id),dados:ctx.recibo?.repetida?ctx.recibo.evento?.dados||[]:dados,resultado:ctx.recibo?.repetida?ctx.recibo.evento?.resultado:resultado};
+  const ocular=vistaOcular(c,m.id);
+  const propias=new Set([m.id,...invocacionesDe(c,m.id).map(x=>x.id)]);
+  const vitales=x=>propias.has(x.id)?{vida:x.vida,max_vida:maxVida(x)}:{};
+  const vistaReal={progresion:progresoCreaciones(m),recibo:ctx.recibo,mediciones,propios:ctx.propios,id:ctx.id,nombre:ctx.nombre,version:ctx.version,fase:c.fase,ronda:c.ronda,actual:c.miembros.find(x=>x.id===c.actual)?.nombre||'',reaccion:c.reaccion_pendiente?.oferta.defensor===m.id&&!reaccionLaDecideGM(m)?c.reaccion_pendiente.oferta:undefined,reaccion_esperando:c.reaccion_pendiente&&c.reaccion_pendiente.oferta.defensor!==m.id?c.reaccion_pendiente.oferta.nombre:undefined,es_turno:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual===m.id&&!m.transformacion?.descontrolada&&!estaDominado(m),puede_legendaria:!c.reaccion_pendiente&&c.fase==='en_curso'&&c.actual!==m.id&&m.vida>0&&!m.transformacion?.descontrolada&&!estaDominado(m)&&presupuestoRestante(c,m).legendaria>0&&acciones(m).some(a=>a.presupuesto==='legendaria'&&!a.bloqueada),mapa:c.mapa,cierre:c.cierre,modo:c.politica?.modo,evento_visual:c.evento_visual,actual_id:c.actual,tablero:dimensionesTablero(c),movimiento_restante:movimientoRestante(m),alcanzables:casillasAlcanzables(c,m.id),registro:c.registro.slice(0,12).map(registroPublico),actor:{control_perdido:!!m.transformacion?.descontrolada,derribado:m.estados.some(e=>e.tipo==='derribado'),agotado:m.agotado,imagen_url:m.transformacion?.imagen_etapa||m.configuracion.imagen_url,id:m.id,personaje_id:m.personaje_id,nombre:m.nombre,vida:m.vida,max_vida:maxVida(m),ph:phDisponibles(m),fatiga:m.fatiga,stats:estadisticas(m),accion_usada:m.accion_usada,presupuesto:presupuestoRestante(c,m),rafaga:m.rafaga,estados:m.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(m),recursos:recursosVisibles(m),guardia:{nombre:conceptosDe(m).guardia.nombre,frase:describirConcepto(conceptosDe(m).guardia)},controlado_por:controlDe(m)?.controlador||undefined,controlados:[...controladosPor(c,m.id),...invocacionesDe(c,m.id).filter(x=>combatienteActivo(x)&&!controladosPor(c,m.id).some(y=>y.id===x.id))].map(x=>({id:x.id,nombre:x.nombre,turno:c.actual===x.id,invocada:x.invocacion?.invocador===m.id,restantes:x.invocacion?.restantes,derribado:x.estados.some(e=>e.tipo==='derribado'),...vitales(x),movimiento_restante:c.actual===x.id?movimientoRestante(x):0,alcanzables:c.actual===x.id&&x.invocacion?.invocador===m.id?casillasAlcanzables(c,x.id):{},acciones:acciones(x).filter(a=>!a.bloqueada).map(a=>({id:a.id,nombre:a.nombre,efecto:a.efecto,potenciadores:a.potenciadores}))})),reacciones:reaccionesDe(c,m),dominado:estaDominado(m),voz:m.voz_artefacto?.estado==='activa'?{...m.voz_artefacto,puede_resistir:!m.voz_resistida}:undefined},acciones:accionesEnCombate(c,m).map(a=>({...a,invocacion:undefined,enfriamiento:a.regla?Math.max(0,(m.motor?.proximos[a.regla]||0)-m.turnos):m.cooldowns[a.id]||0})),invocaciones:fuentesInvocacion(m).map(h=>({id:h.id,nombre:h.nombre,config:h.configuracion_invocacion})),solicitud_invocacion:c.solicitud_invocacion?.actor===m.id?{id:c.solicitud_invocacion.id,habilidad:c.solicitud_invocacion.habilidad}:null,invocacion_rechazada:c.invocacion_rechazada?.actor===m.id?c.invocacion_rechazada:null,objetivos:c.miembros.map(x=>({vfx:x.transformacion?.vfx,id:x.id,nombre:x.nombre,bando:x.bando,caido:x.vida<=0,...vitales(x),imagen_url:x.transformacion?.imagen_etapa||x.configuracion.imagen_url,estados:x.estados.map(e=>e.nombre),capa:capaCombatiente(x),estados_detalle:estadosVisibles(x),posicion:posiciones[x.id],huella:huellaDe(x),huella_reserva:huellaDe(huellaReserva(x)),rumbo:rumboDe(x)})),ocular,dados:ctx.recibo?.repetida?ctx.recibo.evento?.dados||[]:dados,resultado:ctx.recibo?.repetida?ctx.recibo.evento?.resultado:resultado};
   // Dimensiones de bolsillo: el jugador solo ve el tablero en el que está su personaje.
   const dim=dimensionDe(c,m);
   if(dim){vistaReal.mapa=dim.mapa;vistaReal.tablero=medidasDe(c,m);}
@@ -120,7 +132,6 @@ Deno.serve(async req=>{
   }
   if(c.politica?.niebla&&!dim){
    const campo=campoVisualDe(c,m.id),visibles=new Set(campo.fichas),celdas=new Set(campo.casillas);
-   const propias=new Set([m.id,...invocacionesDe(c,m.id).map(x=>x.id)]);
    const visiblesAlMover=alcanzables=>Object.fromEntries(Object.entries(alcanzables).filter(([clave])=>celdas.has(clave)));
    vistaReal.niebla=campo;
    vistaReal.objetivos=vistaReal.objetivos.filter(t=>visibles.has(t.id));
@@ -140,6 +151,10 @@ Deno.serve(async req=>{
    vistaReal.dados=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.dados||[]:dados;
    vistaReal.resultado=vistaReal.recibo?.repetida?vistaReal.recibo.evento?.resultado:resultado;
    if(vistaReal.ocular?.amenaza)vistaReal.ocular.amenaza=vistaReal.ocular.amenaza.filter(k=>celdas.has(k));
+  }
+  if(vistaReal.ocular){
+   const fichas=new Set(vistaReal.objetivos.map(t=>t.id));
+   vistaReal.ocular.objetivos=Object.fromEntries(Object.entries(vistaReal.ocular.objetivos).filter(([id])=>fichas.has(id)));
   }
   // Espejo mental: solo la vista de este jugador cambia; el GM y el registro ven el tablero real.
   return respuesta(proyectarRespuesta(vistaReal,m.id,m.espejo_mental||m.percepcion_alterada));

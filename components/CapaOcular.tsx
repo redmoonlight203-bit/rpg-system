@@ -3,11 +3,11 @@ import type {CSSProperties} from 'react';
 import {Eye} from 'lucide-react';
 import OjoVisual from './OjoVisual';
 import type {Posicion,VistaOcular,ObjetivoOcular} from '../lib/combate';
-import {NOMBRE_DIRECCION,VECTOR_DIRECCION,direccionAtaque,type DireccionOcular} from '../lib/vision';
+import {ATRIBUTOS_VIDA,NOMBRE_DIRECCION,VECTOR_DIRECCION,direccionAtaque,type DireccionOcular} from '../lib/vision';
 import './ocular.css';
 
 const GIRO:Record<DireccionOcular,number>={n:0,ne:45,e:90,se:135,s:180,so:225,o:270,no:315};
-const ETIQUETA_ATRIBUTO:Record<string,string>={vida:'Vida máx.',ph:'PH máx.',armadura:'ARM',bono_impacto:'Impacto',dano:'Daño',salvacion:'Salvación',iniciativa:'Iniciativa',movimiento:'Movimiento',fatiga:'Fatiga máx.',nivel:'Nivel'};
+const ETIQUETA_ATRIBUTO:Record<string,string>={ph:'PH máx.',armadura:'ARM',bono_impacto:'Impacto',dano:'Daño',salvacion:'Salvación',iniciativa:'Iniciativa',movimiento:'Movimiento',fatiga:'Fatiga máx.',nivel:'Nivel'};
 
 /** Variables CSS del ojo principal (color e intensidad del velo). */
 export function estiloOcular(vista?:VistaOcular|null):CSSProperties|undefined{
@@ -50,7 +50,7 @@ export function HudOcular({vista,turnoPropio,verAmenazas,onAmenazas}:{vista:Vist
 export function PanelOcular({nombre,objetivo,origen,posicion}:{nombre:string;objetivo?:ObjetivoOcular;origen?:Posicion;posicion:Posicion}){
  if(!objetivo)return null;
  const d=objetivo.detalle,linea=lineaOcular({visiones:[],objetivos:{x:objetivo}},{id:'x',posicion},origen);
- const atributos=d?.atributos?Object.entries(d.atributos).filter(([k])=>k in ETIQUETA_ATRIBUTO||!['vida_actual','corrupto'].includes(k)).sort(([a],[b])=>Number(b in ETIQUETA_ATRIBUTO)-Number(a in ETIQUETA_ATRIBUTO)).slice(0,14):[];
+ const atributos=d?.atributos?Object.entries(d.atributos).filter(([k])=>!ATRIBUTOS_VIDA.has(k)&&k!=='corrupto').sort(([a],[b])=>Number(b in ETIQUETA_ATRIBUTO)-Number(a in ETIQUETA_ATRIBUTO)).slice(0,14):[];
  return <section className="ocular-panel" aria-label={`Lo que ve tu ojo de ${nombre}`}>
   <header><Eye size={14} aria-hidden="true"/>Tu ojo ve a {nombre}</header>
   {linea&&<p className="ocular-debil">{linea.includes(': ')&&linea.startsWith('Punto débil')?<b>{linea}</b>:linea}</p>}
