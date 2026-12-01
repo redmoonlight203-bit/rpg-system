@@ -1,4 +1,5 @@
 import {nuevoEfecto,type Efecto} from './creacion';
+import {definicionBase} from './estados';
 import {EJEMPLO_BIOELECTRICIDAD} from './rasgos';
 import {EJEMPLO_CB} from './recursos';
 import type {Vision} from './vision';
@@ -90,7 +91,7 @@ const cerbero:ConfiguracionInvocacion={
 };
 
 export const PLANTILLAS_REI_GAN:Plantilla[]=[
- {id:'rei-gan-fases',version:1,nombre:'Rei-Gan · Fases oculares',icono:'ojo',para:'habilidad',
+ {id:'rei-gan-fases',version:2,nombre:'Rei-Gan · Fases oculares',icono:'ojo',para:'habilidad',
   imagen:icono('despertado'),descripcion:'Ojo de linaje con despertar, cristalización y marchitación.',
   niveles:{inicial:0,visible_desde:5,evento:'fin_combate',eventos:[
    {evento:'fin_combate',puntos:3,maximo:1},{evento:'recibir_dano',puntos:1,maximo:3},
@@ -100,14 +101,14 @@ export const PLANTILLAS_REI_GAN:Plantilla[]=[
   fragmentos:[
    accion('despertado',{nombre:'Abrir Rei-Gan',efecto:'transformacion',cantidad:0,transformacion:FASES_REI_GAN}),
    accion('ilusion-ocular',{nombre:'Ilusión ocular',efecto:'estado',cantidad:0,requisito_forma:fase(1),estado:'Hipnotizado',
-    estado_tipo:'hipnotizado',contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:2,duracion:2,salvacion:{cd:12,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('ilusion-ocular')}}),
+    estado_def:definicionBase('hipnotizado'),contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:2,duracion:2,salvacion:{cd:12,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('ilusion-ocular')}}),
    accion('falsa-percepcion',{nombre:'Falsa percepción',efecto:'estado',cantidad:0,requisito_forma:fase(2),
     estado:'Disonancia perceptiva',contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:2,duracion:2,
     estado_def:{id:'disonancia_perceptiva',nombre:'Disonancia perceptiva',categoria:'mental',subcategoria:'ilusion',
      duracion:{tipo:'turnos',turnos:2},efectos:[],descripcion:'Desvía el siguiente ataque válido hacia otra casilla.'},
     salvacion:{cd:15,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('falsa-percepcion')}}),
    accion('dominacion-ocular',{nombre:'Dominación ocular',efecto:'estado',cantidad:0,requisito_forma:fase(2),estado:'Control mental',
-    estado_tipo:'control_mental',sostiene_estado_en_forma:true,contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:4,duracion:2,salvacion:{cd:16,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('dominacion-ocular')}}),
+    estado_def:definicionBase('control_mental'),sostiene_estado_en_forma:true,contacto_visual:true,inmunidad_ocular:'rei_gan',coste_ph:4,duracion:2,salvacion:{cd:16,atributo:'salvacion',exito:'anula'},tablero:objetivo,vfx:{impacto:vfx('dominacion-ocular')}}),
    accion('comprension-energetica',{nombre:'Comprensión energética',cantidad:0,requisito_forma:fase(1),
     reaccion:{disparador:'declaracion_energetica',alcance:8,prioridad:1,una_por_ronda:true,observar_tecnica:true,
      principal:{animacion:vfx('comprension-energetica')}}}),
