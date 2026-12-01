@@ -240,7 +240,6 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    {niebla&&<small><i/> Visible <i/> Explorado <i/> Desconocido</small>}
   </div>}
   <div className="campo-escenario" onMouseLeave={()=>{setHover(null);setCursor(null);}}>
-  {ocular&&<HudOcular vista={ocular} turnoPropio={turnoPropio} verAmenazas={verAmenazas} onAmenazas={()=>setVerAmenazas(v=>!v)}/>}
   {t&&!vista&&<div className="tactical-area-summary" role="status"><strong>{habilidad?.nombre}</strong><span>{punto?`${area.length} casillas · ${victimas.length} objetivos: ${victimas.map(f=>visible(f).nombre).join(', ')||'ninguno'}`:apuntaPatron?'Elige hacia dónde orientar el patrón.':t?.origen_area==='lanzador'?'Ejecútalo desde la barra: el área nace del atacante.':'Toca una casilla blanca para centrar el efecto.'}</span>{centro&&<button onClick={()=>onApuntar?.(centro)}>{apuntaPatron?'Dirección':'Centro'}: {centro.x+1}, {centro.y+1}</button>}</div>}
   <div ref={ventanaMapa} className={`tactical-scroll ${vistaCompleta?'is-completa':''}`}><div ref={tableroRef} onMouseMove={e=>{
    const r=e.currentTarget.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*columnas),y=Math.floor((e.clientY-r.top)/r.height*filas);
@@ -273,10 +272,13 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   {vista&&<div className={`campo-preview ${vista.bloqueo?'is-bloqueada':''}`} role="status" aria-live="polite"><strong>{vista.titulo}</strong>{vista.lineas.map((l,i)=><span key={i}>{l}</span>)}{vista.bloqueo&&<em>{vista.bloqueo}</em>}<small>{vista.pista}</small></div>}
   {moviendo&&!vista&&<div className="tactical-move-hint" role="status">Azul: puedes llegar. Rojo: quedaría a tu alcance cuerpo a cuerpo.</div>}
   {textoNota&&!vista&&<div className="campo-nota" role="note"><Sparkles size={15} aria-hidden="true"/><span>{textoNota}</span><button type="button" onClick={()=>{if(nota)marcarNota(nota);setNota(notaPendiente(clavesNota.filter(k=>k!==nota)));}}>Entendido</button></div>}
-  {enfocada&&ocular?.objetivos[enfocada.id]&&<div className="campo-ocular"><PanelOcular nombre={enfocada.nombre} objetivo={ocular.objetivos[enfocada.id]} posicion={enfocada.posicion} origen={(fichas.find(f=>f.id===lanzador)||propio)?.posicion}/></div>}
+  {enfocada&&ocular?.objetivos[enfocada.id]&&<div className="campo-ocular" tabIndex={0}><PanelOcular nombre={enfocada.nombre} objetivo={ocular.objetivos[enfocada.id]} posicion={enfocada.posicion} origen={(fichas.find(f=>f.id===lanzador)||propio)?.posicion}/></div>}
   </div>
 
-  <div className="campo-indicaciones"><span>{ayuda}</span><span className="campo-leyenda"><i className="tactical-dot ally"/> Aliados <i className="tactical-dot enemy"/> Enemigos</span></div>
+  <div className="campo-indicaciones"><span title={ayuda}>{ayuda}</span>
+   {ocular?<HudOcular vista={ocular} turnoPropio={turnoPropio} verAmenazas={verAmenazas} onAmenazas={()=>setVerAmenazas(v=>!v)}/>:
+    <span className="campo-leyenda"><i className="tactical-dot ally"/> Aliados <i className="tactical-dot enemy"/> Enemigos</span>}
+  </div>
   <div className={`campo-info ${enfocada?enfocada.bando==='jugador'?'ally':'enemy':''}`}>
    {enfocada?<><RetratoCombate nombre={enfocada.nombre} src={enfocada.imagen_url}/><div className="campo-info-nombre"><small>{enfocada.bando==='jugador'?'Aliado':'Enemigo'}{enfocada.id===actual?' · en turno':''}{enfocada.id===objetivo?' · objetivo':''}</small><strong>{enfocada.nombre}</strong></div>
     {enfocada.vida!==undefined&&<div className="campo-info-vida"><small>Vida</small><strong>{Number(enfocada.vida.toFixed(1))}<i>/{enfocada.max_vida}</i></strong><span className="tactical-health"><span className="estela" style={{width:`${Math.max(0,Math.min(100,100*enfocada.vida/Math.max(1,enfocada.max_vida||1)))}%`}}/><span style={{width:`${Math.max(0,Math.min(100,100*enfocada.vida/Math.max(1,enfocada.max_vida||1)))}%`}}/></span></div>}

@@ -167,6 +167,24 @@
  font-size:12px;
 }
 .campo-indicaciones>span:first-child {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:pretty}
+.campo-indicaciones .ocular-hud {
+ position:static;
+ max-width:65%;
+ min-width:0;
+ gap:6px;
+ padding:0;
+ border:0;
+ background:none;
+ animation:none;
+}
+.campo-indicaciones .ocular-hud>div {min-width:0}
+.campo-indicaciones .ocular-hud strong,.campo-indicaciones .ocular-hud small {
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.campo-indicaciones .ocular-hud .ojo-visual {width:25px;height:25px}
+.campo-indicaciones .ocular-hud button {flex:none;padding-inline:5px;margin:0}
 .campo-leyenda {display:flex;flex:none;align-items:center;gap:5px;color:#bcbab4}
 .campo-leyenda i:nth-child(2) {margin-left:5px}
 .campo .campo-info {height:68px;min-height:0;gap:12px;overflow:hidden}
@@ -183,11 +201,13 @@
  right:8px;
  bottom:8px;
  width:min(285px,calc(100% - 16px));
- max-height:58%;
+ max-height:48%;
+ pointer-events:none;
  overflow:auto;
  overscroll-behavior:contain;
 }
-.campo-ocular .ocular-panel {margin:0}
+.campo-ocular:focus {pointer-events:auto}
+.campo-ocular .ocular-panel {margin:0;background:#1b1924ee}
 
 .tactical-hud {
  --hud-fondo:#151618;
@@ -450,7 +470,7 @@
  .tactical-field-tools .arena-full {min-height:32px}
  .tactical-field-tools .tactical-second-click {order:2}
  .campo-indicaciones {height:49px;padding-inline:9px}
- .campo-leyenda {display:none}
+ .campo-leyenda,.campo-indicaciones .ocular-hud small {display:none}
  .campo .campo-info {height:61px;gap:8px;padding:6px 8px}
  .campo .campo-info>.battle-portrait {width:32px;height:32px}
  .campo .campo-info-nombre {flex-basis:110px}
