@@ -1,0 +1,78 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cargarDependencia} from './helpers/cargar-ts.mjs';
+const v4=cargarDependencia('./mapas-v4');
+const {validarMapa}=cargarDependencia('./mapas-topologia');
+const {leerArchivoMapa}=cargarDependencia('./mapas-archivo');
+const lados=[8,12,16,20,24];
+const base=(w,h)=>({id:'mapa',version:1,nombre:'Prueba',columnas:w,filas:h,celdas:{}});
+const biomas=['pradera','mazmorra','ciudad','vacio','cielo','caverna'];
+
+test('v4: 300 semillas por bioma: deterministas, conectadas, válidas y portables',()=>{
+ for(const bioma of biomas)for(let i=0;i<300;i++){
+  const w=lados[i%5],h=lados[(i*3+1)%5],op={semilla:`s${i}`,bioma,densidad:(i%11)/10};
+  const a=v4.generarMapaV4(base(w,h),op);
+  assert.equal(JSON.stringify(a),JSON.stringify(v4.generarMapaV4(base(w,h),op)),`${bioma}:${i} determinista`);
+  assert.equal(validarMapa(a).length,0,`${bioma}:${i} conectado`);
+  assert.equal(v4.validarEscenaV4(a.procedural.escena,w,h),undefined,`${bioma}:${i} escena`);
+  assert.doesNotThrow(()=>leerArchivoMapa(JSON.stringify(a)),`${bioma}:${i} archivo`);
+  const libres=w*h-Object.values(a.celdas).filter(t=>t==='muro').length;
+  assert.ok(libres>=Math.min(12,w*h/6),`${bioma}:${i} tiene espacio para combatir (${libres})`);
+ }
+});
+
+test('v4: la semilla cambia la estructura del mapa',()=>{
+ for(const bioma of ['pradera','mazmorra','ciudad','vacio']){
+  const formas=new Set();
+  for(let i=0;i<60;i++)formas.add(JSON.stringify(v4.generarMapaV4(base(16,16),{semilla:`v${i}`,bioma,densidad:.5}).celdas));
+  assert.ok(formas.size>50,`${bioma}: ${formas.size} formas distintas`);
+ }
+});
+
+test('v4: cada bioma usa sus propios elementos',()=>{
+ const m=b=>v4.generarMapaV4(base(20,20),{semilla:'x1',bioma:b,densidad:.7}).procedural.escena;
+ assert.ok(m('ciudad').piezas.some(p=>p.pieza==='tejado'),'ciudad con tejados');
+ assert.ok(Object.values(m('ciudad').suelos).includes('madera')||m('ciudad').sueloBase==='adoquin');
+ assert.ok(Object.values(m('mazmorra').suelos).includes('losa'));
+ assert.ok(m('pradera').piezas.some(p=>p.pieza==='arbol'||p.pieza==='pino'));
+ assert.ok(Object.values(m('vacio').suelos).includes('bloque'));
+ assert.equal(m('cielo').piezas.length,0);
+});
+
+test('v4: celdas tácticas derivadas de suelos y piezas',()=>{
+ const e={bioma:'pradera',sueloBase:'hierba',suelos:{'1,1':'agua','2,2':'abismo'},piezas:[{id:'a',pieza:'arbusto',x:3,y:3,ancho:1,alto:1},{id:'b',pieza:'penasco',x:5,y:5,ancho:2,alto:2},{id:'c',pieza:'pinchos',x:1,y:1,ancho:1,alto:1}],tactico:{'0,0':'cobertura','2,2':'suelo'}};
+ const c=v4.derivarCeldas(e,8,8);
+ assert.equal(c['1,1'],'peligro');assert.equal(c['2,2'],undefined);assert.equal(c['3,3'],'cobertura');
+ assert.equal(c['6,6'],'muro');assert.equal(c['0,0'],'cobertura');
+});
+
+test('v4: edición, borrado, relleno y protecciones',()=>{
+ let m=v4.generarMapaV4(base(12,12),{semilla:'e',bioma:'pradera',densidad:0});
+ m=v4.editarV4(m,0,0,{tipo:'pieza',pieza:'penasco'});
+ assert.equal(m.celdas['1,1'],'muro');
+ const conRoca=m;
+ m=v4.editarV4(m,1,1,{tipo:'borrar'});
+ assert.equal(m.celdas['1,1'],undefined);
+ m=v4.editarV4(conRoca,0,0,{tipo:'proteger'});
+ assert.ok(m.procedural.protegidas.includes('1,1'),'proteger una parte protege toda la huella');
+ assert.equal(v4.editarV4(m,1,1,{tipo:'borrar'}),m,'protegida no se borra');
+ const regenerado=v4.generarMapaV4(m,{semilla:'otra',bioma:'pradera',densidad:.8,protegidas:m.procedural.protegidas});
+ assert.ok(regenerado.procedural.escena.piezas.some(p=>p.pieza==='penasco'&&p.x===0&&p.y===0),'la pieza protegida sobrevive a regenerar');
+ const r=v4.rellenarV4(v4.generarMapaV4(base(8,8),{semilla:'r',bioma:'cielo',densidad:0}),0,0,'nube');
+ assert.equal(Object.values(r.procedural.escena.suelos).filter(s=>s==='nube').length,64);
+});
+
+test('v4: rechaza escenas manipuladas',()=>{
+ const m=v4.generarMapaV4(base(8,8),{semilla:'z',bioma:'mazmorra',densidad:.5});
+ const malo=structuredClone(m);malo.procedural.escena.piezas.push({id:'zz',pieza:'fuente',x:7,y:7,ancho:2,alto:2});
+ assert.throws(()=>leerArchivoMapa(JSON.stringify(malo)));
+ const malo2=structuredClone(m);malo2.procedural.escena.suelos['9,9']='hierba';
+ assert.throws(()=>leerArchivoMapa(JSON.stringify(malo2)));
+});
+
+test('v4: todas las combinaciones de ancho y alto quedan conectadas',()=>{
+ for(const bioma of biomas)for(const w of [8,10,12,14,16,18,20,22,24])for(const h of [8,10,12,14,16,18,20,22,24])for(let i=0;i<4;i++){
+  const m=v4.generarMapaV4(base(w,h),{semilla:`c${i}`,bioma,densidad:i/3});
+  assert.equal(validarMapa(m).length,0,`${bioma} ${w}x${h} ${i}`);
+ }
+});

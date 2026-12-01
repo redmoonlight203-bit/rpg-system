@@ -67,3 +67,16 @@ La v2 trazaba siempre la misma cruz central y los mismos solares: en 300 semilla
 Cada pieza que bloquea se valida al colocarla, así que el mapa queda siempre conectado. El taller genera con v3; los mapas guardados con v1 o v2 se abren y se dibujan igual que antes. La semilla inicial de un encuentro vacío deriva de su identificador, para que dos encuentros nuevos no empiecen con el mismo mapa. Pruebas: `tests/generador-exteriores-v3.test.mjs`.
 
 Límite conocido: el arte sigue saliendo de un único tileset de 89 recortes, sin árboles ni interiores. La variedad de piezas solo crece añadiendo tilesets.
+
+## Generador v4 «pintado» (2026-12-01)
+
+El tileset único hacía que las piezas no combinaran: cada recorte traía su propio fondo y sombras, los giros torcían la luz y no había cielo, agua, cuevas ni interiores. La v4 (`generatorVersion: 4.0.0`) ya no usa imágenes:
+
+- **Datos** (`lib/mapas-v4.ts`): el mapa guarda `procedural.escena` = bioma, suelo base, suelos por casilla, piezas (`arbol`, `muro`, `tejado`, `barril`…) y ajustes tácticos manuales. `celdas` se **deriva** siempre de ahí (`derivarCeldas`), así el servidor y el motor siguen validando solo `celdas`.
+- **Biomas**: pradera, mazmorra, ciudad y vacío dimensional (seleccionables), más cielo y caverna para los pisos del tablero. Cada uno tiene su gramática: senderos + estanque + arboledas; salas + pasillos + antorchas; calles + plaza + casas con puerta a la calle y tejado; plataformas flotantes unidas por puentes.
+- **Pintor** (`lib/mapas-pintura.ts`): texturas generadas por código con una paleta común; los suelos naturales funden sus bordes (máscara difuminada + ruido), los artificiales son rectos; muros y roca con cara frontal 3/4, sombras, tejados a dos aguas por edificio, penumbra con luz de antorchas en mazmorras. Determinista.
+- **Editor** (`components/ForjaEscenarios.tsx`): generar por bioma/semilla/tamaño/densidad, paleta de piezas y suelos, relleno, borrar, proteger, capa de efectos tácticos, deshacer, descargar/abrir. Se reutiliza para las dimensiones de bolsillo.
+- Los mapas v1–v3 siguen abriéndose con el **editor clásico** y dibujándose igual.
+- `validarMapa` cuenta ahora las casillas aisladas respecto al mayor componente.
+
+Pruebas: `tests/mapas-v4.test.mjs` (determinismo, conectividad en todos los tamaños 8–24, validación de archivos, edición y protecciones).

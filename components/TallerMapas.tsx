@@ -12,7 +12,7 @@ import './taller-mapas.css';
 import {mensajeError} from '../lib/errores';
 const nombres: Record<RolTile, string> = { suelo: 'Suelo libre', muro: 'Bloquea paso y visión', dificil: 'Terreno difícil', cobertura: 'Cobertura', peligro: 'Peligro' };
 const superficies: Record<SuperficieMapa, string> = { hierba: 'Hierba', tierra: 'Tierra', barro: 'Barro', grava: 'Grava', adoquin: 'Adoquines', camino_tierra: 'Camino de tierra', camino_piedra: 'Camino de piedra' };
-const perfiles: Record<PerfilMapa, string> = { bosque: 'Bosque y senderos', pueblo: 'Pueblo abandonado', ruinas: 'Ruinas de piedra', taberna: 'Taberna', casa: 'Casa', mazmorra: 'Mazmorra' };
+const perfiles: Partial<Record<PerfilMapa, string>> = { bosque: 'Bosque y senderos', pueblo: 'Pueblo abandonado', ruinas: 'Ruinas de piedra', taberna: 'Taberna', casa: 'Casa', mazmorra: 'Mazmorra' };
 function inicial(m: MapaCombate): MapaCombate {
     if (m.procedural)
         return m;
