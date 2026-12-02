@@ -4,6 +4,8 @@ import {OPCIONES_ELEMENTO_O_NINGUNO} from '../../../lib/catalogos';
 import {SelectorRegla} from '../../SelectorRegla';
 import {Fichas,Rueda,Texto,type Opcion} from '../Controles';
 import {elementoDe,formaGratis,grupoBarra,tipoPresupuesto,type TipoPresupuesto} from '../../../lib/combate';
+import {nuevaOrden} from '../../../lib/ordenes-condicionadas';
+import {nuevaContencion} from '../../../lib/contencion';
 import {formula,type Efecto} from '../../../lib/creacion';
 import {Interruptor} from '../Controles';
 import EditorDefensas from './EditorDefensas';
@@ -49,7 +51,7 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
  const patch=(p:Partial<Efecto>)=>operar({op:'fijar',ruta:nodo.ruta,valor:limpio({...e,...p})});
  function cambiarEfecto(v:Efecto['efecto']){
   if(v===e.efecto)return;
-  const p:Partial<Efecto>={efecto:v,vuelo:undefined,tabla_armas:undefined,aprendizaje:undefined,aterrizar:undefined};
+  const p:Partial<Efecto>={efecto:v,vuelo:undefined,tabla_armas:undefined,aprendizaje:undefined,aterrizar:undefined,orden_condicionada:v==='estado'?e.orden_condicionada:undefined};
   if(v==='crear_arma')Object.assign(p,{tablero:undefined,arma_nombre:e.arma_nombre||'Nueva arma',arma_slot:e.arma_slot||'mano_der',duracion:Math.max(1,e.duracion||3)});
   if(v==='desplazamiento')p.tablero={alcance:e.tablero?.alcance||3,forma:'individual',tamano:0,afecta:'todos'};
   if(v==='estado')Object.assign(p,{estado_tipo:'aturdido',estado:e.estado||'Aturdido',duracion:Math.max(1,e.duracion)});
@@ -77,6 +79,14 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
    <Interruptor etiqueta="Sustituye un concepto básico (desarmado o guardia)" valor={!!e.concepto} onChange={v=>patch({concepto:v?e.concepto||structuredClone({...DESARMADO_BASE,nombre:'Mordisco',dano:{...DESARMADO_BASE.dano,cantidad:2,caras:6,tipo_dano:'perforante'},requiere_mano:false}):undefined})}/>
    {e.concepto&&<EditorConcepto valor={e.concepto} onChange={concepto=>patch({concepto})}/>}
    {e.concepto?.id==='desarmado'&&<button type="button" className="yq-boton" onClick={onAnimacion}>Editar animación</button>}
+   <Interruptor etiqueta="Contención irreversible" valor={!!e.contencion} onChange={v=>patch({contencion:v?nuevaContencion():undefined})}/>
+   {e.contencion&&<div className="yq-fila">
+    <label>Umbral de vida (%)<Rueda nombre="umbral-contencion" etiqueta="Umbral de ruptura" valor={e.contencion.umbral_pct} min={1} max={99} onChange={umbral_pct=>patch({contencion:{...e.contencion!,umbral_pct}})}/></label>
+    <label>Dados añadidos por turno<Rueda nombre="contencion-dados" etiqueta="Dados añadidos por turno" valor={e.contencion.dados_por_turno} min={1} max={10} onChange={dados_por_turno=>patch({contencion:{...e.contencion!,dados_por_turno}})}/></label>
+    <label>Caras del dado<Rueda nombre="contencion-caras" etiqueta="Caras del desgaste" valor={e.contencion.caras} valores={CARAS} onChange={caras=>patch({contencion:{...e.contencion!,caras}})}/></label>
+    <Interruptor etiqueta="Esperar la confirmación de muerte del GM" valor={e.contencion.requiere_muerte_confirmada!==false} onChange={requiere_muerte_confirmada=>patch({contencion:{...e.contencion!,requiere_muerte_confirmada}})}/>
+    <p className="yq-nota">La grieta permanece aunque recuperes vida. El GM ve el desgaste y el aviso de encuentro pendiente.</p>
+   </div>}
    {b.tipo==='objeto'&&<>
     <Interruptor etiqueta="El objeto está vivo: tiene su propia vida" valor={!!e.vida_objeto} onChange={v=>patch({vida_objeto:v?e.vida_objeto||{maxima:20}:undefined})}/>
     {e.vida_objeto&&<div className="yq-fila">
@@ -121,7 +131,22 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
     :{rafaga:undefined})}/>
    {e.rafaga&&<p className="yq-nota">{e.cantidad} disparos de 1d{e.caras}{e.modificador?` ${e.modificador>0?'+':'−'} ${Math.abs(e.modificador)}`:''}: cada uno tira para impactar por separado y puede ir al mismo enemigo o a otro. El coste se paga una vez. Tras el primer disparo solo se puede seguir disparando o moverse; los que queden se pierden al terminar el turno.</p>}
   </>}
-  {e.efecto==='estado'&&<p className="yq-nota">Qué estado aplica, cuánto dura y sus bonos se eligen en su nodo «Estado».</p>}
+  {e.efecto==='estado'&&<Interruptor etiqueta="Implantar una orden condicionada" valor={!!e.orden_condicionada} onChange={v=>patch(v?{orden_condicionada:nuevaOrden(),tablero:{forma:'individual',tamano:0,afecta:'enemigos',alcance:8},salvacion:{cd:18,atributo:'salvacion',exito:'anula'}}:{orden_condicionada:undefined})}/>}
+  {e.orden_condicionada&&<div className="yq-fila">
+   <label>Disparador<select value={e.orden_condicionada.disparador} onChange={x=>{const disparador=x.target.value as NonNullable<Efecto['orden_condicionada']>['disparador'];patch({orden_condicionada:{...e.orden_condicionada!,disparador,resultado:disparador==='ataque'?e.orden_condicionada!.resultado:'cancelar'}});}}>
+    <option value="ataque">Ataque a un objetivo</option><option value="tecnica">Uso de otra técnica</option><option value="movimiento">Movimiento voluntario</option>
+   </select></label>
+   <label>Resultado<select value={e.orden_condicionada.resultado} onChange={x=>patch({orden_condicionada:{...e.orden_condicionada!,resultado:x.target.value as NonNullable<Efecto['orden_condicionada']>['resultado']}})}>
+    {e.orden_condicionada.disparador==='ataque'&&<option value="redirigir_aliado">Ataca al aliado alcanzable más cercano</option>}<option value="cancelar">Interrumpe ese intento</option>
+   </select></label>
+   <label>Rondas<Rueda nombre="orden-rondas" etiqueta="Rondas de vigencia" valor={e.orden_condicionada.rondas} min={1} max={10} onChange={rondas=>patch({orden_condicionada:{...e.orden_condicionada!,rondas}})}/></label>
+   <label>Máximo simultáneo<Rueda nombre="orden-max" etiqueta="Órdenes simultáneas" valor={e.orden_condicionada.max_activas} min={1} max={10} onChange={max_activas=>patch({orden_condicionada:{...e.orden_condicionada!,max_activas}})}/></label>
+   <Interruptor etiqueta="Segunda salvación al activarse" valor={!!e.orden_condicionada.resistencia} onChange={v=>patch({orden_condicionada:{...e.orden_condicionada!,resistencia:v?{cd:14,atributo:'salvacion'}:undefined}})}/>
+   {e.orden_condicionada.resistencia&&<label>CD de resistencia<Rueda nombre="orden-resistencia" etiqueta="CD de resistencia" valor={e.orden_condicionada.resistencia.cd} min={1} max={100} onChange={cd=>patch({orden_condicionada:{...e.orden_condicionada!,resistencia:{...e.orden_condicionada!.resistencia!,cd}}})}/></label>}
+   <Interruptor etiqueta="Conservar la orden si termina la fase" valor={!!e.orden_condicionada.persiste_sin_fase} onChange={persiste_sin_fase=>patch({orden_condicionada:{...e.orden_condicionada!,persiste_sin_fase}})}/>
+  </div>}
+  {e.tablero&&<Interruptor etiqueta="Restringir a los afectados por mi dominio activo" valor={!!e.requiere_dominio} onChange={requiere_dominio=>patch({requiere_dominio:requiere_dominio||undefined})}/>}
+  {e.efecto==='estado'&&!e.orden_condicionada&&<p className="yq-nota">Qué estado aplica, cuánto dura y sus bonos se eligen en su nodo «Estado».</p>}
   {elemental&&<Fichas etiqueta="Elemento" opciones={ELEMENTOS} valor={e.elemento_def?undefined:elementoDe(e)} onChange={elemento=>patch({elemento,elemento_def:undefined})} tono="arcano"/>}
   {elemental&&<FichasGrimorioElementos actual={e.elemento_def} onElegir={elemento_def=>patch({elemento:elemento_def.base,elemento_def})}/>}
   {!e.rafaga&&<>

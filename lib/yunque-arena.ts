@@ -170,7 +170,11 @@ function recomponer(c:Combate){
 }
 /** Ni los sacos ni las criaturas invocadas juegan su turno: pasan solos hasta que vuelve a tocarle al portador
  *  (la duración de la invocación sigue contando sus turnos). */
-const pasaSolo=(c:Combate,id:string|null)=>esSaco(id)||!!c.miembros.find(m=>m.id===id)?.invocacion;
+export function actorArena(c:Combate){
+ const actual=c.miembros.find(m=>m.id===c.actual);
+ return actual?.manifestacion?.portador===DOLL?actual.id:DOLL;
+}
+const pasaSolo=(c:Combate,id:string|null)=>esSaco(id)||actorArena(c)!==id&&!!c.miembros.find(m=>m.id===id)?.invocacion;
 function pasarSaco(c:Combate,rng:RNG,activaciones:AparicionVisual[]){
  let n=c;
  for(let i=0;i<2*(SACOS.length+n.miembros.length)+2&&n.fase==='en_curso'&&pasaSolo(n,n.actual);i++){n=siguiente(n,rng);recomponer(n);activaciones.push(...(n.evento_visual?.activaciones||[]));}
@@ -193,7 +197,7 @@ function unPaso(antes:Combate,despues:Combate,visual:Combate,activaciones?:Apari
  * turno termina con «Terminar turno» (`turno`). Solo si el motor ya pasó el turno a un saco, los sacos pasan solos.
  */
 export function usar(c:Combate,accionId:string,objetivo:string=SACO,rng:RNG=dadoSeguro,forzar=false,centro?:Posicion,potenciadores?:Parameters<typeof actuar>[7]):Combate{
- const hecho=actuar(c,DOLL,accionId,objetivo,rng,forzar,centro,potenciadores);
+ const hecho=actuar(c,actorArena(c),accionId,objetivo,rng,forzar,centro,potenciadores);
  recomponer(hecho);
  const activaciones=[...(hecho.evento_visual?.activaciones||[])];
  const n=hecho.fase==='en_curso'&&pasaSolo(hecho,hecho.actual)?pasarSaco(hecho,rng,activaciones):hecho;
@@ -239,12 +243,12 @@ export function alternarPieza(c:Combate,rng:RNG=dadoSeguro):Combate{
 }
 /** Movimiento del portador (el mismo `desplazar` del combate): conserva su acción y su turno. */
 export function mover(c:Combate,p:Posicion):Combate{
- const n=desplazar(c,DOLL,p);
+ const n=desplazar(c,actorArena(c),p);
  return unPaso(c,n,n);
 }
 /** El portador derribado se levanta (gasta la mitad de su movimiento), como en el combate. */
 export function levantar(c:Combate):Combate{
- const n=levantarse(c,DOLL);
+ const n=levantarse(c,actorArena(c));
  return unPaso(c,n,n);
 }
 /** Posiciones de los sacos en orden («saco», «saco-2», «saco-3»): la disposición que se conserva al reiniciar. */

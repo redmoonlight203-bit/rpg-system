@@ -69,7 +69,7 @@ import {
   type Combatiente,
   type Bando,
   type Fuente,
-  bloqueoAccion,bloqueoObjetivoCombate,requiereFichaApuntada,
+  bloqueoAccion,bloqueoObjetivoCombate,requiereFichaApuntada,pagadorDe,definicionContencion,liberarContencion,
   huellaReserva,
   evolucionarEnCombate, prepararEtapaHistorica, politicaHistorica,
 } from "../../../lib/combate";
@@ -86,7 +86,7 @@ import {TableroCombate,BarraCombate,ChipsEstado} from "../../../components/Table
 import {PanelAntorcha,type VistaLuz} from "../../../components/CapaLuz";
 import {HORAS_ENCUENTRO,type HoraEncuentro} from "../../../lib/luz";
 import VentanaInventario from "../../../components/VentanaInventario";
-import {consumiblesBarra,guardarFijados,leerFijados} from "../../../lib/combate-interfaz";
+import {consumiblesBarra,esAccionPropia,guardarFijados,leerFijados} from "../../../lib/combate-interfaz";
 import {Hanko} from "../../../components/ui/Signature";
 import RetratoCombate from "../../../components/RetratoCombate";
 import { retratosCombate } from "../../../lib/retratos-combate";
@@ -396,7 +396,7 @@ export default function CampoCombate() {
       return;
     }
     const efecto=tecnica?.efecto;
-    const propio=elegida==='guardia'||['crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
+    const propio=esAccionPropia(elegida,efecto);
     const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId??(propio?actor.id:esLegendaria||centroExplicito?'':destino),
       centro:centroExplicito||(objetivoId?posicionesTablero(c)[objetivoId]:esLegendaria?undefined:centro)||undefined,forzar,legendaria:esLegendaria};
     const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo),orden.centro);
@@ -406,7 +406,7 @@ export default function CampoCombate() {
     }
     await aplicarAccion(actor,tecnica,orden);
   }
-  const actorParaAcciones=(m:Combatiente)=>({...m,stats:estadisticas(m),ph:phDisponibles(m)});
+  const actorParaAcciones=(m:Combatiente)=>({...m,stats:estadisticas(m),ph:phDisponibles(pagadorDe(c,m))});
   async function aplicarAccion(actor:Combatiente,tecnica:ReturnType<typeof acciones>[number]|undefined,orden:OrdenAccionGM,potenciadores?:EleccionPotenciador[]){
     await ejecutar(async () => {
      try {
@@ -1033,6 +1033,11 @@ export default function CampoCombate() {
   }
   return (
     <main className="battle-theme">
+      {c.miembros.filter(m=>m.contencion||definicionContencion(m)).map(m=><aside key={m.id} className="battle-action" aria-label={`Contención de ${m.nombre}`}>
+        <strong>Contención de {m.nombre}</strong>
+        <p>{m.contencion?.estado==='despertar_pendiente'?'Despertar pendiente de preparar el siguiente encuentro.':m.contencion?.estado==='agrietada'?`Agrietada · próximo desgaste ${(m.contencion.turnos+1)*(m.contencion.def?.dados_por_turno||1)}d${m.contencion.def?.caras||20}.`:m.contencion?.estado==='liberada'?'Liberada.':'Intacta.'}</p>
+        {!m.contencion&&c.fase==='en_curso'&&m.vida>0&&<button type="button" disabled={bloqueado} onClick={async()=>{if(await confirmar({titulo:'Liberar la contención',mensaje:`¿Confirmar la liberación de ${m.nombre} en este encuentro?`,aceptar:'Liberar'}))void ejecutar(()=>guardar(liberarContencion(c,m.id)));}}>Liberar contención</button>}
+      </aside>)}
       {potenciacion&&<MenuPotenciador accion={accionPotenciada||potenciacion.tecnica} ocupado={bloqueado} bloqueo={bloqueoPotenciado}
         onCancelar={()=>setPotenciando(null)} onConfirmar={elecciones=>{
           if(bloqueoPotenciado||!actorPotenciado||!accionPotenciada)return;
@@ -1407,11 +1412,11 @@ export default function CampoCombate() {
             puede={portador.vida>0&&!c.reaccion_pendiente} ocupado={bloqueado}
             onAccion={a=>void ejecutar(()=>guardar(({encender:encenderAntorcha,soltar:soltarAntorcha,recoger:recogerAntorcha})[a](c,portador.id)))}/>}{!!c.dimensiones?.length&&<div role="group" aria-label="Tablero que ves" className="flex flex-wrap gap-2 my-2 text-sm">{[{id:'',nombre:'Campo principal'},...c.dimensiones.map(d=>({id:d.id,nombre:d.nombre}))].map(t=><button key={t.id||'principal'} type="button" className={`px-3 py-1 rounded border ${tableroVista===t.id?'border-violet-400 bg-violet-900/40':'border-neutral-700'}`} aria-pressed={tableroVista===t.id} onClick={()=>setTableroElegido({turno:c.actual,id:t.id})}>{t.nombre}{t.id&&` · ${c.miembros.filter(m=>m.en_dimension===t.id).length} dentro`}</button>)}</div>}
           <TableroCombate luz={luzTablero} niebla={dimensionVista?undefined:campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
-            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} bloqueoHabilidad={bloqueoElegida} bloqueosObjetivo={accionElegida?.bloqueos_objetivo} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo??'',{centro:sel.centro});}}/></>}
+            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} bloqueoHabilidad={bloqueoElegida} bloqueosObjetivo={accionElegida?.bloqueos_objetivo} objetivosExcepcion={accionElegida?.objetivos_excepcion} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo??'',{centro:sel.centro});}}/></>}
           {c.fase==='en_curso'&&actor&&<BarraCombate
             actor={{...actor,capa:capaCombatiente(actor),estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),
               guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},
-              ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}}
+              ph:phDisponibles(pagadorDe(c,actor)),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:{...estadisticas(actor),ph:estadisticas(pagadorDe(c,actor)).ph||0},max_vida:maxVida(actor),imagen_url:fotoDe(actor)}}
             acciones={lista} avisoAccion={error}
             restante={restante||undefined} seleccion={elegida} puede={actor.vida>0} ocupado={bloqueado}
             onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))}
