@@ -96,6 +96,8 @@ import "./combate.css";
 import "./diseno.css";
 import {useDialogo} from "../../../components/Dialogo";
 import MenuReaccion,{EsperandoReaccion} from "../../../components/MenuReaccion";
+import MenuPotenciador from "../../../components/MenuPotenciador";
+import type {EleccionPotenciador} from "../../../lib/rasgos";
 import ControlArtefactoGM,{type ArtefactoGM} from "../../../components/ControlArtefactoGM";
 import {normalizarHuella} from "../../../lib/huellas-combate";
 type Personaje = {
@@ -132,6 +134,7 @@ type Preparado = {
 };
 type RespuestaAccion={id:string;version:number;datos?:Combate;pasos_deshacer?:number;repetida?:boolean;sql_ms?:number};
 type Guardado = { id: string; nombre: string; version: number };
+type OrdenAccionGM={actor:string;accion:string;objetivo:string;centro?:Posicion;forzar:boolean;legendaria:boolean};
 export default function CampoCombate() {
   const {confirmar}=useDialogo();
   const [centro,setCentro]=useState<import("../../../lib/combate").Posicion|null>(null);
@@ -281,6 +284,7 @@ export default function CampoCombate() {
   const [vitales, setVitales] = useState<Record<string, number>>({});
   const [resumen, setResumen] = useState("");
   const [forzar, setForzar] = useState(false);
+  const [potenciando,setPotenciando]=useState<{encuentro:string;version:number;orden:OrdenAccionGM}|null>(null);
   /** Legendaria fuera de turno: el actor temporal y la acción que el GM eligió (el objetivo sale de `destino`). */
   const [legendaria, setLegendaria] = useState<{actor:string;accion:string}|null>(null);
   const [legendariaObjetivo, setLegendariaObjetivo] = useState("");
@@ -374,53 +378,59 @@ export default function CampoCombate() {
     const id=opciones?.accion || elegidaActual;
     const invocacion=listaTurno.find(a=>a.id===id)?.invocacion;
     if(invocacion&&actor){setInvocar({habilidad:invocacion,actorId:actor.id});return;}
-    await actuar(actor, listaTurno, id, objetivoId, opciones);
+    await actuar(actor, listaTurno, id, objetivoId, opciones?.centro);
   }
   /** Legendaria fuera de turno: solo la dispara el botón «Usar legendaria», con su propio objetivo. */
   async function usarLegendaria() {
     const sel = legendariaActual;
     if (!sel || !legendaria) return;
-    await actuar(sel.m, acciones(sel.m), legendaria.accion, legendariaObjetivo || undefined, undefined, () => setLegendaria(null));
+    await actuar(sel.m, sel.acciones, legendaria.accion, legendariaObjetivo || undefined, undefined, true);
   }
-  async function actuar(actor: Combatiente, lista: ReturnType<typeof acciones>, elegida: string, objetivoId?: string, opciones?: {accion?: string; centro?: Posicion}, alExito?: () => void) {
-    const efecto = lista.find((a) => a.id === elegida)?.efecto;
-    if (!elegida) return;
+  async function actuar(actor: Combatiente, lista: ReturnType<typeof acciones>, elegida: string, objetivoId?: string, centroExplicito?: Posicion, esLegendaria=false) {
+    if (!elegida||bloqueado||accionPotenciada) return;
     // Invocar abre su ventana: diseño o confirmación y, al aceptar, se paga.
     if (elegida.startsWith(PREFIJO_INVOCAR)) {
       const h = fuentesInvocacion(actor).find((x) => PREFIJO_INVOCAR + x.id === elegida);
       if (h) setInvocar({habilidad: h, actorId: actor.id});
       return;
     }
+    const tecnica=lista.find(a=>a.id===elegida);
+    const efecto=tecnica?.efecto;
+    const propio=elegida==='guardia'||['crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
+    const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId||(propio?actor.id:esLegendaria?'':destino),
+      centro:centroExplicito||(objetivoId?posicionesTablero(c)[objetivoId]:esLegendaria?undefined:centro)||undefined,forzar,legendaria:esLegendaria};
+    if(!actor.rafaga&&tecnica?.potenciadores?.length){setPotenciando({encuentro:id,version,orden});return;}
+    await aplicarAccion(actor,tecnica,orden);
+  }
+  async function aplicarAccion(actor:Combatiente,tecnica:ReturnType<typeof acciones>[number]|undefined,orden:OrdenAccionGM,potenciadores?:EleccionPotenciador[]){
     await ejecutar(async () => {
      try {
       const dados: TiradaVisual[] = [];
       const next = actuarConReacciones(
         c,
-        actor.id,
-        elegida,
-        objetivoId || (elegida === "guardia" || ["crear_arma","transformacion"].includes(efecto?.efecto||"")||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir' ? actor.id : alExito ? "" : destino),
+        orden.actor,
+        orden.accion,
+        orden.objetivo,
         (caras, motivo) => {
           const valor = dadoSeguro(caras);
           dados.push({ caras, valor, motivo });
           return valor;
         },
-        forzar,
-        opciones?.centro||(objetivoId?posicionesTablero(c)[objetivoId]:alExito?null:centro)||undefined,
+        orden.forzar,
+        orden.centro,
+        potenciadores,
       );
-      next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),nombre:actor.nombre,accion:lista.find(a=>a.id===elegida)?.nombre,dados,resultado:next.resultado,
+      next.evento_visual={...(next.evento_visual?.id!==c.evento_visual?.id?next.evento_visual:undefined),id:crypto.randomUUID(),nombre:actor.nombre,accion:tecnica?.nombre,dados,resultado:next.resultado,
         // La animación sale del esqueleto del arma o del concepto (el nombre solo para datos antiguos).
-        arma_visual:esqueletoDeAccion(actor,lista.find(a=>a.id===elegida),elegida),esqueleto:esqueletoVisual(lista.find(a=>a.id===elegida)?.efecto)};
+        arma_visual:esqueletoDeAccion(actor,tecnica,orden.accion),esqueleto:esqueletoVisual(tecnica?.efecto)};
       await guardar(next);
       if (dados.length)
         setRoll({ id: crypto.randomUUID(), nombre: actor.nombre, dados });
       if (next.resultado)
         setFlotante({ texto: next.resultado, id: crypto.randomUUID() });
       setResumen(next.registro.slice(0, 4).reverse().join(" "));
-      alExito?.();
-     } catch (e) {
-      // Una legendaria fallida no queda armada para el siguiente clic.
-      if (alExito) setLegendaria(null);
-      throw e;
+     } finally {
+      if (orden.legendaria) setLegendaria(null);
      }
     });
   }
@@ -739,6 +749,10 @@ export default function CampoCombate() {
       : "";
   const elegidaActual = elegida;
   const listaTurno = lista;
+  const potenciacion=potenciando?.encuentro===id&&potenciando.version===version&&c.fase==='en_curso'?potenciando.orden:null;
+  const actorPotenciado=potenciacion?.legendaria?legendariaActual?.m:actor;
+  const accionPotenciada=potenciacion&&actorPotenciado?.id===potenciacion.actor
+    ?(potenciacion.legendaria?legendariaActual?.acciones:lista)?.find(a=>a.id===potenciacion.accion):undefined;
   // Consumibles de la mochila del actor en la barra (fijados por quien dirige el turno, solo en este navegador).
   const presupuestos=useMemo(()=>presupuestoEncuentro(c.miembros,catalogo),[c.miembros,catalogo]);
   const [fijados,setFijados]=useState<string[]>([]);
@@ -780,7 +794,7 @@ export default function CampoCombate() {
   const opciones = [...lista, { id: "guardia", nombre: "Guardia", efecto: null, enfriamiento: 0, regla: undefined }];
   useEffect(() => {
     const atajo = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || ocupado || biblioteca || pendiente || !actor || c.fase !== "en_curso") return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || ocupado || biblioteca || pendiente || accionPotenciada || !actor || c.fase !== "en_curso") return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input,select,textarea,button,summary"))) return;
       const index = "qwer".indexOf(event.key.toLowerCase());
@@ -793,7 +807,7 @@ export default function CampoCombate() {
     };
     window.addEventListener("keydown", atajo);
     return () => window.removeEventListener("keydown", atajo);
-  }, [actor, lista, opciones, ocupado, biblioteca, pendiente, c.fase, forzar, restante]);
+  }, [actor, lista, opciones, ocupado, biblioteca, pendiente, accionPotenciada, c.fase, forzar, restante]);
   function tarjeta(m: Combatiente) {
     const s = estadisticas(m);
     return (
@@ -1012,6 +1026,11 @@ export default function CampoCombate() {
   }
   return (
     <main className="battle-theme">
+      {potenciacion&&actorPotenciado&&accionPotenciada&&<MenuPotenciador accion={accionPotenciada} ocupado={bloqueado}
+        onCancelar={()=>setPotenciando(null)} onConfirmar={elecciones=>{
+          setPotenciando(null);
+          void aplicarAccion(actorPotenciado,accionPotenciada,potenciacion,elecciones);
+        }}/>}
       {oferta&&(decideGM
        ?<MenuReaccion oferta={oferta} ocupado={ocupado||segura.pendiente} onDecidir={si=>void ejecutar(()=>guardar(responderReaccion(c,oferta.defensor,si)))}/>
        :<EsperandoReaccion nombre={oferta.nombre}/>)}

@@ -2225,7 +2225,10 @@ function potenciar(e, rasgos, elecciones) {
         throw Error(`Una técnica combina como máximo ${MAX_COMPONENTES} componentes.`);
     return { efecto: { ...e, componentes: comps }, coste, estados, capas };
 }
-const sigla = (nombre) => nombre.split(/\s+/).filter(p => p.length > 2).map(p => p[0].toUpperCase()).join('') || nombre.slice(0, 3);
+function sigla(nombre) {
+    const explicita = nombre.match(/\(([A-ZÁÉÍÓÚÜÑ0-9]{1,6})\)\s*$/)?.[1];
+    return explicita || nombre.split(/\s+/).filter(p => p.length > 2).map(p => p[0].toUpperCase()).join('') || nombre.slice(0, 3);
+}
 const formula = (c) => `${c.cantidad}d${c.caras} ${NOMBRE_ELEMENTO[c.elemento] || c.elemento}`;
 /** «Bola de fuego 2d6 fuego + 2d6 electricidad por 2 CB». */
 function describirPotenciado(nombre, e, coste) {
