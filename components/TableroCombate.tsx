@@ -72,6 +72,21 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    return nuevas;
   });
  },[celdasVisibles,mapa?.celdas]);
+ // El dibujo de un mapa pintado llega solo para lo que se ve: se recuerda lo ya explorado.
+ const [escenaVista,setEscenaVista]=useState<{id:string;suelos:Record<string,string>;piezas:Record<string,unknown>}|null>(null);
+ useEffect(()=>{
+  const e=mapa?.procedural?.escena;
+  if(!celdasVisibles||!e||!mapa)return;
+  setEscenaVista(previa=>{
+   const base=previa?.id===mapa.id?previa:{id:mapa.id,suelos:{},piezas:{}};
+   return {id:mapa.id,suelos:{...base.suelos,...e.suelos},piezas:{...base.piezas,...Object.fromEntries(e.piezas.map(x=>[x.id,x]))}};
+  });
+ },[celdasVisibles,mapa]);
+ const mapaFondo=useMemo(()=>{
+  const e=mapa?.procedural?.escena;
+  if(!mapa||!e||!celdasVisibles||escenaVista?.id!==mapa.id)return mapa;
+  return {...mapa,procedural:{...mapa.procedural!,escena:{...e,suelos:{...escenaVista.suelos,...e.suelos} as typeof e.suelos,piezas:Object.values({...escenaVista.piezas,...Object.fromEntries(e.piezas.map(x=>[x.id,x]))}) as typeof e.piezas}}};
+ },[mapa,celdasVisibles,escenaVista]);
  const [vistaCompleta,setVistaCompleta]=useState(true);
  const ventanaMapa=useRef<HTMLDivElement>(null);
  const posicionAmpliada=useRef({left:0,top:0});
@@ -260,7 +275,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    const r=e.currentTarget.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*columnas),y=Math.floor((e.clientY-r.top)/r.height*filas);
    if(x>=0&&y>=0&&x<columnas&&y<filas&&(cursor?.x!==x||cursor?.y!==y))setCursor({x,y});
   }} className={`tactical-board ${vistaCompleta?'arena-vista-completa':''} ${mapa?.procedural?'has-procedural-map':''}`}>
-   {mapa?.procedural&&<FondoMapaProcedural mapa={mapa} techos={mostrarTechos} piso={pisoVista}/>}
+   {mapa?.procedural&&<FondoMapaProcedural mapa={mapaFondo!} techos={mostrarTechos} piso={pisoVista}/>}
    {ocular&&turnoPropio&&ocular.visiones[0].apariencia.velo>0&&<div className="ocular-velo" aria-hidden="true"/>}
    <CapaNubes zonas={zonasVisibles} columnas={columnas} filas={filas}/>
    <CapaLuz luz={luz} columnas={columnas} filas={filas}/>

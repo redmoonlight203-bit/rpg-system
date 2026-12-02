@@ -9747,11 +9747,36 @@ export function configurarMapa(c, mapa) {
         m.posicion = ps[m.id];
     return n;
 }
+const transparentesPorMapa = new WeakMap();
+/** Casillas que impiden el paso pero no la vista: el abismo de los mapas pintados (se ve y se dispara por encima). */
+function casillasTransparentes(mapa) {
+    let r = transparentesPorMapa.get(mapa);
+    if (r)
+        return r;
+    r = new Set();
+    const e = mapa.procedural?.escena;
+    if (e) {
+        const cubiertas = new Set();
+        for (const p of e.piezas || [])
+            for (let y = p.y; y < p.y + p.alto; y++)
+                for (let x = p.x; x < p.x + p.ancho; x++)
+                    cubiertas.add(`${x},${y}`);
+        for (let y = 0; y < mapa.filas; y++)
+            for (let x = 0; x < mapa.columnas; x++) {
+                const k = `${x},${y}`;
+                if ((e.suelos?.[k] || e.sueloBase) === 'abismo' && !cubiertas.has(k) && e.tactico?.[k] !== 'muro')
+                    r.add(k);
+            }
+    }
+    transparentesPorMapa.set(mapa, r);
+    return r;
+}
 export function lineaVisible(a, b, mapa, verMuro = false) {
     if (!mapa)
         return true;
     const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
-    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro' || !!mapa.ciegas?.[`${x},${y}`];
+    const transparentes = casillasTransparentes(mapa);
+    const muro = (x, y) => mapa.celdas[`${x},${y}`] === 'muro' && !transparentes.has(`${x},${y}`) || !!mapa.ciegas?.[`${x},${y}`];
     let { x, y } = a, ix = 0, iy = 0;
     while (ix < dx || iy < dy) {
         const cruce = (1 + 2 * ix) * dy - (1 + 2 * iy) * dx;
@@ -9904,7 +9929,7 @@ function percepcion(c, observadores, luz) {
         const alcance360 = Math.max(-1, ...visiones.filter(v => v.omnidireccional).map(v => v.alcance || Infinity));
         const alcance = Math.max(alcanceNormal, ...visiones.map(v => v.alcance || Infinity));
         const atraviesa = Math.max(-1, ...visiones.filter(v => v.atraviesa_muros).map(v => v.alcance || Infinity));
-        const oscuridad = luz ? visionOscuridad(m) : 0, lejos = luz ? alcance * 2 : alcance;
+        const oscuridad = luz ? visionOscuridad(m) : 0, lejos = luz ? Infinity : alcance;
         for (let y = 0; y < dimensiones.filas; y++)
             for (let x = 0; x < dimensiones.columnas; x++) {
                 const p = { x, y }, clave = claveHuella(p);
@@ -9914,8 +9939,9 @@ function percepcion(c, observadores, luz) {
                     const distancia = distanciaCasillas(origen, p);
                     if (distancia > lejos || !(distancia <= alcance360 || enCono(origen, p, rumbo)) || !(distancia <= atraviesa || lineaVisible(origen, p, c.mapa, true)))
                         continue;
-                    // Lo iluminado por una fuente se distingue desde el doble de lejos: la antorcha delata a quien la lleva.
-                    let nivel = !luz ? (distancia <= alcance ? 2 : 0) : distancia <= alcance ? nivelPara(luz, clave, distancia, oscuridad) : luz.nivel.get(clave) === 2 && !luz.oscuras.has(clave) ? 2 : 0;
+                    // Con iluminación manda la luz: lo bien iluminado (de día al aire libre, junto a una antorcha) se ve a
+                    // cualquier distancia dentro del cono; el alcance de la mirada solo limita la penumbra y la oscuridad.
+                    let nivel = !luz ? (distancia <= alcance ? 2 : 0) : distancia <= alcance ? nivelPara(luz, clave, distancia, oscuridad) : nivelPara(luz, clave, distancia, 0) === 2 ? 2 : 0;
                     // A quien está pegado a ti lo sientes aunque no haya luz: al menos una silueta.
                     if (luz && distancia <= 1 && !nivel)
                         nivel = 1;
@@ -9981,8 +10007,21 @@ export function focosDeLuz(c) { return contextoLuz(c)?.focos || []; }
 export function mapaVisible(mapa, casillas) {
     if (!mapa)
         return undefined;
-    return { id: mapa.id, nombre: mapa.nombre, version: mapa.version, columnas: mapa.columnas, filas: mapa.filas,
+    const visible = { id: mapa.id, nombre: mapa.nombre, version: mapa.version, columnas: mapa.columnas, filas: mapa.filas,
         celdas: Object.fromEntries(Object.entries(mapa.celdas).filter(([clave]) => casillas.has(clave))) };
+    // Mapas pintados: solo el dibujo de lo que se ve, sin semilla ni el resto de la escena.
+    const p = mapa.procedural, e = p?.escena;
+    if (p && e) {
+        const toca = (x, y, ancho, alto) => { for (let yy = y; yy < y + alto; yy++)
+            for (let xx = x; xx < x + ancho; xx++)
+                if (casillas.has(`${xx},${yy}`))
+                    return true; return false; };
+        visible.procedural = { schemaVersion: p.schemaVersion, generatorVersion: p.generatorVersion, semilla: '', perfil: p.perfil, densidad: 0, protegidas: [],
+            escena: { bioma: e.bioma, sueloBase: e.sueloBase, ...(e.tejado !== undefined ? { tejado: e.tejado } : {}),
+                suelos: Object.fromEntries(Object.entries(e.suelos || {}).filter(([k]) => casillas.has(k))),
+                piezas: (e.piezas || []).filter(x => toca(x.x, x.y, x.ancho, x.alto)) } };
+    }
+    return visible;
 }
 /** El evento se muestra íntegro si ocurre a la vista. El jugador siempre conserva los resultados de sus dados. */
 export function eventoConNiebla(evento, casillas, fichas, propias) {
