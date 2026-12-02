@@ -92,6 +92,40 @@ test('v4: pisos y edición distinguen agua, hielo, muelles y lava',()=>{
  }
 });
 
+test('v4: castillos e interiores conservan salas, decoración y accesos en un archivo',()=>{
+ const rasgos={
+  castillo_japones:{piezas:['torii','muralla','torre','shoji','tejado'],suelos:['tatami','grava_zen']},
+  castillo_medieval:{piezas:['porton','muralla','torre','trono','tejado'],suelos:['alfombra','sillar']},
+  fortaleza_arcana:{piezas:['porton','muralla','torre','altar','vitral','tejado'],suelos:['abismo','bloque','marmol']},
+  residencia_japonesa:{piezas:['shoji','lucerna','futon','mesa_baja','tejado'],suelos:['tatami','madera','grava_zen']},
+  salon_medieval:{piezas:['trono','mesa_larga','estandarte','tejado'],suelos:['sillar','alfombra']},
+  taberna_medieval:{piezas:['chimenea','mostrador','barril','mesa_larga','cama','tejado'],suelos:['parquet']},
+  biblioteca_arcana:{piezas:['estanteria','runa','cristal','tejado'],suelos:['parquet','marmol']},
+  templo_fantasia:{piezas:['vitral','altar','runa','columna','tejado'],suelos:['sillar','marmol']},
+ };
+ for(const [bioma,{piezas,suelos}] of Object.entries(rasgos)){
+  const op={semilla:'arquitectura',bioma,densidad:.7};
+  const m=v4.generarMapaV4(base(20,18),op), e=m.procedural.escena;
+  for(const pieza of piezas) assert.ok(e.piezas.some(p=>p.pieza===pieza),`${bioma}: ${pieza}`);
+  for(const suelo of suelos) assert.ok([e.sueloBase,...Object.values(e.suelos)].includes(suelo),`${bioma}: ${suelo}`);
+  const json=JSON.stringify(m);
+  assert.equal(JSON.stringify(leerArchivoMapa(json)),json);
+  assert.equal(JSON.stringify(v4.generarMapaV4(base(20,18),op)),json);
+  const patio=Object.entries(e.suelos).filter(([,s])=>s==='grava_zen');
+  if(bioma==='residencia_japonesa'){
+   const techadas=new Set(e.piezas.filter(p=>p.pieza==='tejado').flatMap(v4.huellaPieza));
+   assert.ok(patio.every(([k])=>!techadas.has(k)),'el patio de la residencia queda a cielo abierto');
+  }
+  const entrada=e.piezas.find(p=>p.pieza==='torii'||p.pieza==='porton');
+  if(entrada) for(const k of v4.huellaPieza(entrada)) assert.equal(m.celdas[k],undefined,`${bioma}: portón practicable`);
+  for(const [w,h] of [[8,8],[8,24],[24,8],[12,17],[24,24]]) for(const densidad of [0,1]){
+   const mapa=v4.generarMapaV4(base(w,h),{...op,semilla:`plano-${w}-${h}`,densidad});
+   assert.equal(validarMapa(mapa).length,0,`${bioma}: ${w}×${h}`);
+   assert.ok(w*h-Object.values(mapa.celdas).filter(t=>t==='muro').length>=12);
+  }
+ }
+});
+
 test('v4: celdas tácticas derivadas de suelos y piezas',()=>{
  const e={bioma:'pradera',sueloBase:'hierba',suelos:{'1,1':'agua','2,2':'abismo'},piezas:[{id:'a',pieza:'arbusto',x:3,y:3,ancho:1,alto:1},{id:'b',pieza:'penasco',x:5,y:5,ancho:2,alto:2},{id:'c',pieza:'pinchos',x:1,y:1,ancho:1,alto:1}],tactico:{'0,0':'cobertura','2,2':'suelo'}};
  const c=v4.derivarCeldas(e,8,8);

@@ -10,19 +10,24 @@
  */
 import type { MapaCombate, Terreno } from './combate';
 import { azarEstable, validarMapa } from './mapas-topologia';
+import { ARQUITECTURA_V4, esArquitecturaV4, generarArquitecturaV4, type ArquitecturaV4 } from './mapas-arquitectura';
 
 export const VERSION_V4 = '4.0.0' as const;
 export type CiudadRegional = 'ciudad_nevada' | 'ciudad_desertica' | 'puerto' | 'ciudad_subterranea' | 'ciudad_infernal';
-export type BiomaV4 = 'pradera' | 'nieve' | 'desierto' | 'mar' | 'mazmorra' | 'infierno' | 'ciudad' | CiudadRegional | 'vacio' | 'cielo' | 'caverna';
+export type BiomaV4 = 'pradera' | 'nieve' | 'desierto' | 'mar' | 'mazmorra' | 'infierno' | 'ciudad' | CiudadRegional | ArquitecturaV4 | 'vacio' | 'cielo' | 'caverna';
 export const BIOMAS_V4: BiomaV4[] = [
     'pradera', 'nieve', 'desierto', 'mar', 'mazmorra', 'infierno',
     'ciudad', 'ciudad_nevada', 'ciudad_desertica', 'puerto', 'ciudad_subterranea', 'ciudad_infernal', 'vacio',
+    ...Object.keys(ARQUITECTURA_V4) as ArquitecturaV4[],
 ];
 export const BIOMAS_DIMENSION_V4: BiomaV4[] = ['vacio', ...BIOMAS_V4.filter(bioma => bioma !== 'vacio')];
 export const NOMBRE_BIOMA: Record<BiomaV4, string> = {
     pradera: 'Pradera', nieve: 'Nieve', desierto: 'Desierto', mar: 'Mar y costa', mazmorra: 'Mazmorra', infierno: 'Infierno',
     ciudad: 'Ciudad templada', ciudad_nevada: 'Ciudad nevada', ciudad_desertica: 'Ciudad del desierto',
     puerto: 'Ciudad portuaria', ciudad_subterranea: 'Ciudad subterránea', ciudad_infernal: 'Ciudad infernal',
+    castillo_japones: 'Castillo japonés', castillo_medieval: 'Castillo europeo medieval', fortaleza_arcana: 'Fortaleza flotante',
+    residencia_japonesa: 'Residencia japonesa', salon_medieval: 'Gran salón medieval', taberna_medieval: 'Taberna medieval',
+    biblioteca_arcana: 'Biblioteca arcana', templo_fantasia: 'Templo de fantasía',
     vacio: 'Vacío dimensional', cielo: 'Cielo', caverna: 'Caverna',
 };
 export function esBiomaV4(valor: unknown): valor is BiomaV4 {
@@ -30,7 +35,8 @@ export function esBiomaV4(valor: unknown): valor is BiomaV4 {
 }
 
 export type SueloV4 = 'hierba' | 'hierba_alta' | 'tierra' | 'camino' | 'arena' | 'agua' | 'agua_profunda' | 'adoquin' | 'losa' | 'madera' | 'roca' | 'bloque' | 'abismo' | 'nube' | 'cielo'
-    | 'nieve' | 'hielo' | 'duna' | 'arenisca' | 'muelle' | 'mosaico' | 'ceniza' | 'basalto' | 'lava';
+    | 'nieve' | 'hielo' | 'duna' | 'arenisca' | 'muelle' | 'mosaico' | 'ceniza' | 'basalto' | 'lava'
+    | 'tatami' | 'grava_zen' | 'parquet' | 'alfombra' | 'marmol' | 'sillar';
 /** Comportamiento táctico propio del suelo (sin piezas encima). */
 export const SUELO_INFO: Record<SueloV4, { nombre: string; rol?: Terreno }> = {
     hierba: { nombre: 'Hierba' }, hierba_alta: { nombre: 'Hierba alta' }, tierra: { nombre: 'Tierra' }, camino: { nombre: 'Camino' },
@@ -41,11 +47,15 @@ export const SUELO_INFO: Record<SueloV4, { nombre: string; rol?: Terreno }> = {
     duna: { nombre: 'Duna', rol: 'dificil' }, arenisca: { nombre: 'Losas de arenisca' },
     muelle: { nombre: 'Entablado de muelle' }, mosaico: { nombre: 'Mosaico tallado' },
     ceniza: { nombre: 'Ceniza volcánica' }, basalto: { nombre: 'Basalto' }, lava: { nombre: 'Lava', rol: 'peligro' },
+    tatami: { nombre: 'Tatami' }, grava_zen: { nombre: 'Grava rastrillada' }, parquet: { nombre: 'Parqué de espiga' },
+    alfombra: { nombre: 'Alfombra bordada' }, marmol: { nombre: 'Mármol veteado' }, sillar: { nombre: 'Sillería' },
 };
 export const SUELOS_V4 = Object.keys(SUELO_INFO) as SueloV4[];
 
 export type PiezaV4 = 'arbol' | 'pino' | 'arbusto' | 'roca' | 'penasco' | 'flores' | 'muro' | 'columna' | 'barril' | 'caja' | 'estatua' | 'fuente' | 'pozo' | 'valla' | 'antorcha' | 'escombros' | 'pinchos' | 'puesto' | 'tejado' | 'farol' | 'cristal' | 'cofre' | 'cubo'
-    | 'pino_nevado' | 'palmera' | 'cactus' | 'coral' | 'estalagmita' | 'obelisco' | 'runa' | 'espolon' | 'noray' | 'bote';
+    | 'pino_nevado' | 'palmera' | 'cactus' | 'coral' | 'estalagmita' | 'obelisco' | 'runa' | 'espolon' | 'noray' | 'bote'
+    | 'muralla' | 'torre' | 'shoji' | 'porton' | 'torii' | 'vitral' | 'cerezo' | 'futon' | 'mesa_baja' | 'mesa_larga'
+    | 'mostrador' | 'chimenea' | 'estandarte' | 'armadura' | 'trono' | 'estanteria' | 'altar' | 'lucerna' | 'cama';
 export type InfoPieza = { nombre: string; rol?: Terreno; ancho: number; alto: number; capa: 'objetos' | 'techos'; conecta?: boolean };
 export const PIEZAS_V4: Record<PiezaV4, InfoPieza> = {
     arbol: { nombre: 'Árbol', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
@@ -81,6 +91,25 @@ export const PIEZAS_V4: Record<PiezaV4, InfoPieza> = {
     espolon: { nombre: 'Espolón de obsidiana', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
     noray: { nombre: 'Noray con amarras', ancho: 1, alto: 1, capa: 'objetos' },
     bote: { nombre: 'Bote de remos', ancho: 1, alto: 2, capa: 'objetos' },
+    muralla: { nombre: 'Muralla almenada', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos', conecta: true },
+    torre: { nombre: 'Torre de esquina', rol: 'muro', ancho: 2, alto: 2, capa: 'objetos' },
+    shoji: { nombre: 'Panel shōji', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos', conecta: true },
+    porton: { nombre: 'Portón abierto', ancho: 2, alto: 1, capa: 'objetos' },
+    torii: { nombre: 'Arco torii', ancho: 2, alto: 1, capa: 'objetos' },
+    vitral: { nombre: 'Ventana de vitral', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos', conecta: true },
+    cerezo: { nombre: 'Cerezo en flor', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    futon: { nombre: 'Futón', rol: 'dificil', ancho: 1, alto: 1, capa: 'objetos' },
+    mesa_baja: { nombre: 'Mesa baja', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    mesa_larga: { nombre: 'Mesa de banquete', rol: 'cobertura', ancho: 1, alto: 2, capa: 'objetos' },
+    mostrador: { nombre: 'Mostrador', rol: 'cobertura', ancho: 2, alto: 1, capa: 'objetos' },
+    chimenea: { nombre: 'Chimenea de piedra', rol: 'muro', ancho: 2, alto: 1, capa: 'objetos' },
+    estandarte: { nombre: 'Estandarte bordado', ancho: 1, alto: 1, capa: 'objetos' },
+    armadura: { nombre: 'Armadura en pedestal', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    trono: { nombre: 'Trono', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    estanteria: { nombre: 'Estantería con libros', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    altar: { nombre: 'Altar tallado', rol: 'cobertura', ancho: 2, alto: 1, capa: 'objetos' },
+    lucerna: { nombre: 'Linterna de piedra', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    cama: { nombre: 'Cama con cabecero', rol: 'dificil', ancho: 1, alto: 1, capa: 'objetos' },
 };
 export const PIEZAS_LISTA = Object.keys(PIEZAS_V4) as PiezaV4[];
 
@@ -128,7 +157,7 @@ export function ruido(semilla: string, escala: number) {
 }
 
 /** Generador común: ofrece utilidades y garantiza conectividad al colocar piezas que bloquean. */
-class Lienzo {
+export class Lienzo {
     suelos: Record<string, SueloV4> = {};
     piezas: PiezaColocada[] = [];
     ocupadas = new Map<string, PiezaColocada>();
@@ -574,7 +603,7 @@ function caverna(l: Lienzo, semilla: string, densidad: number) {
     for (const k of vistos) { const [x, y] = k.split(',').map(Number); if (l.azar() < densidad * .06) l.poner('roca', x, y, { variante: l.entero(0, 2) }); }
 }
 
-const BASE_BIOMA: Record<BiomaV4, SueloV4> = {
+const BASE_BIOMA: Record<Exclude<BiomaV4, ArquitecturaV4>, SueloV4> = {
     pradera: 'hierba', nieve: 'nieve', desierto: 'arena', mar: 'hierba', mazmorra: 'roca', infierno: 'ceniza',
     ciudad: 'adoquin', ciudad_nevada: 'nieve', ciudad_desertica: 'arena', puerto: 'arena',
     ciudad_subterranea: 'basalto', ciudad_infernal: 'ceniza', vacio: 'abismo', cielo: 'cielo', caverna: 'roca',
@@ -585,7 +614,8 @@ export function generarEscenaV4(w: number, h: number, op: OpcionesV4, previa?: E
     if (!Number.isInteger(w) || !Number.isInteger(h) || w < 8 || h < 8 || w > 24 || h > 24 || !esBiomaV4(op.bioma) || !Number.isFinite(op.densidad) || op.densidad < 0 || op.densidad > 1 || op.semilla.length > 120)
         throw Error('Configuración de generación inválida.');
     const protegidas = new Set(op.protegidas || []);
-    const l = new Lienzo(w, h, BASE_BIOMA[op.bioma], azarEstable(`v4:${op.bioma}:${op.semilla}`), protegidas);
+    const base = esArquitecturaV4(op.bioma) ? ARQUITECTURA_V4[op.bioma].base : BASE_BIOMA[op.bioma];
+    const l = new Lienzo(w, h, base, azarEstable(`v4:${op.bioma}:${op.semilla}`), protegidas);
     // Las casillas protegidas conservan su suelo y sus piezas completas de la escena previa.
     if (previa && protegidas.size) {
         for (const k of protegidas) { const s = previa.suelos[k] || previa.sueloBase; if (s !== l.base) l.suelos[k] = s; }
@@ -601,6 +631,7 @@ export function generarEscenaV4(w: number, h: number, op: OpcionesV4, previa?: E
     else if (op.bioma === 'vacio') vacio(l, op.densidad);
     else if (op.bioma === 'cielo') cielo(l, op.semilla, op.densidad);
     else if (op.bioma === 'caverna') caverna(l, op.semilla, op.densidad);
+    else if (esArquitecturaV4(op.bioma)) generarArquitecturaV4(l, op.bioma, op.densidad);
     else ciudadRegional(l, op.semilla, op.densidad, op.bioma);
     const escena: EscenaV4 = { ...l.escena(), bioma: op.bioma, ...(previa?.tactico ? { tactico: Object.fromEntries(Object.entries(previa.tactico).filter(([k]) => protegidas.has(k))) } : {}) };
     // Red de seguridad: si algo quedó aislado (p. ej. por protecciones), se abre lo que bloquea.
