@@ -14,6 +14,7 @@ export type ConceptoDesarmado={id:'desarmado';nombre:string;
  coste:{ph:number;fatiga:number};
  /** Esqueleto de la animación (puños por defecto; mordisco, garras… usan el suyo). */
  animacion:string;
+ vfx?:import('./vfx').ConfiguracionVFX;
  /** Si es false, no necesita una mano libre (mordisco, coletazo). */
  requiere_mano?:boolean;
  /** Estado que aplica al impactar (sangrado, veneno…), creado con primitivas. */

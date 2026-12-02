@@ -1,3 +1,4 @@
+import {PLANTILLAS_MATRIARCA} from './yunque-plantillas-matriarca';
 import {PLANTILLAS_REI_GAN} from './yunque-plantillas-rei-gan';
 import type {NivelesCreacion} from './niveles-creaciones';
 import type {RequisitosUso} from './combate';
@@ -81,6 +82,7 @@ const MOVIMIENTO:Plantilla[]=[
 export const PLANTILLAS:Plantilla[]=[
  ...OJOS,
  ...PLANTILLAS_REI_GAN,
+ ...PLANTILLAS_MATRIARCA,
  // 01 · Fuego de luz: el fuego deja una quemadura que arde cada turno hasta superar una salvación CD 12.
  {id:'golpe-quemadura',version:1,nombre:'Golpe con quemadura',descripcion:'Golpe de fuego que deja una quemadura persistente',icono:'fuego',para:'habilidad',
   fragmentos:[accion('fuego-de-luz',{nombre:'Fuego de luz',cantidad:1,caras:8,elemento:'fuego',naturaleza:'magica',coste_ph:2,tipo_dano:'fuego',

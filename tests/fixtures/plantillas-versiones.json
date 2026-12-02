@@ -94,5 +94,33 @@
  "cuatro-clavos-bioelectricos": {
   "version": 2,
   "huella": "fc4e1292f1089fa8ec6d1691eb502d697de44adcee5840f072f63e05acf58f75"
+ },
+ "palma-de-seda": {
+  "version": 1,
+  "huella": "db755552ce79855ff37752286621db7fbdde9de2f1ccc679b00e5c70a244e613"
+ },
+ "tsukikage": {
+  "version": 1,
+  "huella": "5cfbf7c479a6f5dd922db1adeed00da410402f65f28f29e4d7409ec31412d120"
+ },
+ "flor-negra": {
+  "version": 1,
+  "huella": "c42756746722282399a9408f29a020027c551100cac970a8acee490cb077be6d"
+ },
+ "conduccion-violeta": {
+  "version": 1,
+  "huella": "a9f004894359783976d971bc9fd74de8d08c4de0207fedf100e8793868386df8"
+ },
+ "contencion-irreversible": {
+  "version": 1,
+  "huella": "630f5a26dcf295399a3ef19c37ccc36731efd9c2b4e90a1e8cb038070572471a"
+ },
+ "orden-condicionada": {
+  "version": 1,
+  "huella": "fd5de7ad738fe747db3813593105779d1eab98a8fe6a0c6c520e402e1b467927"
+ },
+ "esclavitud-laboratorio": {
+  "version": 1,
+  "huella": "fe0d9027b00811af1645d0c619ec24acad03465d22449dcd330310bfe19a476c"
  }
 }
