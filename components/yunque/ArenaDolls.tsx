@@ -15,7 +15,7 @@ import type {TiradaVisual} from '../AnimacionDados';
 import {crearArena,usar,golpeame,turno,mover,levantar,agregarSaco,quitarSaco,alternarPieza,piezaEquipada,nombrePieza,colocar,sacosDe,activados,esSaco,SACOS,DOLL_BASE,SACO_BASE,pasoConReacciones,pasoInvocacion,
  type PausaArena,type AjustesDoll,type ContextoArena,type Golpe} from '../../lib/yunque-arena';
 import {capaCombatiente,estadosVisibles,recursosVisibles,vistaOcular,acciones,deshacer,reaccionesDe,estadisticas,maxVida,dadoSeguro,posicionesTablero,dimensionesTablero,casillasAlcanzables,movimientoRestante,phDisponibles,
- accionUsableAhora,presupuestoRestante,huellaReserva,accionesEnCombate,type Fuente,type Accion,type Combate,type OfertaReaccion,type Posicion,type RNG} from '../../lib/combate';
+ bloqueoAccion,bloqueoObjetivoCombate,presupuestoRestante,huellaReserva,accionesEnCombate,type Fuente,type Accion,type Combate,type OfertaReaccion,type Posicion,type RNG} from '../../lib/combate';
 import {huellaDe} from '../../lib/huellas-combate';
 import MenuReaccion,{ListaReacciones} from '../MenuReaccion';
 import MenuPotenciador from '../MenuPotenciador';
@@ -175,7 +175,9 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   },[]);
  },[c,portador,propias]);
  const elegida=lista.some(a=>a.id===accion)||accion==='guardia'?accion:lista[0]?.id||'ataque';
- const efecto=lista.find(a=>a.id===elegida)?.efecto;
+ const accionElegida=lista.find(a=>a.id===elegida);
+ const efecto=accionElegida?.efecto;
+ const bloqueoElegida=c&&portador&&accionElegida?bloqueoAccion(accionElegida,{...portador,ph:phDisponibles(portador),stats:estadisticas(portador)},c.actual===DOLL,presupuestoRestante(c,portador),forzar):undefined;
  const destino=c?.miembros.some(m=>m.id===objetivo)?objetivo:'';
  const imagenDoll=b.tipo==='personaje'&&b.imagen.trim()?b.imagen.trim():IMAGEN_DOLL;
  const fichas=useMemo<FichaTablero[]>(()=>{
@@ -236,7 +238,15 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   const fuente=lista.find(a=>a.id===id)?.invocacion;
   if(fuente){setInvocando(fuente);return;}
   // Técnica con potenciadores compatibles: primero el menú (cancelar no gasta nada).
-  if(potenciadores===undefined&&!portador?.rafaga&&lista.find(a=>a.id===id)?.potenciadores?.length){setPotenciando({accion:id,sel});return;}
+  const tecnica=lista.find(a=>a.id===id);
+  if(c&&portador&&tecnica){
+   const motivo=bloqueoAccion(tecnica,{...portador,ph:phDisponibles(portador),stats:estadisticas(portador)},c.actual===DOLL,presupuestoRestante(c,portador),forzar)
+    ||bloqueoObjetivoCombate(c,portador,tecnica,c.miembros.find(m=>m.id===(sel.objetivo??destino)));
+   if(motivo){setVoz(motivo);return;}
+   if(potenciadores===undefined&&!portador.rafaga&&tecnica.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
+    setPotenciando({accion:id,sel:{...sel,accion:id,objetivo:sel.objetivo??destino,centro:sel.centro||centro||undefined}});return;
+   }
+  }
   // Igual que la página de combate: guardia, armas creadas, transformaciones y rugidos se lanzan sobre uno mismo.
   const propio=id==='guardia'||['crear_arma','transformacion'].includes(ef?.efecto||'')||ef?.tablero?.origen_area==='lanzador'||ef?.vision?.modo==='abrir';
   paso((x,rng)=>usar(x,id,propio?DOLL:(sel.objetivo??destino),rng,forzar,sel.centro||centro||undefined,potenciadores),'Esa acción no se pudo usar.',()=>{setCentro(null);setObjetivo('');setMoviendo(false);});
@@ -298,13 +308,13 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   <div className="yq-arena-tablero">
    {/* El aviso de reinicio flota sobre el tablero: no empuja la barra ni los botones mientras se juega. */}
    {reinicio&&<p key={reinicio.n} role="status" className="yq-arena-reinicio">{reinicio.texto}</p>}
-   <TableroCombate key={`arena:${revisionVisual}`} ocular={colocando?null:vistaOcular(c,DOLL)} turnoPropio={enCurso&&c.actual===DOLL} mapa={mapa} habilidad={colocando?{...COLOCAR,nombre:`Colocar ${nombreElegido}`}:enCurso?efecto:undefined} lanzador={colocando?elegido:DOLL}
-    centro={colocando?null:centro} puedeApuntar={enCurso&&(colocando||!portador||accionUsableAhora(lista.find(a=>a.id===elegida)?.presupuesto,portador,presupuestoRestante(c,portador)))} onApuntar={alApuntar}
+   <TableroCombate seleccionaCasillas={colocando} bloqueoHabilidad={colocando?undefined:bloqueoElegida} bloqueosObjetivo={colocando?undefined:accionElegida?.bloqueos_objetivo} key={`arena:${revisionVisual}`} ocular={colocando?null:vistaOcular(c,DOLL)} turnoPropio={enCurso&&c.actual===DOLL} mapa={mapa} habilidad={colocando?{...COLOCAR,nombre:`Colocar ${nombreElegido}`}:enCurso?efecto:undefined} lanzador={colocando?elegido:DOLL}
+    centro={colocando?null:centro} puedeApuntar={enCurso&&(colocando||!bloqueoElegida)} onApuntar={alApuntar}
     evento={c.evento_visual} eventosVisuales={eventosVisuales} fichas={fichas} {...dimensionesTablero(c)} actual={c.actual} objetivo={destino}
     moviendo={moviendo&&enCurso&&!colocando} alcanzables={alcanzables} ocupado={!enCurso}
     onObjetivo={id=>{if(colocando&&esSaco(id))setSacoElegido(id);else setObjetivo(id);}}
     onMover={p=>paso(x=>mover(x,p),'El doll no puede moverse ahí.')}
-    puedeEjecutar={enCurso&&!colocando&&!!portador&&portador.vida>0&&accionUsableAhora(lista.find(a=>a.id===elegida)?.presupuesto,portador,presupuestoRestante(c,portador))&&c.actual===DOLL} onEjecutar={colocando?undefined:sel=>resolver(sel)}/>
+    puedeEjecutar={enCurso&&!colocando&&!!portador&&portador.vida>0&&!bloqueoElegida&&c.actual===DOLL} onEjecutar={colocando?undefined:sel=>resolver({...sel,objetivo:sel.objetivo??''})}/>
    {caido&&<div className="yq-arena-fin" role="status"><strong>El doll cayó</strong><span>Deshaz el golpe o reinicia para seguir probando.</span>
     <div className="yq-arena-fin-botones">
      {deshacible&&<button type="button" className="yq-arena-reiniciar is-grande is-secundario" onClick={atras}><Undo2 size={16} aria-hidden="true"/>Deshacer el golpe</button>}
@@ -317,7 +327,7 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   {potenciando&&lista.find(a=>a.id===potenciando.accion)&&<MenuPotenciador accion={lista.find(a=>a.id===potenciando.accion)!} onCancelar={()=>setPotenciando(null)} onConfirmar={el=>{const p=potenciando;setPotenciando(null);resolver(p.sel,el);}}/>}
   {enCurso&&portador&&barra&&<>
    <BarraCombate restante={presupuestoRestante(c,portador)} actor={{...portador,estados:portador.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(portador),recursos:recursosVisibles(portador,true),ph:barra.ph,derribado:portador.estados.some(e=>e.tipo==='derribado'),stats:barra.stats,max_vida:barra.max_vida,imagen_url:portador.transformacion?.imagen_etapa||imagenDoll}}
-    acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(portador.motor?.proximos[a.regla]||0)-portador.turnos):portador.cooldowns[a.id]||0}))}
+    acciones={lista}
     seleccion={elegida} onSeleccion={id=>{setAccion(id);setCentro(null);setMoviendo(false);setColocando(false);}}
     onResolver={id=>resolver({accion:id})} onPasar={()=>paso((x,rng)=>turno(x,rng),'No se pudo pasar el turno.',()=>{limpiarJugada();setForzar(false);})}
     onInventario={()=>paso((x,rng)=>alternarPieza(x,rng),'No se pudo cambiar la pieza.')}

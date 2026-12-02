@@ -18,7 +18,7 @@ function tablero(){
  };
  let huellasTablero;
  const vfx=cargarDependencia('vfx');
- const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
+ const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/pisos'?cargarDependencia('pisos'):nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
  cargarComponente('TableroCombate.tsx',exports);
  return {cuentas,render:props=>{cursor=0;const vista=exports.TableroCombate(props);efectos.splice(0).forEach(fn=>fn());return vista;}};
 }
@@ -159,4 +159,19 @@ test('el tablero del jugador omite la vida ajena incluso con datos de un servido
  const ocular={visiones:[{apariencia:{velo:0}}],objetivos:{b:{detalle:{vida:{actual:6,max:12}}}}};
  const revelado=enemigoDe(h.render({...p,ocular}));
  assert.match(revelado.props['aria-label'],/vida 6\/12/);
+});
+
+test('solo un objetivo alcanzable puede abrir el flujo al ejecutar un ataque individual',()=>{
+ const h=tablero(),ejecutadas=[],p={...base(),habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}},onEjecutar:x=>ejecutadas.push(x),puedeEjecutar:true};
+ let rival=enemigoDe(h.render(p));
+ assert.match(rival.props['aria-label'],/Fuera de alcance/);
+ rival.props.onClick();assert.equal(ejecutadas.length,0);
+ const cerca={...p,fichas:[ficha('a',1),ficha('b',2)]};
+ rival=enemigoDe(h.render({...cerca,bloqueoHabilidad:'Fatiga insuficiente.'}));
+ assert.match(rival.props['aria-label'],/Fatiga insuficiente/);
+ rival.props.onClick();assert.equal(ejecutadas.length,0);
+ rival=enemigoDe(h.render(cerca));
+ assert.match(rival.props.className,/objetivo-disponible/);
+ rival.props.onClick();assert.equal(ejecutadas.length,1);
+ assert.equal(ejecutadas[0].objetivo,'b');
 });

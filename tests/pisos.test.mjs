@@ -83,3 +83,35 @@ test('pisos: el mapa rechaza pisos con terrenos inválidos',()=>{
  const malo={...mapa(),pisos:{aire:{celdas:{'99,1':'muro'}}}};
  assert.throws(()=>c.configurarMapa(c.nuevoCombate(),malo),/piso/i);
 });
+
+test('el picado alcanza desde el aire, suma 2 al daño y termina el vuelo',()=>{
+ for(const pisos of [true,false]){
+  const b=volar(escena([['e',2,3]],{pisos}),'a');
+  const n=c.actuar(b,'a','hab:h:tajo','e',()=>10);
+  assert.equal(vida(n,'e'),23);
+  assert.equal(c.capaCombatiente(m(n,'a')),'suelo');
+  assert.equal(c.capaCombatiente(m(b,'a')),'aire');
+ }
+});
+test('un picado que falla también aterriza y no comparte la casilla con el rival',()=>{
+ const b=volar(escena([['e',2,3]]),'a');
+ m(b,'a').posicion={x:2,y:3};b.regla='impacto';
+ const n=c.actuar(b,'a','hab:h:tajo','e',()=>1);
+ assert.equal(vida(n,'e'),30);
+ assert.equal(c.capaCombatiente(m(n,'a')),'suelo');
+ assert.notDeepEqual(c.posicionesTablero(n).a,c.posicionesTablero(n).e);
+});
+test('un disparo desde el aire tira con ventaja incluso a una casilla y conserva el vuelo',()=>{
+ const b=volar(escena([['e',2,3]]),'a');b.regla='impacto';
+ const motivos=[];
+ const n=c.actuar(b,'a','hab:h:tiro','e',(caras,motivo)=>{motivos.push(motivo);return motivo==='Ataque'?1:10;});
+ assert.deepEqual(motivos,['Ataque','Ventaja desde el aire']);
+ assert.equal(vida(n,'e'),25);
+ assert.equal(c.capaCombatiente(m(n,'a')),'aire');
+});
+test('un mapa con niebla conserva sus pisos y solo revela las casillas visibles',()=>{
+ const visible=c.mapaVisible(mapa(),new Set(['1,1','8,8']));
+ assert.deepEqual(Object.keys(visible.pisos.subsuelo.celdas).sort(),['1,1','8,8']);
+ assert.equal(visible.pisos.aire.ciegas['8,8'],true);
+ assert.equal(visible.pisos.agua.celdas['2,1'],undefined);
+});

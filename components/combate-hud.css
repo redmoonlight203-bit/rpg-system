@@ -350,6 +350,10 @@
  line-height:1;
 }
 .tactical-hud .tactical-slots small {color:var(--hud-suave);font-size:10px;line-height:1.15}
+.tactical-hud .tactical-slots .slot-disponible {color:#b9e5c5;font-weight:650}
+.tactical-hud .tactical-slots .slot-bloqueada {color:#e7b29b}
+.tactical-hud .tactical-inspection-footer .is-bloqueada {color:#ffc2a8}
+.tactical-field .tactical-cell.objetivo-disponible {box-shadow:inset 0 0 0 2px #cbe9bf}
 .tactical-slot-arte {position:relative;width:25px;height:21px;overflow:hidden;border-radius:4px;background:#231c1a}
 .tactical-hud .tactical-slots svg {width:20px;height:20px;color:var(--hud-oro)}
 .tactical-slot-arte svg {position:absolute;inset:0;margin:auto}

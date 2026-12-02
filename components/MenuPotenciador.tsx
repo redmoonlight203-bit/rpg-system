@@ -29,7 +29,7 @@ export function previsualizar(a:Accion,elecciones:EleccionPotenciador[]){
  return {formula:describirPotenciado(a.efecto.nombre||a.nombre,r.efecto,r.coste),componentes:r.efecto.componentes||[],coste:r.coste};
 }
 
-export default function MenuPotenciador({accion,ocupado=false,onConfirmar,onCancelar}:{accion:Accion;ocupado?:boolean;onConfirmar:(e:EleccionPotenciador[])=>void;onCancelar:()=>void}){
+export default function MenuPotenciador({accion,ocupado=false,bloqueo,onConfirmar,onCancelar}:{accion:Accion;ocupado?:boolean;bloqueo?:string;onConfirmar:(e:EleccionPotenciador[])=>void;onCancelar:()=>void}){
  const opciones=useMemo(()=>accion.potenciadores||[],[accion.potenciadores]);
  const [activos,setActivos]=useState<Record<string,number>>({});
  const carta=useRef<HTMLElement>(null),confirmar=useRef<HTMLButtonElement>(null);
@@ -61,10 +61,11 @@ export default function MenuPotenciador({accion,ocupado=false,onConfirmar,onCanc
     </>}
     {error&&<p role="alert" className="mp-error">{error}</p>}
     {saldoInsuficiente&&<p role="alert" className="mp-error">No tienes recurso suficiente.</p>}
+    {bloqueo&&<p role="alert" className="mp-error">{bloqueo}</p>}
    </div>
    <div className="mp-acciones">
-    <button type="button" className="mp-boton mp-boton--no" disabled={ocupado} onClick={()=>onConfirmar([])}>Sin potenciar</button>
-    <button ref={confirmar} type="button" className="mp-boton mp-boton--si" disabled={ocupado||!!error||saldoInsuficiente} onClick={()=>onConfirmar(elecciones)}>{elecciones.length?"Lanzar potenciada":"Lanzar"}</button>
+    <button type="button" className="mp-boton mp-boton--no" disabled={ocupado||!!bloqueo} onClick={()=>onConfirmar([])}>Sin potenciar</button>
+    <button ref={confirmar} type="button" className="mp-boton mp-boton--si" disabled={ocupado||!!bloqueo||!!error||saldoInsuficiente} onClick={()=>onConfirmar(elecciones)}>{elecciones.length?"Lanzar potenciada":"Lanzar"}</button>
    </div>
   </section>
  </div>;

@@ -9,7 +9,7 @@ export type OpcionesEspejo={espejar:boolean;intercambiar:boolean;ocultar:boolean
 type Pos={x:number;y:number};
 type Activaciones={activaciones?:{posicion:Pos}[];geometria_vfx?:import("./secuencia-vfx").GeometriaVFX};
 type Dims={columnas:number;filas:number;zonas?:{celdas:string[]}[]};
-const reflejar=(p:Pos,d:Dims,ancho=1):Pos=>({x:d.columnas-ancho-p.x,y:p.y});
+const reflejar=(p:Pos,d:Dims,ancho=1):Pos=>({...p,x:d.columnas-ancho-p.x});
 const clave=(k:string,d:Dims)=>{const [x,y]=k.split(',').map(Number);return `${d.columnas-1-x},${y}`;};
 const OTRO:Record<string,string>={jugador:'enemigo',enemigo:'jugador'};
 
