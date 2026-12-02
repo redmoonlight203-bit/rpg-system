@@ -1536,11 +1536,12 @@ export function bloqueoPisosAccion(desde:CapaTablero,hacia:CapaTablero,e:Efecto,
   return bloqueoEntrePisos(desde,hacia,e.tablero?.alcance??1,oculto);
 }
 type FichaApuntable=FuenteHuella&{id:string;bando:string;posicion:Posicion;capa:CapaTablero};
-export const requiereFichaApuntada=(e:Efecto|undefined)=>!!e?.tablero&&e.tablero.forma==='individual'&&e.tablero.origen_area!=='lanzador'&&!e.tablero.movimiento_lanzador&&!e.zona&&!e.portal&&e.efecto!=='desplazamiento';
+export const requiereFichaApuntada=(e:Efecto|undefined)=>!!e?.tablero&&e.tablero.forma==='individual'&&e.tablero.origen_area!=='lanzador'&&!e.tablero.movimiento_lanzador&&!e.zona&&!e.portal&&!e.dimension&&!e.manifestacion&&e.efecto!=='desplazamiento';
 /** Motivo de bloqueo al apuntar a una ficha cuando la técnica va a un objetivo. */
 export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApuntable&{caido?:boolean;vida?:number},mapa?:MapaCombate){
  const tactica=e.tablero;
  if(!tactica||!requiereFichaApuntada(e))return;
+ if(!a.posicion||!t.posicion)return 'El objetivo no está en el tablero.';
  const alcance=tactica.alcance;
  if((t.caido||t.vida===0)&&e.efecto!=='curacion')return 'El objetivo está fuera de combate.';
  if(a.id===t.id&&e.efecto==='dano'&&tactica.afecta!=='yo')return 'Elige a otro objetivo para atacar.';
@@ -1553,12 +1554,26 @@ export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApunta
  if(!casillasHuella(t,t.posicion).some(p=>distanciaAtaque(a,a.posicion,{},p)<=alcance))return `Fuera de alcance (máximo ${alcance} ${alcance===1?'casilla':'casillas'}).`;
  if(!alcanceVisibleEntreFichas(a,a.posicion,t,t.posicion,alcance,mapaDeCapa(mapa,a.capa)))return 'Un muro bloquea la trayectoria.';
 }
-export function bloqueoObjetivoCombate(c:Combate,a:Combatiente,accion:Accion,t:Combatiente|undefined){
- if(!requiereFichaApuntada(accion.efecto))return;
+/** Comprueba las áreas ofensivas ordinarias antes de elegir potenciadores. */
+export function bloqueoAreaApuntada(e:Efecto,a:FichaApuntable,fichas:(FichaApuntable&{caido?:boolean;vida?:number})[],centro:Posicion|undefined,dim:{columnas:number;filas:number},mapa?:MapaCombate,bloqueos?:Record<string,string>,reflejado=false){
+ const t=e.tablero;
+ if(!t||e.efecto!=='dano'||t.forma==='individual'||e.zona||e.remoto||t.movimiento_lanzador)return;
+ const desdeLanzador=t.origen_area==='lanzador'&&t.patron?.orientacion!=='apuntar';
+ const punto=desdeLanzador?a.posicion:centro;
+ if(!punto)return 'Elige una casilla dentro del alcance.';
+ const capa=desdeLanzador?a.capa:punto.capa??a.capa;
+ if(mapa?.pisos){const bloqueo=bloqueoPisosAccion(a.capa,capa,e);if(bloqueo)return bloqueo;}
+ if(!patronDelLanzador(t)&&!desdeLanzador&&!alcanceVisibleEntreFichas(a,a.posicion,{},punto,t.alcance,mapaDeCapa(mapa,a.capa)))return 'La casilla está fuera de alcance o detrás de un muro.';
+ const celdas=new Set(areaDesdeFicha(a,a.posicion,punto,t,dim,mapaDeCapa(mapa,capa),reflejado).map(claveHuella));
+ if(!fichas.some(f=>!f.caido&&f.vida!==0&&(!mapa?.pisos||f.capa===capa)&&!(e.suelo&&f.capa==='aire')&&!bloqueos?.[f.id]&&objetivoDelArea(a,f,e)&&casillasHuella(f,f.posicion).some(p=>celdas.has(claveHuella(p)))))return 'No hay objetivos válidos en el área.';
+}
+export function bloqueoObjetivoCombate(c:Combate,a:Combatiente,accion:Accion,t:Combatiente|undefined,centro?:Posicion){
+ const e=accion.efecto,mapa=a.en_dimension?mapaDe(c,a):c.mapa;
+ const p=posicionesTablero(c),ficha=(m:Combatiente)=>({...m,posicion:p[m.id],capa:capaCombatiente(m)});
+ if(!requiereFichaApuntada(e))return bloqueoAreaApuntada(e,ficha(a),c.miembros.filter(t=>mismoTablero(a,t)).map(ficha),centro||(t&&p[t.id]),medidasDe(c,a),mapa,accion.bloqueos_objetivo);
  if(!t)return 'Elige un objetivo en el tablero.';
  if(!mismoTablero(a,t))return 'El objetivo está en otra dimensión.';
- const p=posicionesTablero(c),ficha=(m:Combatiente)=>({...m,posicion:p[m.id],capa:capaCombatiente(m)});
- return accion.bloqueos_objetivo?.[t.id]||bloqueoObjetivoApuntado(accion.efecto,ficha(a),ficha(t),a.en_dimension?mapaDe(c,a):c.mapa);
+ return accion.bloqueos_objetivo?.[t.id]||bloqueoObjetivoApuntado(e,ficha(a),ficha(t),mapa);
 }
 /** Conceptos básicos vigentes. Sustitución por id: personaje > objeto equipado > habilidad (incluidas las heredadas). */
 export function conceptosDe(m: Combatiente): { desarmado: ConceptoDesarmado; guardia: ConceptoGuardia } {

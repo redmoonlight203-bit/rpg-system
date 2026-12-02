@@ -241,7 +241,7 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   const tecnica=lista.find(a=>a.id===id);
   if(c&&portador&&tecnica){
    const motivo=bloqueoAccion(tecnica,{...portador,ph:phDisponibles(portador),stats:estadisticas(portador)},c.actual===DOLL,presupuestoRestante(c,portador),forzar)
-    ||bloqueoObjetivoCombate(c,portador,tecnica,c.miembros.find(m=>m.id===(sel.objetivo??destino)));
+    ||bloqueoObjetivoCombate(c,portador,tecnica,c.miembros.find(m=>m.id===(sel.objetivo??destino)),sel.centro||centro||undefined);
    if(motivo){setVoz(motivo);return;}
    if(potenciadores===undefined&&!portador.rafaga&&tecnica.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
     setPotenciando({accion:id,sel:{...sel,accion:id,objetivo:sel.objetivo??destino,centro:sel.centro||centro||undefined}});return;

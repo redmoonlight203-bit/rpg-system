@@ -5547,12 +5547,14 @@ export function bloqueoPisosAccion(desde, hacia, e, oculto = false) {
         return;
     return bloqueoEntrePisos(desde, hacia, e.tablero?.alcance ?? 1, oculto);
 }
-export const requiereFichaApuntada = (e) => !!e?.tablero && e.tablero.forma === 'individual' && e.tablero.origen_area !== 'lanzador' && !e.tablero.movimiento_lanzador && !e.zona && !e.portal && e.efecto !== 'desplazamiento';
+export const requiereFichaApuntada = (e) => !!e?.tablero && e.tablero.forma === 'individual' && e.tablero.origen_area !== 'lanzador' && !e.tablero.movimiento_lanzador && !e.zona && !e.portal && !e.dimension && !e.manifestacion && e.efecto !== 'desplazamiento';
 /** Motivo de bloqueo al apuntar a una ficha cuando la técnica va a un objetivo. */
 export function bloqueoObjetivoApuntado(e, a, t, mapa) {
     const tactica = e.tablero;
     if (!tactica || !requiereFichaApuntada(e))
         return;
+    if (!a.posicion || !t.posicion)
+        return 'El objetivo no está en el tablero.';
     const alcance = tactica.alcance;
     if ((t.caido || t.vida === 0) && e.efecto !== 'curacion')
         return 'El objetivo está fuera de combate.';
@@ -5572,15 +5574,37 @@ export function bloqueoObjetivoApuntado(e, a, t, mapa) {
     if (!alcanceVisibleEntreFichas(a, a.posicion, t, t.posicion, alcance, mapaDeCapa(mapa, a.capa)))
         return 'Un muro bloquea la trayectoria.';
 }
-export function bloqueoObjetivoCombate(c, a, accion, t) {
-    if (!requiereFichaApuntada(accion.efecto))
+/** Comprueba las áreas ofensivas ordinarias antes de elegir potenciadores. */
+export function bloqueoAreaApuntada(e, a, fichas, centro, dim, mapa, bloqueos, reflejado = false) {
+    const t = e.tablero;
+    if (!t || e.efecto !== 'dano' || t.forma === 'individual' || e.zona || e.remoto || t.movimiento_lanzador)
         return;
+    const desdeLanzador = t.origen_area === 'lanzador' && t.patron?.orientacion !== 'apuntar';
+    const punto = desdeLanzador ? a.posicion : centro;
+    if (!punto)
+        return 'Elige una casilla dentro del alcance.';
+    const capa = desdeLanzador ? a.capa : punto.capa ?? a.capa;
+    if (mapa?.pisos) {
+        const bloqueo = bloqueoPisosAccion(a.capa, capa, e);
+        if (bloqueo)
+            return bloqueo;
+    }
+    if (!patronDelLanzador(t) && !desdeLanzador && !alcanceVisibleEntreFichas(a, a.posicion, {}, punto, t.alcance, mapaDeCapa(mapa, a.capa)))
+        return 'La casilla está fuera de alcance o detrás de un muro.';
+    const celdas = new Set(areaDesdeFicha(a, a.posicion, punto, t, dim, mapaDeCapa(mapa, capa), reflejado).map(claveHuella));
+    if (!fichas.some(f => !f.caido && f.vida !== 0 && (!mapa?.pisos || f.capa === capa) && !(e.suelo && f.capa === 'aire') && !bloqueos?.[f.id] && objetivoDelArea(a, f, e) && casillasHuella(f, f.posicion).some(p => celdas.has(claveHuella(p)))))
+        return 'No hay objetivos válidos en el área.';
+}
+export function bloqueoObjetivoCombate(c, a, accion, t, centro) {
+    const e = accion.efecto, mapa = a.en_dimension ? mapaDe(c, a) : c.mapa;
+    const p = posicionesTablero(c), ficha = (m) => ({ ...m, posicion: p[m.id], capa: capaCombatiente(m) });
+    if (!requiereFichaApuntada(e))
+        return bloqueoAreaApuntada(e, ficha(a), c.miembros.filter(t => mismoTablero(a, t)).map(ficha), centro || (t && p[t.id]), medidasDe(c, a), mapa, accion.bloqueos_objetivo);
     if (!t)
         return 'Elige un objetivo en el tablero.';
     if (!mismoTablero(a, t))
         return 'El objetivo está en otra dimensión.';
-    const p = posicionesTablero(c), ficha = (m) => ({ ...m, posicion: p[m.id], capa: capaCombatiente(m) });
-    return accion.bloqueos_objetivo?.[t.id] || bloqueoObjetivoApuntado(accion.efecto, ficha(a), ficha(t), a.en_dimension ? mapaDe(c, a) : c.mapa);
+    return accion.bloqueos_objetivo?.[t.id] || bloqueoObjetivoApuntado(e, ficha(a), ficha(t), mapa);
 }
 /** Conceptos básicos vigentes. Sustitución por id: personaje > objeto equipado > habilidad (incluidas las heredadas). */
 export function conceptosDe(m) {

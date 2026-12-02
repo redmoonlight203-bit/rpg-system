@@ -9,7 +9,7 @@ import {recibirEvento} from "../../../lib/combate-transferencia";
 import {useSincronizacionCombate} from "../../../lib/useSincronizacionCombate";
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {consultarCombateJugador} from '../../../lib/jugador';
-import {bloqueoAccion,bloqueoObjetivoApuntado,requiereFichaApuntada,presupuestoEstimado,type Accion,type Posicion,type EventoVisual} from '../../../lib/combate';
+import {bloqueoAccion,bloqueoAreaApuntada,bloqueoObjetivoApuntado,requiereFichaApuntada,presupuestoEstimado,type Accion,type Posicion,type EventoVisual} from '../../../lib/combate';
 import type {TiradaVisual} from '../../../components/AnimacionDados';
 import {TableroCombate,BarraCombate,type FichaTablero,type ActorBarra} from '../../../components/TableroCombate';
 import {PanelAntorcha} from '../../../components/CapaLuz';
@@ -90,8 +90,8 @@ export default function CombateJugador(){
   const bloqueo=sel.controlado?(actor?.turno?undefined:'Espera el turno de la criatura.'):
    bloqueoAccion(tecnica,estado.actor,puede,cupo,sel.forzar??forzar,legendariaFuera);
   if(bloqueo)return bloqueo;
-  if(!requiereFichaApuntada(tecnica.efecto))return;
   const t=estado.objetivos.find(f=>f.id===sel.objetivo),a=estado.objetivos.find(f=>f.id===(actor?.id||estado.actor.id));
+  if(!requiereFichaApuntada(tecnica.efecto))return a&&estado.tablero?bloqueoAreaApuntada(tecnica.efecto,{...a,capa:capaFicha(a)},estado.objetivos.map(f=>({...f,capa:capaFicha(f)})),sel.centro||t?.posicion,estado.tablero,estado.mapa,tecnica.bloqueos_objetivo,estado.espejo?.reflejado):undefined;
   if(!t||!a)return 'Elige un objetivo visible en el tablero.';
   return tecnica.bloqueos_objetivo?.[t.id]||bloqueoObjetivoApuntado(tecnica.efecto,{...a,capa:capaFicha(a)},{...t,capa:capaFicha(t)},estado.mapa);
  }

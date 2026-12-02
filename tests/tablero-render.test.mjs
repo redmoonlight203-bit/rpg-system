@@ -111,7 +111,7 @@ test('un área que toca solo el borde de una huella cuenta un único objetivo',(
 test('patrón: al mover el cursor sobrepasa la dirección anterior y el clic confirma la V mostrada',()=>{
  const h=tablero(),hechas=[],apuntes=[],vision={x:9,y:1};
  const patron={orientacion:'apuntar',casillas:[{x:0,y:0},{x:1,y:-1},{x:1,y:1},{x:2,y:-2},{x:2,y:2}]};
- const p={...base(),fichas:[{...ficha('a',4),posicion:{x:4,y:4}},ficha('b',3)],columnas:12,filas:9,
+ const p={...base(),fichas:[{...ficha('a',4),posicion:{x:4,y:4}},{...ficha('b',6),posicion:{x:6,y:4}}],columnas:12,filas:9,
   centro:vision,puedeEjecutar:true,onApuntar:(centro,id)=>apuntes.push({centro,id}),onEjecutar:x=>hechas.push(x),
   habilidad:{id:'v',nombre:'V',efecto:'dano',tablero:{forma:'personalizada',tamano:0,alcance:0,patron,origen_area:'lanzador',afecta:'enemigos',afecta_lanzador:false}}};
  const botones=v=>nodos(v).filter(n=>n.type==='button'&&n.props.className?.startsWith('tactical-cell'));

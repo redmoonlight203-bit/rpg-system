@@ -399,7 +399,7 @@ export default function CampoCombate() {
     const propio=elegida==='guardia'||['crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
     const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId??(propio?actor.id:esLegendaria||centroExplicito?'':destino),
       centro:centroExplicito||(objetivoId?posicionesTablero(c)[objetivoId]:esLegendaria?undefined:centro)||undefined,forzar,legendaria:esLegendaria};
-    const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo));
+    const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo),orden.centro);
     if(bloqueo){setError(bloqueo);return;}
     if(!actor.rafaga&&tecnica?.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
       setPotenciando({encuentro:id,orden:{...orden,centro:requiereFichaApuntada(efecto)?undefined:orden.centro},tecnica});return;
@@ -761,7 +761,7 @@ export default function CampoCombate() {
     ?'El combate cambió y esta técnica ya no está disponible.'
     :c.reaccion_pendiente?'Hay una reacción pendiente.'
     :bloqueoAccion(accionPotenciada,actorParaAcciones(actorPotenciado),c.actual===actorPotenciado.id,presupuestoRestante(c,actorPotenciado),ordenPotenciada.forzar,ordenPotenciada.legendaria)
-      ||bloqueoObjetivoCombate(c,actorPotenciado,accionPotenciada,c.miembros.find(m=>m.id===ordenPotenciada.objetivo)));
+      ||bloqueoObjetivoCombate(c,actorPotenciado,accionPotenciada,c.miembros.find(m=>m.id===ordenPotenciada.objetivo),ordenPotenciada.centro));
   // Consumibles de la mochila del actor en la barra (fijados por quien dirige el turno, solo en este navegador).
   const presupuestos=useMemo(()=>presupuestoEncuentro(c.miembros,catalogo),[c.miembros,catalogo]);
   const [fijados,setFijados]=useState<string[]>([]);
