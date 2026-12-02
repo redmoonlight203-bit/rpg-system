@@ -21,6 +21,7 @@ import PortadaYunque from "../../../components/PortadaYunque";
 import RevisionRazasUnicas from "../../../components/RevisionRazasUnicas";
 import BaulAlma from "../../../components/BaulAlma";
 import NaturalezasYugen from "../../../components/NaturalezasYugen";
+import NivelesOcultosGM from "../../../components/NivelesOcultosGM";
 import FichaVital from "../../../components/FichaVital";
 import "../../../components/personajes.css";
 import {useDialogo} from "../../../components/Dialogo";
@@ -559,6 +560,9 @@ export default function GestionPersonajes() {
                   personajeId={seleccion.id}
                   onCambio={() => void cargar()}
                 />
+              )}
+              {!tumba && seleccion && (
+                <NivelesOcultosGM key={seleccion.id} personajeId={seleccion.id} />
               )}
               {!tumba && seleccion && (
                 <details className="pj-section">

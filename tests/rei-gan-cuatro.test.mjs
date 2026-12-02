@@ -59,6 +59,16 @@ function invocar(m,c,habilidad){
   configuracion:{tipo_creacion:'personaje'}},config.duracionTurnos,config.maxActivas,dado);
 }
 for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
+ test(entorno+' · las fases que el nivel no alcanza no se ofrecen, ni bloqueadas',()=>{
+  const destinos=puntos=>m.acciones(de(campos(m,puntos),'cuatro')).filter(a=>a.forma_destino).map(a=>String(a.forma_destino)).slice();
+  assert.deepEqual([...destinos(60)],['despertado']);
+  assert.deepEqual([...destinos(1800)],['despertado']);
+  let c=fase(m,campos(m,60),'despertado');
+  assert.ok(!m.acciones(de(c,'cuatro')).some(a=>a.forma_destino==='cristalizado'),'Despertado nivel 5 no conoce la cristalización.');
+  c=fase(m,campos(m,1800),'despertado');
+  const siguientes=m.acciones(de(c,'cuatro')).filter(a=>a.forma_destino).map(a=>a.forma_destino);
+  assert.ok(siguientes.includes('cristalizado')&&!siguientes.includes('marchitado'));
+ });
  test(entorno+' · nivel latente, fase visible y caída inmediata al 20 %',()=>{
   let c=campos(m,59);
   assert.equal(m.progresoCreaciones(de(c,'cuatro')).length,0);

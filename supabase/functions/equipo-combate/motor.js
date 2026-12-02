@@ -5619,8 +5619,12 @@ export function acciones(m) {
             return opcionesDeForma(m, a, d);
         if (d && m.transformacion?.definicion_id === d.id) {
             const i = d.etapas.findIndex(e => e.id === m.transformacion?.etapa_id);
+            if (etapaOculta(m, d.etapas[i + 1], a.progreso_id))
+                return [];
             return { ...a, nombre: i < d.etapas.length - 1 ? 'Avanzar a ' + d.etapas[i + 1].nombre : a.nombre, efecto: { ...a.efecto, coste_ph: 0, coste_fatiga: 0 }, bloqueada: i === d.etapas.length - 1 ? 'Ya está en la última etapa.' : d.etapas[i + 1]?.descontrolada ? 'Esta fase requiere fallar la salvación de posesión.' : motivoEtapa(m, d.etapas[i + 1], a.progreso_id) };
         }
+        if (d && etapaOculta(m, d.etapas[0], a.progreso_id))
+            return [];
         if (d && (m.transformacion || m.transformaciones_usadas?.includes(d.id)))
             return { ...a, bloqueada: m.transformacion ? 'Otra transformación está activa.' : 'Ya utilizada en este encuentro.' };
         const efecto = enFormaGratis(m, a.efecto) ? { ...a.efecto, coste_ph: 0 } : a.efecto;
@@ -5666,9 +5670,11 @@ function opcionesDeForma(m, a, d) {
         return [{ ...a, bloqueada: 'Otra transformación está activa.' }];
     const g = migrarTransformacion(d), desde = activa ? activa.etapa_id : ID_REALIDAD;
     // Solo formas guardadas: datos antiguos con ids repetidos se ven con sufijo en el grafo, pero no existen en el motor.
-    const destinos = formasAlcanzables(g, desde).filter(id => id !== ID_REALIDAD && d.etapas.some(e => e.id === id));
-    if (!destinos.length)
+    const conectadas = formasAlcanzables(g, desde).filter(id => id !== ID_REALIDAD && d.etapas.some(e => e.id === id));
+    if (!conectadas.length)
         return activa ? [] : [{ ...a, bloqueada: 'No hay ninguna forma conectada a la realidad.' }];
+    // Las fases que la copia aún no alcanza no se muestran: el portador no sabe que existen.
+    const destinos = conectadas.filter(id => !etapaOculta(m, d.etapas.find(e => e.id === id), a.progreso_id));
     return destinos.map(id => {
         const f = g.formas.find(x => x.id === id), t = transicionEntre(g, desde, id);
         const etapa = d.etapas.find(e => e.id === id);
@@ -7382,10 +7388,14 @@ function nivelDeTransformacion(m, id) {
     const fuente = habilidadesDe(m).find(f => f.efectos?.some(e => e.transformacion && (e.transformacion.id === id || e.transformacion.familia === id)));
     return nivelDeCopia(m, fuente?.id)?.nivel ?? 0;
 }
+/** Una etapa por encima del nivel de su copia permanece secreta: no se ofrece ni bloqueada. */
+function etapaOculta(m, etapa, copia) {
+    return !!etapa && etapa.nivel_creacion_minimo !== undefined && (nivelDeCopia(m, copia)?.nivel ?? 0) < etapa.nivel_creacion_minimo;
+}
 function motivoEtapa(m, etapa, copia) {
     if (!etapa)
         return undefined;
-    if (etapa.nivel_creacion_minimo !== undefined && (nivelDeCopia(m, copia)?.nivel ?? 0) < etapa.nivel_creacion_minimo)
+    if (etapaOculta(m, etapa, copia))
         return 'Todavía no alcanzas el nivel requerido de la creación.';
     const umbral = etapa.mantenimiento?.umbral_vida_pct;
     if (umbral && m.vida * 100 <= maxVida(m) * umbral)

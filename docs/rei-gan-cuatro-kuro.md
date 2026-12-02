@@ -24,6 +24,14 @@ Para las pruebas, los clones duran tres turnos propios, cuestan 2 Fatiga y puede
 - Abre la ficha de Cuatro Kuro en la Forja y entra en la Arena del Yunque para probar los clavos equipados, Bioelectricidad Kuro, Rei-Gan heredado y sus dos poderes personales. El laboratorio simula la maestría de las habilidades con requisitos de fase. La experiencia de la campaña se conserva por separado.
 - Al añadir a Cuatro desde La Creación a un encuentro, su aparición independiente también carga el Rei-Gan con la maestría de demostración. Los cuerpos de campaña usan la maestría de su copia en el inventario.
 
+## Nivel de cada portador
+
+Cada Kuro recibe su propia copia del Rei-Gan al cumplir el linaje. El GM elige el nivel de esa copia en **Personajes → ficha → Niveles de habilidades heredadas y ocultas** (migración `20261202120000_niveles_heredados_gm.sql`). Al elegir un nivel, la copia recibe los puntos de ese nivel y las habilidades que enseñan los niveles alcanzados. El cambio se aplica desde el siguiente encuentro.
+
+- Por debajo del nivel 5, el jugador no ve la habilidad.
+- En su ficha y en combate solo aparecen las fases que ya alcanzó: Despertado en el nivel 5, Cristalizado en el 8 y Marchitado en el 10. Tampoco aparecen las técnicas ni los poderes personales que requieren una fase superior.
+- Si el personaje deja de cumplir el linaje o el clan, la copia queda suspendida y conserva su nivel. Al volver a cumplirlo, recupera la misma copia.
+
 ## Alcance del laboratorio
 
 Las fases aplican sus bonos de ARM individualmente. El despertar cobra 1 PH en niveles 5–6, la cristalización gasta HP y Fatiga y retrocede al 20 %, y la marchitación acumula merma de HP máximo mientras dura el encuentro. El dominio sigue al portador y usa área 16 × 16 y salvación CD 18. Liberar el dominio devuelve el control y la visión prestada. Las acciones temporales se eliminan al cerrar o terminar el encuentro y se recortan a la capacidad de la fase al descender.
