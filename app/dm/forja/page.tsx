@@ -28,6 +28,7 @@ import NavyCompanera from "../../../components/NavyCompanera";
 import {actualizarDesdePlantillas,type CambioPlantilla} from "../../../lib/yunque-plantillas-vivas";
 import TallerYunque,{type Suelto} from "../../../components/yunque/TallerYunque";
 import ProgresoForja from "../../../components/yunque/ProgresoForja";
+import NivelesHeredadosForja from "../../../components/yunque/NivelesHeredadosForja";
 import LimiteYunque from "../../../components/yunque/LimiteYunque";
 import {iconoCreacion,iconoValido} from "../../../lib/iconos-yugen";
 import {validarPortada} from "../../../lib/imagenes-creacion";
@@ -234,6 +235,7 @@ export default function Forja(){
  />:<div ref={yunque} className="forja-yunque">{padre&&<aside className="yunque-resumen"><p>Creando para {padre.b.nombre||"el personaje"}. Su borrador está conservado.</p><button type="button" disabled={guardando} onClick={volverPadre}>Cancelar y volver al personaje</button></aside>}
  <LimiteYunque onVolver={()=>{volverPadre();setPestana("creacion");}}><TallerYunque key={documento+(padre?"-hijo":"")} cambiosPlantilla={cambiosPlantilla} onCerrarCambios={()=>setCambiosPlantilla([])} documento={documento} mesa={mesa} navegacion={<>
   {b.id&&b.tipo==="personaje"&&!mallaActiva&&<ProgresoForja key={b.id} id={b.id} etiquetas={Object.fromEntries(disponibles.map(a=>[a.clave,a.etiqueta]))}/>}
+  {b.id&&b.tipo==="personaje"&&!mallaActiva&&<NivelesHeredadosForja key={"niveles-"+b.id} id={b.id}/>}
   {anterior&&<button type="button" className="yq-boton" disabled={!!padre||guardando||imagenProcesando} onClick={()=>cambiar(anterior,true)}>← Volver a {nombreAnterior}</button>}
   <select aria-label="Cambiar creación" className="yq-selector" value="" disabled={!!padre||guardando||imagenProcesando} onChange={e=>cambiar(e.target.value)}>
    <option value="" disabled>Cambiar creación…</option>
