@@ -35,7 +35,7 @@ export function alcanzaCapa(efecto:EfectoMinimo|undefined,capa:Capa):{ok:boolean
 
 /** Acciones que no necesitan objetivo en el tablero: se ejecutan sobre quien actúa. */
 export function esAccionPropia(id:string,efecto?:EfectoMinimo){
- return id==='guardia'||id.startsWith('invocar:')||['invocar','crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
+ return id==='guardia'||id.startsWith('invocar:')||['invocar','crear_arma','transformacion'].includes(efecto?.efecto||'')||['lanzador','manifestacion','corredor','dos_emisores'].includes(efecto?.tablero?.origen_area||'')||efecto?.vision?.modo==='abrir';
 }
 
 type VidaTablero={vida?:number;max_vida?:number;caido?:boolean};

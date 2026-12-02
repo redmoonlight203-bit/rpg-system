@@ -14,7 +14,7 @@
  * Módulo puro (el motor Edge lo incrusta).
  */
 export type AfectaRemoto='enemigos'|'aliados'|'todos';
-export type DanoSimple={cantidad:number;caras:number;modificador?:number;tipo_dano?:string;elemento?:string};
+export type DanoSimple={cantidad:number;caras:number;modificador?:number;tipo_dano?:string;elemento?:string;animacion?:string};
 export type DefinicionManifestacion={
  /** Nombre en el tablero (por defecto, el del objeto). */
  nombre?:string;
@@ -63,7 +63,7 @@ export type DefinicionCadena={
  conductor_manifestacion?:boolean;
  /** Veces que el conductor puede usarse en un mismo lanzamiento. */
  usos_conductor?:number;
- /** Tope de seguridad de saltos (sin él: 60). */
+ /** Tope opcional: sin él, se agota al consumir los impactos que permiten los combatientes. */
  max_saltos?:number;
 };
 export type CableConexion=DanoSimple&{
@@ -100,6 +100,7 @@ function validarDano(d:DanoSimple|undefined,quien:string):string|null{
  if(!d)return null;
  if(!entero(d.cantidad,0,50)||!entero(d.caras,2,100))return `${quien}: dados inválidos.`;
  if(d.modificador!==undefined&&!entero(d.modificador,-999,999))return `${quien}: modificador inválido.`;
+ if(d.animacion!==undefined&&(typeof d.animacion!=='string'||!/^[a-z0-9_-]{1,100}$/.test(d.animacion)))return `${quien}: animación inválida.`;
  if(d.tipo_dano!==undefined&&(typeof d.tipo_dano!=='string'||d.tipo_dano.length>40))return `${quien}: tipo de daño inválido.`;
  return null;
 }

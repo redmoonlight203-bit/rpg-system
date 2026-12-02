@@ -1,3 +1,5 @@
+import {validarContencion,type DefinicionContencion} from "./contencion";
+import {validarOrden,type OrdenCondicionada} from "./ordenes-condicionadas";
 import {resolverNiveles,type EventoNivel,type ProgresionCombate} from './niveles-creaciones';
 import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla,trazoPatron} from './patron-area';
 import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,distanciaAtaque,origenDelBloque,bloqueDe,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
@@ -125,6 +127,7 @@ export type DimensionActiva={id:string;nombre:string;
   turnos_restantes?:number;esfera?:string;oxigeno:Record<string,number>;entradas:Record<string,Posicion>;
   objetos?:ObjetoAlmacen[];ronda_oleada?:number};
 export type Combatiente = {
+  contencion?:{estado:'agrietada'|'liberada'|'despertar_pendiente';turnos:number;def?:DefinicionContencion};
   rumbo?: DireccionOcular;
   /** Antorcha en la mano (ocupa una mano). */
   antorcha?: AntorchaPortada;
@@ -260,7 +263,9 @@ export type MovimientoVisual = {id:string;desde:Posicion;hasta:Posicion;tipo?:"d
 export type AparicionVisual = {id:string;animacion:string;posicion:Posicion;escala?:number;golpe?:boolean};
 export type DadoCombate = {caras:number;valor:number;motivo?:string};
 export type EventoVisual = {emisor?:string;action_id?:string;secuencia?:number;recibido_en?:number;creado_en?:number;vfx?:ConfiguracionVFX;geometria_vfx?:GeometriaVFX;movimientos?:MovimientoVisual[];transformaciones?:AparicionVisual[];activaciones?:AparicionVisual[];area?:Posicion[];id:string;nombre:string;accion?:string;dados:DadoCombate[];resultado?:string;cambios_vida?:CambioVida[];animacion?:Efecto["animacion"];arma_visual?:import('./animaciones-armas').TipoAnimacionArma;esqueleto?:import('./esqueletos').Esqueleto;desde?:Posicion;hasta?:Posicion};
+type OrdenActiva={autor:string;sujeto:string;vence:number;config:OrdenCondicionada;fase?:Efecto['requisito_forma']};
 export type Combate = {
+  ordenes_condicionadas?:OrdenActiva[];
   reaccion_pendiente?:SolicitudReaccion;
   /** Invocación pedida por un jugador: la valida y la materializa la pantalla del GM (sin clics). No se paga hasta entonces. */
   solicitud_invocacion?:SolicitudInvocacion;
@@ -311,6 +316,8 @@ export type Accion = {
   /** Potenciadores de rasgos compatibles con la técnica (Apéndice C). */
   potenciadores?: PotenciadorDisponible[];
   bloqueos_objetivo?: Record<string,string>;
+  /** Objetivos propios admitidos por alguna configuración, como un cable a la manifestación. */
+  objetivos_excepcion?: string[];
   /** Transformación por grafo: forma a la que lleva esta acción. */
   forma_destino?: string;
 };
@@ -1186,6 +1193,7 @@ function entrar(c: Combate, m: Combatiente, rng: RNG) {
   if(percepcion&&rng(100,"Percepción alterada")<=percepcion.probabilidad){m.percepcion_alterada={espejar:false,intercambiar:true,ocultar:false,aviso:true};log(c,`${m.nombre}: su percepción se altera este turno.`);}
   else delete m.percepcion_alterada;
   m.turnos++;
+  desgasteContencion(c,m,rng);
   // Posesión: se revisa cada turno mientras la vida esté en el umbral, incluso
   // en estado normal. No consume acción ni PH y respeta el resultado del dado.
   if(m.vida>0&&!m.transformacion?.descontrolada){
@@ -1415,10 +1423,12 @@ function registrar(c: Combate, fn: () => Combate, rng:RNG=dadoSeguro, autor:stri
     const a=n.miembros.find(m=>m.id===autor);
     if(a)a.contribucion=(a.contribucion||0)+n.miembros.reduce((t,m)=>{const antes=c.miembros.find(v=>v.id===m.id);return t+(antes?Math.max(0,m.bando!==a.bando?antes.vida-m.vida:m.vida-antes.vida):0);},0);
   }
+  for(const m of n.miembros)comprobarContencion(n,m);
   if(n.fase==='en_curso'){for(const m of n.miembros)comprobarUmbralEtapa(n,m);resolverCaidasInvocacion(n,rng);desvanecerHuerfanas(n);}
   evaluarCierre(n);
   if(n.fase==='en_curso'&&n.actual&&!n.miembros.some(m=>m.id===n.actual&&combatienteActivo(m))){n=siguienteInterno(n,rng);evaluarCierre(n);}
   if(n.fase==='en_curso')retirarInvocaciones(n);
+  if(n.ordenes_condicionadas)n.ordenes_condicionadas=n.ordenes_condicionadas.filter(o=>ordenVigente(n,o));
   if(n.fase==='en_curso'){
     actualizarLuz(c,n);
     sincronizarZonas(n,rng);sincronizarDominios(n,rng);sincronizarMiradas(n,rng);
@@ -1482,7 +1492,7 @@ export function cambiarSituacion(c:Combate,id:string,situacion:Situacion){
  if(!['activo','inconsciente','muerto','retirado','rendido','capturado'].includes(situacion))throw Error('Situación inválida.');
  return registrar(c,()=>{const n=copia(c),m=n.miembros.find(m=>m.id===id);if(!m)throw Error('Participante no encontrado.');m.situacion=situacion;if(situacion==='muerto')m.vida=0;log(n,`${m.nombre}: ${situacion}.`);return n;});
 }
-function limpiarFinal(n:Combate){cerrarDimensiones(n);delete n.zonas;delete n.conexiones;for(const m of n.miembros)delete m.separado;n.miembros=n.miembros.filter(m=>!m.invocacion);for(const m of n.miembros){if(m.transformacion)Object.assign(m,terminarTransformacion(m));m.transformaciones_usadas=[];delete m.vidas_formas;delete m.desgaste_etapas;delete m.dominio_activo;delete m.miradas_ronda;emitirMotor(n,'fin_combate',m,m,m,dadoSeguro);for(const d of recursosDe(m)){if(d.recuperacion==='vaciar')m.recursos_especiales={...m.recursos_especiales,[d.id]:0};else if(d.recuperacion!=='conservar'&&m.recursos_especiales)delete m.recursos_especiales[d.id];}m.estados=[];delete m.percepcion_alterada;if(m.motor){m.motor.modificadores=[];m.motor.habilidades=[];}delete m.arma;normalizar(m);}log(n,'Combate terminado: los estados temporales y armas efímeras desaparecen.');}
+function limpiarFinal(n:Combate){cerrarDimensiones(n);delete n.ordenes_condicionadas;delete n.zonas;delete n.conexiones;for(const m of n.miembros)delete m.separado;n.miembros=n.miembros.filter(m=>!m.invocacion);for(const m of n.miembros){if(m.transformacion)Object.assign(m,terminarTransformacion(m));m.transformaciones_usadas=[];delete m.vidas_formas;delete m.desgaste_etapas;delete m.dominio_activo;delete m.miradas_ronda;emitirMotor(n,'fin_combate',m,m,m,dadoSeguro);for(const d of recursosDe(m)){if(d.recuperacion==='vaciar')m.recursos_especiales={...m.recursos_especiales,[d.id]:0};else if(d.recuperacion!=='conservar'&&m.recursos_especiales)delete m.recursos_especiales[d.id];}m.estados=[];delete m.percepcion_alterada;if(m.motor){m.motor.modificadores=[];m.motor.habilidades=[];}delete m.arma;normalizar(m);}log(n,'Combate terminado: los estados temporales y armas efímeras desaparecen.');}
 export function finalizar(c:Combate){if(c.fase==='finalizado')return copia(c);return registrar(c,()=>{const n=copia(c);cerrarEncuentro(n,'Finalización manual del GM',null);return n;});}
 export function descansar(c: Combate) {
   if (c.fase === "en_curso")
@@ -1540,14 +1550,14 @@ export function bloqueoPisosAccion(desde:CapaTablero,hacia:CapaTablero,e:Efecto,
 type FichaApuntable=FuenteHuella&{id:string;bando:string;posicion:Posicion;capa:CapaTablero};
 export const requiereFichaApuntada=(e:Efecto|undefined)=>!!e?.tablero&&e.tablero.forma==='individual'&&e.tablero.origen_area!=='lanzador'&&!e.tablero.movimiento_lanzador&&!e.zona&&!e.portal&&!e.dimension&&!e.manifestacion&&e.vision?.modo!=='abrir'&&!['desplazamiento','transformacion'].includes(e.efecto);
 /** Motivo de bloqueo al apuntar a una ficha cuando la técnica va a un objetivo. */
-export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApuntable&{caido?:boolean;vida?:number},mapa?:MapaCombate){
+export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApuntable&{caido?:boolean;vida?:number},mapa?:MapaCombate,excepcion=false){
  const tactica=e.tablero;
  if(!tactica||!requiereFichaApuntada(e))return;
  if(!a.posicion||!t.posicion)return 'El objetivo no está en el tablero.';
  const alcance=tactica.alcance;
  if((t.caido||t.vida===0)&&e.efecto!=='curacion')return 'El objetivo está fuera de combate.';
  if(a.id===t.id&&e.efecto==='dano'&&tactica.afecta!=='yo')return 'Elige a otro objetivo para atacar.';
- if(!objetivoDelArea(a,t,e))return 'Esta técnica no puede elegir a ese objetivo.';
+ if(!excepcion&&!objetivoDelArea(a,t,e))return 'Esta técnica no puede elegir a ese objetivo.';
  if(e.suelo&&t.capa==='aire')return 'El objetivo está en el aire.';
  if(mapa?.pisos){
   const fallo=bloqueoPisosAccion(a.capa,t.capa,e,ocultoEnNubes(mapa,t.capa,casillasHuella(t,t.posicion).map(claveHuella)));
@@ -1559,7 +1569,7 @@ export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApunta
 /** Comprueba las áreas ofensivas ordinarias antes de elegir potenciadores. */
 export function bloqueoAreaApuntada(e:Efecto,a:FichaApuntable,fichas:(FichaApuntable&{caido?:boolean;vida?:number})[],centro:Posicion|undefined,dim:{columnas:number;filas:number},mapa?:MapaCombate,bloqueos?:Record<string,string>,reflejado=false){
  const t=e.tablero;
- if(!t||e.efecto!=='dano'||t.forma==='individual'||e.zona||e.remoto||t.movimiento_lanzador)return;
+ if(!t||e.efecto!=='dano'||t.forma==='individual'||e.zona||e.remoto||t.movimiento_lanzador||['manifestacion','corredor','dos_emisores'].includes(t.origen_area||''))return;
  const desdeLanzador=t.origen_area==='lanzador'&&t.patron?.orientacion!=='apuntar';
  const punto=desdeLanzador?a.posicion:centro;
  if(!punto)return 'Elige una casilla dentro del alcance.';
@@ -1575,7 +1585,7 @@ export function bloqueoObjetivoCombate(c:Combate,a:Combatiente,accion:Accion,t:C
  if(!requiereFichaApuntada(e))return bloqueoAreaApuntada(e,ficha(a),c.miembros.filter(t=>mismoTablero(a,t)).map(ficha),centro||(t&&p[t.id]),medidasDe(c,a),mapa,accion.bloqueos_objetivo);
  if(!t)return 'Elige un objetivo en el tablero.';
  if(!mismoTablero(a,t))return 'El objetivo está en otra dimensión.';
- return accion.bloqueos_objetivo?.[t.id]||bloqueoObjetivoApuntado(e,ficha(a),ficha(t),mapa);
+ return accion.bloqueos_objetivo?.[t.id]||bloqueoObjetivoApuntado(e,ficha(a),ficha(t),mapa,accion.objetivos_excepcion?.includes(t.id));
 }
 /** Conceptos básicos vigentes. Sustitución por id: personaje > objeto equipado > habilidad (incluidas las heredadas). */
 export function conceptosDe(m: Combatiente): { desarmado: ConceptoDesarmado; guardia: ConceptoGuardia } {
@@ -1591,7 +1601,7 @@ function desarmadoDe(m: Combatiente): Efecto {
   if (c === DESARMADO_BASE) return basico();
   return { ...basico(), nombre: c.nombre, cantidad: c.dano.cantidad, caras: c.dano.caras, modificador: c.dano.modificador, tipo_dano: c.dano.tipo_dano,
     ...(c.dano.elemento && c.dano.elemento !== 'ninguno' ? { elemento: c.dano.elemento } : {}), ...(c.dano.naturaleza ? { naturaleza: c.dano.naturaleza } : {}),
-    coste_fatiga: c.coste.fatiga || undefined, esqueleto: c.animacion, ...(c.estado_impacto ? { estado_impacto: c.estado_impacto } : {}),
+    coste_fatiga: c.coste.fatiga || undefined, esqueleto: c.animacion,vfx:c.vfx, ...(c.estado_impacto ? { estado_impacto: c.estado_impacto } : {}),
     tablero: { alcance: c.alcance, forma: 'individual', tamano: 0, afecta: 'todos' } };
 }
 /** Definición visual del esqueleto (propio del GM o base) con los ajustes de longitud y color del arma. */
@@ -1929,6 +1939,82 @@ export function areaAtaqueMovil(ficha:FuenteHuella,origen:Posicion,punto:Posicio
  *    si le queda otra, `accion_usada` vuelve a `false`. Con una sola no se anota nada: los datos antiguos no cambian.
  *  - Adicional: solo en su turno, antes o después de la principal. Legendaria: dentro o fuera de su turno.
  *    Ninguna de las dos gasta la principal. */
+export function definicionContencion(m:Combatiente){
+ return [...habilidadesDe(m),...m.configuracion.pasivas||[],...Object.values(piezas(m))].filter(h=>!requisitosFuente(m,h).length).flatMap(h=>h.efectos||[]).find(e=>e.solo_pasivo&&e.contencion)?.contencion;
+}
+function comprobarContencion(c:Combate,m:Combatiente){
+ if(c.fase==='preparacion'||m.contencion?.estado==='liberada'||m.contencion?.estado==='despertar_pendiente')return;
+ const def=m.contencion?.def||definicionContencion(m);
+ if(!def||validarContencion(def))return;
+ if(situacionCombatiente(m)==='muerto'||m.vida<=0&&def.requiere_muerte_confirmada===false){
+  m.contencion={estado:'despertar_pendiente',turnos:m.contencion?.turnos||0,def};
+  log(c,`[GM] ${m.nombre}: la contención se rompe. El siguiente encuentro queda pendiente de preparación.`);
+  return;
+ }
+ if(!m.contencion&&m.vida*100<=maxVida(m)*def.umbral_pct){
+  m.contencion={estado:'agrietada',turnos:0,def};
+  if(def.animacion)encolarActivacion(c,{id:def.animacion},m);
+  log(c,`[GM] ${m.nombre}: la contención se agrieta.`);
+ }
+}
+function desgasteContencion(c:Combate,m:Combatiente,rng:RNG){
+ if(!m.contencion||m.contencion.estado!=='agrietada'||!m.contencion.def||m.vida<=0)return;
+ const {def}=m.contencion;
+ m.contencion.turnos++;
+ // El daño interno conserva su límite natural de vida y no entra en la cadena de ataques o reacciones.
+ let daño=0;
+ for(let i=0;i<m.contencion.turnos*def.dados_por_turno&&daño<m.vida;i++)daño+=rng(def.caras,'Desgaste interno');
+ const perdido=Math.min(m.vida,daño),resultado=danarTransformado(m,perdido);
+ if(resultado.forma_rota)guardarVidaForma(m,0);
+ Object.assign(m,resultado.actor);
+ if(def.animacion)encolarActivacion(c,{id:def.animacion},m);
+ log(c,`${m.nombre} sufre ${perdido} de daño interno.`);
+ comprobarContencion(c,m);
+}
+export function liberarContencion(c:Combate,id:string):Combate{
+ return registrar(c,()=>{
+  const n=copia(c),m=n.miembros.find(x=>x.id===id);
+  if(!m||m.contencion||!combatienteActivo(m)||!definicionContencion(m))throw Error('La contención solo se puede liberar mientras está intacta.');
+  m.contencion={estado:'liberada',turnos:0};
+  log(n,`[GM] ${m.nombre}: se ha liberado la contención.`);
+  return n;
+ });
+}
+function ordenVigente(c:Combate,o:OrdenActiva){
+ const fuente=c.miembros.find(m=>m.id===o.autor);
+ return c.fase==='en_curso'&&o.vence>c.ronda&&!!fuente&&combatienteActivo(fuente)&&
+  c.miembros.some(m=>m.id===o.sujeto&&combatienteActivo(m))&&(o.config.persiste_sin_fase||cumpleFase(fuente,o.fase));
+}
+function implantarOrden(c:Combate,a:Combatiente,t:Combatiente,e:Efecto){
+ const config=e.orden_condicionada!;
+ const ordenes=(c.ordenes_condicionadas||[]).filter(o=>ordenVigente(c,o));
+ if(ordenes.some(o=>o.sujeto===t.id)||ordenes.filter(o=>o.autor===a.id).length>=config.max_activas)throw Error('Ya existe una orden en el objetivo o se alcanzó el máximo de órdenes.');
+ c.ordenes_condicionadas=[...ordenes,{autor:a.id,sujeto:t.id,vence:c.ronda+config.rondas,config,fase:e.requisito_forma}];
+ log(c,`[GM] ${t.nombre} recibe una orden latente.`);
+}
+function resolverOrden(c:Combate,orden:OrdenActiva,actor:Combatiente,rng:RNG){
+ c.ordenes_condicionadas=c.ordenes_condicionadas!.filter(o=>o.sujeto!==actor.id);
+ const s=orden.config.resistencia;
+ if(s&&salvacion(c,actor,s.cd,s.atributo,rng)){log(c,`${actor.nombre} resiste la orden condicionada.`);return false;}
+ return true;
+}
+function aplicarOrdenALanzar(c:Combate,actor:Combatiente,accion:Accion,objetivo:string,rng:RNG){
+ const e=accion.efecto;
+ const disparador=e.efecto==='dano'&&requiereFichaApuntada(e)?'ataque':accion.id.startsWith('hab:')||accion.id.startsWith('equipo:')?'tecnica':null;
+ const orden=c.ordenes_condicionadas?.find(o=>o.sujeto===actor.id&&o.config.disparador===disparador&&ordenVigente(c,o));
+ if(!orden)return;
+ const n=copia(c),nueva=n.miembros.find(m=>m.id===actor.id)!;
+ if(!resolverOrden(n,orden,nueva,rng))return {c:n};
+ if(orden.config.resultado==='cancelar'){log(n,`${actor.nombre} interrumpe la técnica por una orden condicionada.`);return {c:n,cancela:true};}
+ const posiciones=posicionesTablero(n),origen=posiciones[actor.id];
+ const aliados=n.miembros.filter(t=>t.bando===actor.bando&&t.id!==actor.id&&t.id!==objetivo&&combatienteActivo(t)&&mismoTablero(actor,t));
+ const ataque={...accion,efecto:{...e,tablero:{...e.tablero!,afecta:'todos' as const}}};
+ const destino=aliados.filter(t=>!bloqueoObjetivoCombate(n,nueva,ataque,t))
+  .sort((a,b)=>distanciaAtaque(nueva,origen,a,posiciones[a.id])-distanciaAtaque(nueva,origen,b,posiciones[b.id])||a.id.localeCompare(b.id))[0];
+ if(!destino){log(n,`${actor.nombre} ejecuta su ataque: la orden no encuentra un aliado alcanzable.`);return {c:n};}
+ log(n,`${actor.nombre} desvía el ataque hacia ${destino.nombre} por una orden condicionada.`);
+ return {c:n,redirige:destino.id};
+}
 function actuarInterno(
   c: Combate,
   actorId: string,
@@ -1940,10 +2026,17 @@ function actuarInterno(
   autonomo = false,
   potenciadores: EleccionPotenciador[] = [],
 ) {
+  let canceloOrden=false;
   const base=(entrada:Combate,fueraDeTurno=false)=>{
     const origen=entrada.miembros.find(m=>m.id===actorId);
     const fuente=origen?.configuracion.progresion&&!origen.rafaga?acciones(origen).find(a=>a.id===accionId)?.progreso_id:undefined;
-    const n=actuarBase(entrada,actorId,accionId,objetivoId,rng,forzar,centro,autonomo,potenciadores,fueraDeTurno);
+    const accion=origen&&entrada.ordenes_condicionadas?.length?accionesEnCombate(entrada,origen).find(a=>a.id===accionId):undefined;
+    const viable=origen&&accion&&!bloqueoAccion(accion,{...origen,stats:estadisticas(origen),ph:phDisponibles(pagadorDe(entrada,origen))},true,presupuestoRestante(entrada,origen),forzar)&&
+     !bloqueoObjetivoCombate(entrada,origen,accion,entrada.miembros.find(m=>m.id===objetivoId),centro);
+    const orden=viable&&origen&&accion&&entrada.fase==='en_curso'&&(entrada.actual===actorId||fueraDeTurno)&&combatienteActivo(origen)?aplicarOrdenALanzar(entrada,origen,accion,objetivoId,rng):undefined;
+    if(orden?.cancela){canceloOrden=true;delete orden.c.resultado;return orden.c;}
+    const n=actuarBase(orden?.c||entrada,actorId,accionId,orden?.redirige||objetivoId,rng,forzar,orden?.redirige?undefined:centro,autonomo,potenciadores,fueraDeTurno,!!orden?.redirige);
+    if(orden?.redirige)n.objetivo_final=orden.redirige;
     if(fuente)progresar(n,n.miembros.find(m=>m.id===actorId)!,'uso',fuente);
     return n;
   };
@@ -1975,6 +2068,7 @@ function actuarInterno(
   const n=base({...c,miembros:c.miembros.map(m=>m.id===actorId?{...m,accion_usada:false}:m)},tipo==='legendaria');
   const a=n.miembros.find(m=>m.id===actorId)!;
   a.accion_usada=actor.accion_usada;
+  if(canceloOrden)return n;
   anotarGasto(n,a,tipo);
   log(n,`${a.nombre} usa una acción ${tipo} (quedan ${quedan-1}).`);
   return n;
@@ -1990,6 +2084,7 @@ function actuarBase(
   autonomo: boolean,
   potenciadores: EleccionPotenciador[],
   fueraDeTurno: boolean,
+  redirigida=false,
 ) {
   const n = copia(c),
     a = n.miembros.find((m) => m.id === actorId);
@@ -2091,6 +2186,7 @@ function actuarBase(
     a.accion_usada=true;normalizar(a);return n;
   }
   let e = act.efecto;
+  if(redirigida&&e.tablero)e={...e,tablero:{...e.tablero,afecta:'todos'}};
   if(selloMagico(a)&&esMagica(e))throw Error('El colapso energético bloquea las habilidades mágicas.');
   if(e.requiere_zona&&!continua&&!(n.zonas||[]).some(z=>z.creador===a.id&&z.def.id===e.requiere_zona))throw Error(`${act.nombre} necesita una zona activa: ${e.requiere_zona.replace(/_/g,' ')}.`);
   if(e.remoto&&!continua&&(e.remoto.reunir||e.remoto.intercambiar)&&!manifestacionDe(n,a))throw Error(`${act.nombre} necesita el objeto separado.`);
@@ -2123,6 +2219,8 @@ function actuarBase(
   const pagador=pagadorDe(n,a);
   const propia=t&&!continua&&e.conexion?.cable&&manifestacionDe(n,a)?.id===t.id?t:undefined;
   if(propia){
+    const accionCable={...act,objetivos_excepcion:[propia.id]};
+    const fallo=bloqueoObjetivoCombate(n,a,accionCable,propia);if(fallo)throw Error(fallo);
     if(phDisponibles(pagador)<coste)throw Error('PH insuficientes.');
     if(fatiga&&(a.agotado||a.fatiga+fatiga>(s.fatiga||0)))throw Error('Fatiga insuficiente.');
     pagador.ph=phDisponibles(pagador)-coste;a.fatiga+=fatiga;if(fatiga)a.uso_fatiga=true;
@@ -2245,6 +2343,14 @@ function actuarBase(
     if(t&&temidos.includes(t.id)&&!tactica?.forma||t&&temidos.includes(t.id)&&tactica?.forma==='individual')throw Error(`${a.nombre} está asustado: no puede atacar a su fuente.`);
     objetivos=objetivos.filter(o=>!temidos.includes(o.id));
     if(tactica&&!objetivos.length)throw Error('No hay objetivos válidos en el área.');
+  }
+  if(e.requiere_dominio){
+    const d=dominioDe(a),sometidos=a.dominio_activo?.controlados||[];
+    if(!d||!origen||a.en_dimension)throw Error('Esta técnica requiere un dominio activo.');
+    const celdas=new Set(casillasDominio(origen,d,dimensiones));
+    if(!punto||!celdas.has(claveHuella(punto)))throw Error('Apunta dentro del dominio activo.');
+    objetivos=objetivos.filter(o=>sometidos.includes(o.id)&&casillasHuella(o,posiciones[o.id]).some(q=>celdas.has(claveHuella(q))));
+    if(!objetivos.length)throw Error('No hay objetivos sometidos en esta parte del dominio.');
   }
   if(e.contacto_visual&&objetivos.some(t=>!contactoEntre(n,a,t,posiciones)))throw Error('Se requiere contacto visual mutuo.');
   if(e.requiere_control_fuente&&objetivos.some(t=>controlDe(t)?.fuente!==a.id))throw Error('El objetivo debe estar bajo tu control.');
@@ -2440,6 +2546,13 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
   }
   if (e.efecto !== "dano") {
     // Inmunidad completa: se bloquea ANTES de la salvación (no hay tirada).
+    if(e.orden_condicionada){
+      const error=validarOrden(e.orden_condicionada);if(error)throw Error(error);
+      const def:DefinicionEstado={id:'orden_condicionada',nombre:'Orden condicionada',categoria:'mental',subcategoria:'control',duracion:{tipo:'combate'},efectos:[]};
+      if(puedeAplicar(n,t,def.id,def,e)==='no')return n;
+      if(!e.salvacion||!salvacion(n,t,e.salvacion.cd,e.salvacion.atributo,rng))implantarOrden(n,a,t,e);
+      return n;
+    }
     const defEstado = e.efecto === "estado" && !e.aterrizar && !e.vuelo && !e.aprendizaje ? (e.estado_def || definicionBase(e.estado_tipo || "")) : undefined;
     const claveEstado = e.estado_def ? e.estado_def.id : (e.estado_tipo || "narrativo") === "narrativo" ? "estado:" + e.id : e.estado_tipo!;
     const permiso = e.efecto === "estado" && !e.aterrizar && !e.vuelo && !e.aprendizaje ? puedeAplicar(n, t, claveEstado, defEstado, e) : 'si';
@@ -2457,6 +2570,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
       return n;
     }
     if (e.efecto === "estado") {
+      if(e.desplaza_sin_estado||!e.estado&&!e.estado_def&&!e.estado_tipo&&e.tablero?.desplazamiento){secundariosTablero(n,a,t,e,centro,supera);return n;}
       if (supera) {
         log(n, `${t.nombre} evita el estado.`);
         return n;
@@ -3435,7 +3549,8 @@ export function accionesEnCombate(c:Combate,m:Combatiente):Accion[]{
     e.descarga&&!(c.conexiones||[]).some(k=>k.tipo==='objetivo'&&k.clave===e.descarga!.clave&&k.origen===m.id&&k.destino===t.id)?'El objetivo debe estar conectado.':undefined;
    return motivo?[[t.id,motivo]]:[];
   })):undefined;
-  return {...a,bloqueada,enfriamiento,bloqueos_objetivo};
+  const emisor=e.conexion?.cable?manifestacionDe(c,m):undefined;
+  return {...a,bloqueada,enfriamiento,bloqueos_objetivo,...(emisor?{objetivos_excepcion:[emisor.id]}:{})};
  }), ...accionesSostener(c,m)];
 }
 /** Las criaturas cuyo invocador cae o deja el combate se desvanecen al instante. */
@@ -3792,6 +3907,7 @@ function danarAlAtravesar(n:Combate,m:Combatiente,camino:Posicion[],rng:RNG){
       registro.ids.push(t.id);
       const v=Math.max(0,dados(n,at.cantidad,at.caras,rng,dano.nombre)+(at.modificador||0));
       log(n,`${m.nombre} atraviesa a ${t.nombre}: ${v}.`);
+      if(at.animacion)encolarActivacion(n,{id:at.animacion},t,true);
       recibir(n,m,t,dano,v,[],rng);
     }
   }
@@ -3970,7 +4086,7 @@ function resolverCadena(n:Combate,a:Combatiente,primero:Combatiente,e:Efecto,act
   const cfg=e.cadena!;
   const impactos:Record<string,number>={[primero.id]:1};
   let ultimo=primero.id,desde=posicionesTablero(n)[primero.id],usosConductor=0,saltos=0,enConductor=false;
-  const maxSaltos=cfg.max_saltos||60,conductor=cfg.conductor_manifestacion?manifestacionDe(n,a):undefined;
+  const maxSaltos=cfg.max_saltos??n.miembros.length*cfg.max_por_objetivo,conductor=cfg.conductor_manifestacion?manifestacionDe(n,a):undefined;
   const golpe:Efecto={...e,cadena:undefined,conexion:undefined,tablero:undefined};
   while(saltos<maxSaltos&&desde&&a.vida>0){
     const pos=posicionesTablero(n);
@@ -3991,6 +4107,7 @@ function resolverCadena(n:Combate,a:Combatiente,primero:Combatiente,e:Efecto,act
     saltos++;impactos[t.id]=(impactos[t.id]||0)+1;ultimo=t.id;
     log(n,`${act.nombre} salta a ${t.nombre} (impacto ${impactos[t.id]} de ${cfg.max_por_objetivo}).`);
     resolverEfecto(n,a,t,golpe,act,rng);
+    if(e.vfx?.impacto)encolarActivacion(n,{id:e.vfx.impacto,escala:e.vfx.escala},t,true);
     desde=posicionesTablero(n)[t.id];
   }
   if(saltos>=maxSaltos)log(n,`${act.nombre} se detiene al alcanzar ${maxSaltos} saltos.`);
@@ -4531,7 +4648,10 @@ export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: R
     if(!coste)throw Error('Casilla ocupada o fuera de tu movimiento disponible.');
     const n=copia(c), posiciones=posicionesTablero(c);
     for(const m of n.miembros)m.posicion=posiciones[m.id];
-    const m=n.miembros.find(m=>m.id===actorId)!;m.posicion={...destino};
+    const m=n.miembros.find(m=>m.id===actorId)!;
+    const orden=n.ordenes_condicionadas?.find(o=>o.sujeto===m.id&&o.config.disparador==='movimiento'&&ordenVigente(n,o));
+    if(orden&&resolverOrden(n,orden,m,rng)){log(n,`${m.nombre} se detiene por una orden condicionada.`);return n;}
+    m.posicion={...destino};
     m.rumbo=direccionAtaque(posiciones[actorId],destino)||rumboDe(m);
     m.movimiento={turno:m.turnos,gastado:(m.movimiento?.turno===m.turnos?m.movimiento.gastado:0)+coste};
     const ruta=rutaMovimiento(m,posiciones[actorId],destino,distancias,mapaDe(c,m),tiene(m,'vuelo'));

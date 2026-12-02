@@ -57,11 +57,11 @@ const editable=(t:EventTarget|null)=>typeof HTMLElement!=='undefined'&&t instanc
 export type FichaTablero={vfx?:AnimacionEtapa;id:string;nombre:string;bando:string;vida?:number;max_vida?:number;caido?:boolean;imagen_url?:string;estados?:string[];
  /** Capa calculada por el motor y estados con icono (las fichas antiguas solo traen nombres). */
  capa?:Capa;estados_detalle?:EstadoBarra[];posicion:Posicion;huella?:Huella;huella_reserva?:Huella;rumbo?:DireccionOcular};
-export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,vidaPropia,onEjecutar,puedeEjecutar=false,bloqueoHabilidad,bloqueosObjetivo,seleccionaCasillas=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[],luz,onAtaqueCiego}:{luz?:VistaLuz|null;
+export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,vidaPropia,onEjecutar,puedeEjecutar=false,bloqueoHabilidad,bloqueosObjetivo,objetivosExcepcion,seleccionaCasillas=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[],luz,onAtaqueCiego}:{luz?:VistaLuz|null;
   /** Con iluminación: atacar una casilla que no se distingue (oscura o en penumbra) con la acción elegida. */
   onAtaqueCiego?:(p:Posicion)=>void;zonas?:ZonaTablero[];niebla?:CampoVisual;rumbo?:DireccionOcular;onGirar?:(direccion:DireccionOcular)=>void;reflejado?:boolean;ocular?:VistaOcular|null;turnoPropio?:boolean;fichas:FichaTablero[];columnas?:number;filas?:number;actual?:string|null;objetivo:string;moviendo:boolean;alcanzables?:Record<string,number>;ocupado:boolean;onObjetivo:(id:string)=>void;onMover:(p:Posicion)=>void;habilidad?:Efecto;lanzador?:string;centro?:Posicion|null;onApuntar?:(p:Posicion,id?:string)=>void;puedeApuntar?:boolean;evento?:EventoVisual;eventosVisuales?:readonly EventoVisual[];mapa?:MapaCombate;perspectiva?:string;vidaPropia?:readonly string[];
   /** Si existe, un clic sobre un objetivo válido ejecuta la acción (con «segundo clic» activo, el primero solo previsualiza). */
-  onEjecutar?:(sel:{objetivo?:string;centro?:Posicion})=>void;puedeEjecutar?:boolean;bloqueoHabilidad?:string;bloqueosObjetivo?:Record<string,string>;seleccionaCasillas?:boolean}){
+  onEjecutar?:(sel:{objetivo?:string;centro?:Posicion})=>void;puedeEjecutar?:boolean;bloqueoHabilidad?:string;bloqueosObjetivo?:Record<string,string>;objetivosExcepcion?:string[];seleccionaCasillas?:boolean}){
  const celdasVisibles=useMemo(()=>niebla?new Set(niebla.casillas):null,[niebla]);
  const subsueloVisible=useMemo(()=>new Set(niebla?.subsuelo||[]),[niebla]);
  const penumbra=useMemo(()=>new Set(niebla?.penumbra||[]),[niebla]);
@@ -128,7 +128,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const motivoFicha=(f:FichaTablero)=>{
   if(!habilidad||!origen)return;
   if(estaCaida(f)&&habilidad.efecto!=='curacion')return 'El objetivo está fuera de combate.';
-  return bloqueosObjetivo?.[f.id]||bloqueoObjetivoApuntado(habilidad,{...origen,capa:capaOrigen},{...f,capa:capaFicha(f)},mapa);
+  return bloqueosObjetivo?.[f.id]||bloqueoObjetivoApuntado(habilidad,{...origen,capa:capaOrigen},{...f,capa:capaFicha(f)},mapa,objetivosExcepcion?.includes(f.id));
  };
  const fichaValida=(f:FichaTablero)=>!!origen&&(!celdasVisibles||casillasHuella(f,f.posicion).some(p=>celdasVisibles.has(claveCasilla(p))))&&!motivoFicha(f);
  const motivoAreaEn=(p:Posicion)=>habilidad&&origen?bloqueoAreaApuntada(habilidad,{...origen,capa:capaOrigen},fichas.map(f=>({...f,capa:capaFicha(f)})),p,{columnas,filas},mapa,bloqueosObjetivo,reflejado):undefined;
@@ -344,7 +344,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const alcanceTexto=t?`${t.alcance} ${t.alcance===1?'casilla':'casillas'}${tamanoLanzador.ancho*tamanoLanzador.alto>1?` (${tamanoLanzador.ancho} × ${tamanoLanzador.alto} por casilla)`:''}`:'';
  const ayuda=moviendo?(segundoClic?'Toca una casilla azul para ver la ruta; otra vez para moverte.':'Pasa el cursor para ver la ruta y haz clic para moverte.'):
   bloqueoHabilidad|| (individual&&onEjecutar?(fichas.some(fichaValida)?`Alcance: ${alcanceTexto}. ${segundoClic?'Toca un objetivo resaltado dos veces.':'Haz clic en un objetivo resaltado.'}`:'Sin objetivos válidos al alcance.'):
-  motivoArea|| (patron?(apuntaPatron?'Orienta el patrón desde tu ficha.':'Ejecuta el patrón desde la barra.'):t?.origen_area==='lanzador'?'Ejecuta el área desde la barra.':t?`Alcance: ${alcanceTexto}. Elige una casilla resaltada.`:habilidad&&onEjecutar?'Elige un objetivo.':'Elige una acción o inspecciona una ficha del mapa.'));
+  motivoArea|| (patron?(apuntaPatron?'Orienta el patrón desde tu ficha.':'Ejecuta el patrón desde la barra.'):t&&habilidad&&esAccionPropia(habilidad.id,habilidad)?'Ejecuta el área desde la barra.':t?`Alcance: ${alcanceTexto}. Elige una casilla resaltada.`:habilidad&&onEjecutar?'Elige un objetivo.':'Elige una acción o inspecciona una ficha del mapa.'));
  return <section style={{'--herida':herida,'--cols':columnas,'--rows':filas,...estiloOcular(ocular)} as CSSProperties} className={`tactical-field campo area-${t?.color||'azul'}`} aria-label="Tablero de combate">
   {perspectiva&&<div className="tactical-danger-border" aria-hidden="true"/>}
   {golpePropio&&<span key={evento?.id} className="tactical-player-hit" aria-hidden="true"/>}

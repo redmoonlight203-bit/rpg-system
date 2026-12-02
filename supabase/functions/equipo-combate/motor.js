@@ -1,4 +1,40 @@
 // GENERADO por scripts/preparar-motor-edge.mjs. No editar directamente.
+const { validarContencion } = (() => {
+const nuevaContencion = () => ({ umbral_pct: 10, caras: 20, dados_por_turno: 1, requiere_muerte_confirmada: true, animacion: 'contencion-grieta' });
+function validarContencion(d) {
+    if (d === undefined)
+        return null;
+    if (!d || !Number.isInteger(d.umbral_pct) || d.umbral_pct < 1 || d.umbral_pct > 99 || !Number.isInteger(d.caras) || d.caras < 2 || d.caras > 100 ||
+        !Number.isInteger(d.dados_por_turno) || d.dados_por_turno < 1 || d.dados_por_turno > 10)
+        return 'Configura el porcentaje de ruptura y los dados de desgaste.';
+    if (d.requiere_muerte_confirmada !== undefined && typeof d.requiere_muerte_confirmada !== 'boolean')
+        return 'Elige cuándo se confirma el despertar.';
+    if (d.animacion !== undefined && (typeof d.animacion !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(d.animacion)))
+        return 'Identificador de animación inválido.';
+    return null;
+}
+
+return { validarContencion };
+})();
+const { validarOrden } = (() => {
+const nuevaOrden = () => ({ disparador: 'ataque', resultado: 'redirigir_aliado', rondas: 3, max_activas: 2, resistencia: { cd: 14, atributo: 'salvacion' } });
+function validarOrden(o) {
+    if (o === undefined)
+        return null;
+    if (!o || !['ataque', 'tecnica', 'movimiento'].includes(o.disparador) || !['redirigir_aliado', 'cancelar'].includes(o.resultado) || o.resultado === 'redirigir_aliado' && o.disparador !== 'ataque')
+        return 'Selecciona un disparador y un resultado compatibles.';
+    if (!Number.isInteger(o.rondas) || o.rondas < 1 || o.rondas > 10 || !Number.isInteger(o.max_activas) || o.max_activas < 1 || o.max_activas > 10)
+        return 'La orden admite de 1 a 10 rondas y órdenes activas.';
+    if (o.persiste_sin_fase !== undefined && typeof o.persiste_sin_fase !== 'boolean')
+        return 'Vigencia de la orden inválida.';
+    const s = o.resistencia;
+    if (s && (!Number.isInteger(s.cd) || s.cd < 1 || s.cd > 100 || typeof s.atributo !== 'string' || !/^[a-z_][a-z_0-9]{0,63}$/.test(s.atributo)))
+        return 'La resistencia de la orden necesita un atributo y una CD válidos.';
+    return null;
+}
+
+return { validarOrden };
+})();
 const { resolverNiveles } = (() => {
 const EVENTOS_NIVEL = {
     uso: 'Usar la creación',
@@ -3271,6 +3307,8 @@ function validarDano(d, quien) {
         return `${quien}: dados inválidos.`;
     if (d.modificador !== undefined && !entero(d.modificador, -999, 999))
         return `${quien}: modificador inválido.`;
+    if (d.animacion !== undefined && (typeof d.animacion !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(d.animacion)))
+        return `${quien}: animación inválida.`;
     if (d.tipo_dano !== undefined && (typeof d.tipo_dano !== 'string' || d.tipo_dano.length > 40))
         return `${quien}: tipo de daño inválido.`;
     return null;
@@ -5049,6 +5087,7 @@ function entrar(c, m, rng) {
     else
         delete m.percepcion_alterada;
     m.turnos++;
+    desgasteContencion(c, m, rng);
     // Posesión: se revisa cada turno mientras la vida esté en el umbral, incluso
     // en estado normal. No consume acción ni PH y respeta el resultado del dado.
     if (m.vida > 0 && !m.transformacion?.descontrolada) {
@@ -5364,6 +5403,8 @@ function registrar(c, fn, rng = dadoSeguro, autor = c.actual) {
         if (a)
             a.contribucion = (a.contribucion || 0) + n.miembros.reduce((t, m) => { const antes = c.miembros.find(v => v.id === m.id); return t + (antes ? Math.max(0, m.bando !== a.bando ? antes.vida - m.vida : m.vida - antes.vida) : 0); }, 0);
     }
+    for (const m of n.miembros)
+        comprobarContencion(n, m);
     if (n.fase === 'en_curso') {
         for (const m of n.miembros)
             comprobarUmbralEtapa(n, m);
@@ -5377,6 +5418,8 @@ function registrar(c, fn, rng = dadoSeguro, autor = c.actual) {
     }
     if (n.fase === 'en_curso')
         retirarInvocaciones(n);
+    if (n.ordenes_condicionadas)
+        n.ordenes_condicionadas = n.ordenes_condicionadas.filter(o => ordenVigente(n, o));
     if (n.fase === 'en_curso') {
         actualizarLuz(c, n);
         sincronizarZonas(n, rng);
@@ -5464,7 +5507,7 @@ export function cambiarSituacion(c, id, situacion) {
         throw Error('Participante no encontrado.'); m.situacion = situacion; if (situacion === 'muerto')
         m.vida = 0; log(n, `${m.nombre}: ${situacion}.`); return n; });
 }
-function limpiarFinal(n) { cerrarDimensiones(n); delete n.zonas; delete n.conexiones; for (const m of n.miembros)
+function limpiarFinal(n) { cerrarDimensiones(n); delete n.ordenes_condicionadas; delete n.zonas; delete n.conexiones; for (const m of n.miembros)
     delete m.separado; n.miembros = n.miembros.filter(m => !m.invocacion); for (const m of n.miembros) {
     if (m.transformacion)
         Object.assign(m, terminarTransformacion(m));
@@ -5549,7 +5592,7 @@ export function bloqueoPisosAccion(desde, hacia, e, oculto = false) {
 }
 export const requiereFichaApuntada = (e) => !!e?.tablero && e.tablero.forma === 'individual' && e.tablero.origen_area !== 'lanzador' && !e.tablero.movimiento_lanzador && !e.zona && !e.portal && !e.dimension && !e.manifestacion && e.vision?.modo !== 'abrir' && !['desplazamiento', 'transformacion'].includes(e.efecto);
 /** Motivo de bloqueo al apuntar a una ficha cuando la técnica va a un objetivo. */
-export function bloqueoObjetivoApuntado(e, a, t, mapa) {
+export function bloqueoObjetivoApuntado(e, a, t, mapa, excepcion = false) {
     const tactica = e.tablero;
     if (!tactica || !requiereFichaApuntada(e))
         return;
@@ -5560,7 +5603,7 @@ export function bloqueoObjetivoApuntado(e, a, t, mapa) {
         return 'El objetivo está fuera de combate.';
     if (a.id === t.id && e.efecto === 'dano' && tactica.afecta !== 'yo')
         return 'Elige a otro objetivo para atacar.';
-    if (!objetivoDelArea(a, t, e))
+    if (!excepcion && !objetivoDelArea(a, t, e))
         return 'Esta técnica no puede elegir a ese objetivo.';
     if (e.suelo && t.capa === 'aire')
         return 'El objetivo está en el aire.';
@@ -5577,7 +5620,7 @@ export function bloqueoObjetivoApuntado(e, a, t, mapa) {
 /** Comprueba las áreas ofensivas ordinarias antes de elegir potenciadores. */
 export function bloqueoAreaApuntada(e, a, fichas, centro, dim, mapa, bloqueos, reflejado = false) {
     const t = e.tablero;
-    if (!t || e.efecto !== 'dano' || t.forma === 'individual' || e.zona || e.remoto || t.movimiento_lanzador)
+    if (!t || e.efecto !== 'dano' || t.forma === 'individual' || e.zona || e.remoto || t.movimiento_lanzador || ['manifestacion', 'corredor', 'dos_emisores'].includes(t.origen_area || ''))
         return;
     const desdeLanzador = t.origen_area === 'lanzador' && t.patron?.orientacion !== 'apuntar';
     const punto = desdeLanzador ? a.posicion : centro;
@@ -5604,7 +5647,7 @@ export function bloqueoObjetivoCombate(c, a, accion, t, centro) {
         return 'Elige un objetivo en el tablero.';
     if (!mismoTablero(a, t))
         return 'El objetivo está en otra dimensión.';
-    return accion.bloqueos_objetivo?.[t.id] || bloqueoObjetivoApuntado(e, ficha(a), ficha(t), mapa);
+    return accion.bloqueos_objetivo?.[t.id] || bloqueoObjetivoApuntado(e, ficha(a), ficha(t), mapa, accion.objetivos_excepcion?.includes(t.id));
 }
 /** Conceptos básicos vigentes. Sustitución por id: personaje > objeto equipado > habilidad (incluidas las heredadas). */
 export function conceptosDe(m) {
@@ -5625,7 +5668,7 @@ function desarmadoDe(m) {
         return basico();
     return { ...basico(), nombre: c.nombre, cantidad: c.dano.cantidad, caras: c.dano.caras, modificador: c.dano.modificador, tipo_dano: c.dano.tipo_dano,
         ...(c.dano.elemento && c.dano.elemento !== 'ninguno' ? { elemento: c.dano.elemento } : {}), ...(c.dano.naturaleza ? { naturaleza: c.dano.naturaleza } : {}),
-        coste_fatiga: c.coste.fatiga || undefined, esqueleto: c.animacion, ...(c.estado_impacto ? { estado_impacto: c.estado_impacto } : {}),
+        coste_fatiga: c.coste.fatiga || undefined, esqueleto: c.animacion, vfx: c.vfx, ...(c.estado_impacto ? { estado_impacto: c.estado_impacto } : {}),
         tablero: { alcance: c.alcance, forma: 'individual', tamano: 0, afecta: 'todos' } };
 }
 /** Definición visual del esqueleto (propio del GM o base) con los ajustes de longitud y color del arma. */
@@ -6038,11 +6081,119 @@ export function areaAtaqueMovil(ficha, origen, punto, t, dim, plan, mapa, espeja
  *    si le queda otra, `accion_usada` vuelve a `false`. Con una sola no se anota nada: los datos antiguos no cambian.
  *  - Adicional: solo en su turno, antes o después de la principal. Legendaria: dentro o fuera de su turno.
  *    Ninguna de las dos gasta la principal. */
+export function definicionContencion(m) {
+    return [...habilidadesDe(m), ...m.configuracion.pasivas || [], ...Object.values(piezas(m))].filter(h => !requisitosFuente(m, h).length).flatMap(h => h.efectos || []).find(e => e.solo_pasivo && e.contencion)?.contencion;
+}
+function comprobarContencion(c, m) {
+    if (c.fase === 'preparacion' || m.contencion?.estado === 'liberada' || m.contencion?.estado === 'despertar_pendiente')
+        return;
+    const def = m.contencion?.def || definicionContencion(m);
+    if (!def || validarContencion(def))
+        return;
+    if (situacionCombatiente(m) === 'muerto' || m.vida <= 0 && def.requiere_muerte_confirmada === false) {
+        m.contencion = { estado: 'despertar_pendiente', turnos: m.contencion?.turnos || 0, def };
+        log(c, `[GM] ${m.nombre}: la contención se rompe. El siguiente encuentro queda pendiente de preparación.`);
+        return;
+    }
+    if (!m.contencion && m.vida * 100 <= maxVida(m) * def.umbral_pct) {
+        m.contencion = { estado: 'agrietada', turnos: 0, def };
+        if (def.animacion)
+            encolarActivacion(c, { id: def.animacion }, m);
+        log(c, `[GM] ${m.nombre}: la contención se agrieta.`);
+    }
+}
+function desgasteContencion(c, m, rng) {
+    if (!m.contencion || m.contencion.estado !== 'agrietada' || !m.contencion.def || m.vida <= 0)
+        return;
+    const { def } = m.contencion;
+    m.contencion.turnos++;
+    // El daño interno conserva su límite natural de vida y no entra en la cadena de ataques o reacciones.
+    let daño = 0;
+    for (let i = 0; i < m.contencion.turnos * def.dados_por_turno && daño < m.vida; i++)
+        daño += rng(def.caras, 'Desgaste interno');
+    const perdido = Math.min(m.vida, daño), resultado = danarTransformado(m, perdido);
+    if (resultado.forma_rota)
+        guardarVidaForma(m, 0);
+    Object.assign(m, resultado.actor);
+    if (def.animacion)
+        encolarActivacion(c, { id: def.animacion }, m);
+    log(c, `${m.nombre} sufre ${perdido} de daño interno.`);
+    comprobarContencion(c, m);
+}
+export function liberarContencion(c, id) {
+    return registrar(c, () => {
+        const n = copia(c), m = n.miembros.find(x => x.id === id);
+        if (!m || m.contencion || !combatienteActivo(m) || !definicionContencion(m))
+            throw Error('La contención solo se puede liberar mientras está intacta.');
+        m.contencion = { estado: 'liberada', turnos: 0 };
+        log(n, `[GM] ${m.nombre}: se ha liberado la contención.`);
+        return n;
+    });
+}
+function ordenVigente(c, o) {
+    const fuente = c.miembros.find(m => m.id === o.autor);
+    return c.fase === 'en_curso' && o.vence > c.ronda && !!fuente && combatienteActivo(fuente) &&
+        c.miembros.some(m => m.id === o.sujeto && combatienteActivo(m)) && (o.config.persiste_sin_fase || cumpleFase(fuente, o.fase));
+}
+function implantarOrden(c, a, t, e) {
+    const config = e.orden_condicionada;
+    const ordenes = (c.ordenes_condicionadas || []).filter(o => ordenVigente(c, o));
+    if (ordenes.some(o => o.sujeto === t.id) || ordenes.filter(o => o.autor === a.id).length >= config.max_activas)
+        throw Error('Ya existe una orden en el objetivo o se alcanzó el máximo de órdenes.');
+    c.ordenes_condicionadas = [...ordenes, { autor: a.id, sujeto: t.id, vence: c.ronda + config.rondas, config, fase: e.requisito_forma }];
+    log(c, `[GM] ${t.nombre} recibe una orden latente.`);
+}
+function resolverOrden(c, orden, actor, rng) {
+    c.ordenes_condicionadas = c.ordenes_condicionadas.filter(o => o.sujeto !== actor.id);
+    const s = orden.config.resistencia;
+    if (s && salvacion(c, actor, s.cd, s.atributo, rng)) {
+        log(c, `${actor.nombre} resiste la orden condicionada.`);
+        return false;
+    }
+    return true;
+}
+function aplicarOrdenALanzar(c, actor, accion, objetivo, rng) {
+    const e = accion.efecto;
+    const disparador = e.efecto === 'dano' && requiereFichaApuntada(e) ? 'ataque' : accion.id.startsWith('hab:') || accion.id.startsWith('equipo:') ? 'tecnica' : null;
+    const orden = c.ordenes_condicionadas?.find(o => o.sujeto === actor.id && o.config.disparador === disparador && ordenVigente(c, o));
+    if (!orden)
+        return;
+    const n = copia(c), nueva = n.miembros.find(m => m.id === actor.id);
+    if (!resolverOrden(n, orden, nueva, rng))
+        return { c: n };
+    if (orden.config.resultado === 'cancelar') {
+        log(n, `${actor.nombre} interrumpe la técnica por una orden condicionada.`);
+        return { c: n, cancela: true };
+    }
+    const posiciones = posicionesTablero(n), origen = posiciones[actor.id];
+    const aliados = n.miembros.filter(t => t.bando === actor.bando && t.id !== actor.id && t.id !== objetivo && combatienteActivo(t) && mismoTablero(actor, t));
+    const ataque = { ...accion, efecto: { ...e, tablero: { ...e.tablero, afecta: 'todos' } } };
+    const destino = aliados.filter(t => !bloqueoObjetivoCombate(n, nueva, ataque, t))
+        .sort((a, b) => distanciaAtaque(nueva, origen, a, posiciones[a.id]) - distanciaAtaque(nueva, origen, b, posiciones[b.id]) || a.id.localeCompare(b.id))[0];
+    if (!destino) {
+        log(n, `${actor.nombre} ejecuta su ataque: la orden no encuentra un aliado alcanzable.`);
+        return { c: n };
+    }
+    log(n, `${actor.nombre} desvía el ataque hacia ${destino.nombre} por una orden condicionada.`);
+    return { c: n, redirige: destino.id };
+}
 function actuarInterno(c, actorId, accionId, objetivoId, rng, forzar, centro, autonomo = false, potenciadores = []) {
+    let canceloOrden = false;
     const base = (entrada, fueraDeTurno = false) => {
         const origen = entrada.miembros.find(m => m.id === actorId);
         const fuente = origen?.configuracion.progresion && !origen.rafaga ? acciones(origen).find(a => a.id === accionId)?.progreso_id : undefined;
-        const n = actuarBase(entrada, actorId, accionId, objetivoId, rng, forzar, centro, autonomo, potenciadores, fueraDeTurno);
+        const accion = origen && entrada.ordenes_condicionadas?.length ? accionesEnCombate(entrada, origen).find(a => a.id === accionId) : undefined;
+        const viable = origen && accion && !bloqueoAccion(accion, { ...origen, stats: estadisticas(origen), ph: phDisponibles(pagadorDe(entrada, origen)) }, true, presupuestoRestante(entrada, origen), forzar) &&
+            !bloqueoObjetivoCombate(entrada, origen, accion, entrada.miembros.find(m => m.id === objetivoId), centro);
+        const orden = viable && origen && accion && entrada.fase === 'en_curso' && (entrada.actual === actorId || fueraDeTurno) && combatienteActivo(origen) ? aplicarOrdenALanzar(entrada, origen, accion, objetivoId, rng) : undefined;
+        if (orden?.cancela) {
+            canceloOrden = true;
+            delete orden.c.resultado;
+            return orden.c;
+        }
+        const n = actuarBase(orden?.c || entrada, actorId, accionId, orden?.redirige || objetivoId, rng, forzar, orden?.redirige ? undefined : centro, autonomo, potenciadores, fueraDeTurno, !!orden?.redirige);
+        if (orden?.redirige)
+            n.objetivo_final = orden.redirige;
         if (fuente)
             progresar(n, n.miembros.find(m => m.id === actorId), 'uso', fuente);
         return n;
@@ -6085,11 +6236,13 @@ function actuarInterno(c, actorId, accionId, objetivoId, rng, forzar, centro, au
     const n = base({ ...c, miembros: c.miembros.map(m => m.id === actorId ? { ...m, accion_usada: false } : m) }, tipo === 'legendaria');
     const a = n.miembros.find(m => m.id === actorId);
     a.accion_usada = actor.accion_usada;
+    if (canceloOrden)
+        return n;
     anotarGasto(n, a, tipo);
     log(n, `${a.nombre} usa una acción ${tipo} (quedan ${quedan - 1}).`);
     return n;
 }
-function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, autonomo, potenciadores, fueraDeTurno) {
+function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, autonomo, potenciadores, fueraDeTurno, redirigida = false) {
     const n = copia(c), a = n.miembros.find((m) => m.id === actorId);
     delete n.resultado;
     if (n.fase !== "en_curso" || (!fueraDeTurno && n.actual !== actorId) || !a || !combatienteActivo(a))
@@ -6273,6 +6426,8 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         return n;
     }
     let e = act.efecto;
+    if (redirigida && e.tablero)
+        e = { ...e, tablero: { ...e.tablero, afecta: 'todos' } };
     if (selloMagico(a) && esMagica(e))
         throw Error('El colapso energético bloquea las habilidades mágicas.');
     if (e.requiere_zona && !continua && !(n.zonas || []).some(z => z.creador === a.id && z.def.id === e.requiere_zona))
@@ -6317,6 +6472,10 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const pagador = pagadorDe(n, a);
     const propia = t && !continua && e.conexion?.cable && manifestacionDe(n, a)?.id === t.id ? t : undefined;
     if (propia) {
+        const accionCable = { ...act, objetivos_excepcion: [propia.id] };
+        const fallo = bloqueoObjetivoCombate(n, a, accionCable, propia);
+        if (fallo)
+            throw Error(fallo);
         if (phDisponibles(pagador) < coste)
             throw Error('PH insuficientes.');
         if (fatiga && (a.agotado || a.fatiga + fatiga > (s.fatiga || 0)))
@@ -6490,6 +6649,17 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         objetivos = objetivos.filter(o => !temidos.includes(o.id));
         if (tactica && !objetivos.length)
             throw Error('No hay objetivos válidos en el área.');
+    }
+    if (e.requiere_dominio) {
+        const d = dominioDe(a), sometidos = a.dominio_activo?.controlados || [];
+        if (!d || !origen || a.en_dimension)
+            throw Error('Esta técnica requiere un dominio activo.');
+        const celdas = new Set(casillasDominio(origen, d, dimensiones));
+        if (!punto || !celdas.has(claveHuella(punto)))
+            throw Error('Apunta dentro del dominio activo.');
+        objetivos = objetivos.filter(o => sometidos.includes(o.id) && casillasHuella(o, posiciones[o.id]).some(q => celdas.has(claveHuella(q))));
+        if (!objetivos.length)
+            throw Error('No hay objetivos sometidos en esta parte del dominio.');
     }
     if (e.contacto_visual && objetivos.some(t => !contactoEntre(n, a, t, posiciones)))
         throw Error('Se requiere contacto visual mutuo.');
@@ -6745,6 +6915,17 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
     }
     if (e.efecto !== "dano") {
         // Inmunidad completa: se bloquea ANTES de la salvación (no hay tirada).
+        if (e.orden_condicionada) {
+            const error = validarOrden(e.orden_condicionada);
+            if (error)
+                throw Error(error);
+            const def = { id: 'orden_condicionada', nombre: 'Orden condicionada', categoria: 'mental', subcategoria: 'control', duracion: { tipo: 'combate' }, efectos: [] };
+            if (puedeAplicar(n, t, def.id, def, e) === 'no')
+                return n;
+            if (!e.salvacion || !salvacion(n, t, e.salvacion.cd, e.salvacion.atributo, rng))
+                implantarOrden(n, a, t, e);
+            return n;
+        }
         const defEstado = e.efecto === "estado" && !e.aterrizar && !e.vuelo && !e.aprendizaje ? (e.estado_def || definicionBase(e.estado_tipo || "")) : undefined;
         const claveEstado = e.estado_def ? e.estado_def.id : (e.estado_tipo || "narrativo") === "narrativo" ? "estado:" + e.id : e.estado_tipo;
         const permiso = e.efecto === "estado" && !e.aterrizar && !e.vuelo && !e.aprendizaje ? puedeAplicar(n, t, claveEstado, defEstado, e) : 'si';
@@ -6769,6 +6950,10 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             return n;
         }
         if (e.efecto === "estado") {
+            if (e.desplaza_sin_estado || !e.estado && !e.estado_def && !e.estado_tipo && e.tablero?.desplazamiento) {
+                secundariosTablero(n, a, t, e, centro, supera);
+                return n;
+            }
             if (supera) {
                 log(n, `${t.nombre} evita el estado.`);
                 return n;
@@ -8046,7 +8231,8 @@ export function accionesEnCombate(c, m) {
                                 e.descarga && !(c.conexiones || []).some(k => k.tipo === 'objetivo' && k.clave === e.descarga.clave && k.origen === m.id && k.destino === t.id) ? 'El objetivo debe estar conectado.' : undefined;
                 return motivo ? [[t.id, motivo]] : [];
             })) : undefined;
-            return { ...a, bloqueada, enfriamiento, bloqueos_objetivo };
+            const emisor = e.conexion?.cable ? manifestacionDe(c, m) : undefined;
+            return { ...a, bloqueada, enfriamiento, bloqueos_objetivo, ...(emisor ? { objetivos_excepcion: [emisor.id] } : {}) };
         }), ...accionesSostener(c, m)];
 }
 /** Las criaturas cuyo invocador cae o deja el combate se desvanecen al instante. */
@@ -8524,6 +8710,8 @@ function danarAlAtravesar(n, m, camino, rng) {
             registro.ids.push(t.id);
             const v = Math.max(0, dados(n, at.cantidad, at.caras, rng, dano.nombre) + (at.modificador || 0));
             log(n, `${m.nombre} atraviesa a ${t.nombre}: ${v}.`);
+            if (at.animacion)
+                encolarActivacion(n, { id: at.animacion }, t, true);
             recibir(n, m, t, dano, v, [], rng);
         }
     }
@@ -8755,7 +8943,7 @@ function resolverCadena(n, a, primero, e, act, rng) {
     const cfg = e.cadena;
     const impactos = { [primero.id]: 1 };
     let ultimo = primero.id, desde = posicionesTablero(n)[primero.id], usosConductor = 0, saltos = 0, enConductor = false;
-    const maxSaltos = cfg.max_saltos || 60, conductor = cfg.conductor_manifestacion ? manifestacionDe(n, a) : undefined;
+    const maxSaltos = cfg.max_saltos ?? n.miembros.length * cfg.max_por_objetivo, conductor = cfg.conductor_manifestacion ? manifestacionDe(n, a) : undefined;
     const golpe = { ...e, cadena: undefined, conexion: undefined, tablero: undefined };
     while (saltos < maxSaltos && desde && a.vida > 0) {
         const pos = posicionesTablero(n);
@@ -8782,6 +8970,8 @@ function resolverCadena(n, a, primero, e, act, rng) {
         ultimo = t.id;
         log(n, `${act.nombre} salta a ${t.nombre} (impacto ${impactos[t.id]} de ${cfg.max_por_objetivo}).`);
         resolverEfecto(n, a, t, golpe, act, rng);
+        if (e.vfx?.impacto)
+            encolarActivacion(n, { id: e.vfx.impacto, escala: e.vfx.escala }, t, true);
         desde = posicionesTablero(n)[t.id];
     }
     if (saltos >= maxSaltos)
@@ -9480,6 +9670,11 @@ export function desplazar(c, actorId, destino, rng = dadoSeguro) {
         for (const m of n.miembros)
             m.posicion = posiciones[m.id];
         const m = n.miembros.find(m => m.id === actorId);
+        const orden = n.ordenes_condicionadas?.find(o => o.sujeto === m.id && o.config.disparador === 'movimiento' && ordenVigente(n, o));
+        if (orden && resolverOrden(n, orden, m, rng)) {
+            log(n, `${m.nombre} se detiene por una orden condicionada.`);
+            return n;
+        }
         m.posicion = { ...destino };
         m.rumbo = direccionAtaque(posiciones[actorId], destino) || rumboDe(m);
         m.movimiento = { turno: m.turnos, gastado: (m.movimiento?.turno === m.turnos ? m.movimiento.gastado : 0) + coste };

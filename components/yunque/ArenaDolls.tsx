@@ -12,15 +12,16 @@ import IconoYugen from '../IconoYugen';
 import LogoYugen from '../LogoYugen';
 import {TableroCombate,BarraCombate,type FichaTablero} from '../TableroCombate';
 import type {TiradaVisual} from '../AnimacionDados';
-import {crearArena,usar,golpeame,turno,mover,levantar,agregarSaco,quitarSaco,alternarPieza,piezaEquipada,nombrePieza,colocar,sacosDe,activados,esSaco,SACOS,DOLL_BASE,SACO_BASE,pasoConReacciones,pasoInvocacion,
+import {crearArena,actorArena,usar,golpeame,turno,mover,levantar,agregarSaco,quitarSaco,alternarPieza,piezaEquipada,nombrePieza,colocar,sacosDe,activados,esSaco,SACOS,DOLL_BASE,SACO_BASE,pasoConReacciones,pasoInvocacion,
  type PausaArena,type AjustesDoll,type ContextoArena,type Golpe} from '../../lib/yunque-arena';
-import {capaCombatiente,estadosVisibles,recursosVisibles,vistaOcular,acciones,deshacer,reaccionesDe,estadisticas,maxVida,dadoSeguro,posicionesTablero,dimensionesTablero,casillasAlcanzables,movimientoRestante,phDisponibles,
+import {capaCombatiente,estadosVisibles,recursosVisibles,vistaOcular,acciones,deshacer,reaccionesDe,estadisticas,maxVida,dadoSeguro,posicionesTablero,dimensionesTablero,casillasAlcanzables,movimientoRestante,phDisponibles,pagadorDe,
  bloqueoAccion,bloqueoObjetivoCombate,presupuestoRestante,huellaReserva,accionesEnCombate,type Fuente,type Accion,type Combate,type OfertaReaccion,type Posicion,type RNG} from '../../lib/combate';
 import {huellaDe} from '../../lib/huellas-combate';
 import MenuReaccion,{ListaReacciones} from '../MenuReaccion';
 import MenuPotenciador from '../MenuPotenciador';
 import VentanaInvocacion,{cargarCatalogoInvocacion,disenaEnCombate,materializarInvocacion} from '../InvocarCombate';
 import type {InvocacionEditor} from '../EditorInvocacion';
+import {esAccionPropia} from '../../lib/combate-interfaz';
 import type {EleccionPotenciador} from '../../lib/rasgos';
 import type {Efecto} from '../../lib/creacion';
 import type {ProcedenciaMapa,SuperficieMapa} from '../../lib/mapas-procedurales';
@@ -162,7 +163,8 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
  function cerrarAmpliada(){setAmpliada(false);window.requestAnimationFrame(()=>botonAmpliar.current?.focus());}
 
  const c=estado.combate;
- const portador=miembro(c,DOLL);
+ const actorPrueba=c?actorArena(c):DOLL;
+ const portador=miembro(c,actorPrueba);
  const caido=!!c&&(c.fase==='finalizado'||!portador||portador.vida<=0);
  const enCurso=!!c&&c.fase==='en_curso'&&!caido;
  const propias=useMemo(()=>new Set(b.efectos.map(e=>e.id)),[b.efectos]);
@@ -177,7 +179,7 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
  const elegida=lista.some(a=>a.id===accion)||accion==='guardia'?accion:lista[0]?.id||'ataque';
  const accionElegida=lista.find(a=>a.id===elegida);
  const efecto=accionElegida?.efecto;
- const bloqueoElegida=c&&portador&&accionElegida?bloqueoAccion(accionElegida,{...portador,ph:phDisponibles(portador),stats:estadisticas(portador)},c.actual===DOLL,presupuestoRestante(c,portador),forzar):undefined;
+ const bloqueoElegida=c&&portador&&accionElegida?bloqueoAccion(accionElegida,{...portador,ph:phDisponibles(c?pagadorDe(c,portador):portador),stats:estadisticas(portador)},c.actual===actorPrueba,presupuestoRestante(c,portador),forzar):undefined;
  const destino=c?.miembros.some(m=>m.id===objetivo)?objetivo:'';
  const imagenDoll=b.tipo==='personaje'&&b.imagen.trim()?b.imagen.trim():IMAGEN_DOLL;
  const fichas=useMemo<FichaTablero[]>(()=>{
@@ -188,12 +190,12 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
  },[c,imagenDoll]);
  const columnas=c?.mapa?.columnas,filas=c?.mapa?.filas;
  const mapa=useMemo(()=>columnas&&filas?{id:'arena-yunque',version:1 as const,nombre:'Arena del Yunque',columnas,filas,celdas:{},procedural:sueloArena(columnas,filas)}:undefined,[columnas,filas]);
- const alcanzables=useMemo(()=>c&&enCurso&&moviendo?seguro(()=>casillasAlcanzables(c,DOLL),{}):{},[c,enCurso,moviendo]);
+ const alcanzables=useMemo(()=>c&&enCurso&&moviendo?seguro(()=>casillasAlcanzables(c,actorPrueba),{}):{},[c,enCurso,moviendo,actorPrueba]);
  const sacos=c?.miembros.filter(m=>esSaco(m.id))||[];
  // El saco elegido para colocar puede haber desaparecido (Deshacer, Reiniciar, «Quitar saco»): entonces, el primero.
  const elegido=c?.miembros.some(m=>m.id===sacoElegido)?sacoElegido:SACO;
  // Lo que la barra lee del doll; si el motor lanzara, la barra se retira en vez de dejar el taller en blanco.
- const barra=useMemo(()=>portador?seguro(()=>({ph:phDisponibles(portador),stats:estadisticas(portador),max_vida:maxVida(portador),movimiento:movimientoRestante(portador)}),null):null,[portador]);
+ const barra=useMemo(()=>portador?seguro(()=>({ph:phDisponibles(c?pagadorDe(c,portador):portador),stats:{...estadisticas(portador),ph:estadisticas(c?pagadorDe(c,portador):portador).ph||0},max_vida:maxVida(portador),movimiento:movimientoRestante(portador)}),null):null,[c,portador]);
  // Habilidad, pasiva, personaje u otro: nada que quitar o poner (null) y el control se oculta.
  const equipada=c?seguro(()=>piezaEquipada(c),null):null;
  const reaccionSinEfecto=b.tipo!=='habilidad'&&b.tipo!=='personaje'&&b.efectos.some(e=>e.reaccion||e.defensa);
@@ -240,7 +242,7 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   // Técnica con potenciadores compatibles: primero el menú (cancelar no gasta nada).
   const tecnica=lista.find(a=>a.id===id);
   if(c&&portador&&tecnica){
-   const motivo=bloqueoAccion(tecnica,{...portador,ph:phDisponibles(portador),stats:estadisticas(portador)},c.actual===DOLL,presupuestoRestante(c,portador),forzar)
+   const motivo=bloqueoAccion(tecnica,{...portador,ph:phDisponibles(c?pagadorDe(c,portador):portador),stats:estadisticas(portador)},c.actual===actorPrueba,presupuestoRestante(c,portador),forzar)
     ||bloqueoObjetivoCombate(c,portador,tecnica,c.miembros.find(m=>m.id===(sel.objetivo??destino)),sel.centro||centro||undefined);
    if(motivo){setVoz(motivo);return;}
    if(potenciadores===undefined&&!portador.rafaga&&tecnica.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
@@ -248,8 +250,8 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
    }
   }
   // Igual que la página de combate: guardia, armas creadas, transformaciones y rugidos se lanzan sobre uno mismo.
-  const propio=id==='guardia'||['crear_arma','transformacion'].includes(ef?.efecto||'')||ef?.tablero?.origen_area==='lanzador'||ef?.vision?.modo==='abrir';
-  paso((x,rng)=>usar(x,id,propio?DOLL:(sel.objetivo??(sel.centro?'':destino)),rng,forzar,sel.centro||centro||undefined,potenciadores),'Esa acción no se pudo usar.',()=>{setCentro(null);setObjetivo('');setMoviendo(false);});
+  const propio=esAccionPropia(id,ef);
+  paso((x,rng)=>usar(x,id,propio?actorPrueba:(sel.objetivo??(sel.centro?'':destino)),rng,forzar,sel.centro||centro||undefined,potenciadores),'Esa acción no se pudo usar.',()=>{setCentro(null);setObjetivo('');setMoviendo(false);});
  }
  function atras(){
   const c=combateActual.current;
@@ -308,13 +310,13 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
   <div className="yq-arena-tablero">
    {/* El aviso de reinicio flota sobre el tablero: no empuja la barra ni los botones mientras se juega. */}
    {reinicio&&<p key={reinicio.n} role="status" className="yq-arena-reinicio">{reinicio.texto}</p>}
-   <TableroCombate seleccionaCasillas={colocando} bloqueoHabilidad={colocando?undefined:bloqueoElegida} bloqueosObjetivo={colocando?undefined:accionElegida?.bloqueos_objetivo} key={`arena:${revisionVisual}`} ocular={colocando?null:vistaOcular(c,DOLL)} turnoPropio={enCurso&&c.actual===DOLL} mapa={mapa} habilidad={colocando?{...COLOCAR,nombre:`Colocar ${nombreElegido}`}:enCurso?efecto:undefined} lanzador={colocando?elegido:DOLL}
+   <TableroCombate seleccionaCasillas={colocando} bloqueoHabilidad={colocando?undefined:bloqueoElegida} bloqueosObjetivo={colocando?undefined:accionElegida?.bloqueos_objetivo} objetivosExcepcion={accionElegida?.objetivos_excepcion} key={`arena:${revisionVisual}`} ocular={colocando?null:vistaOcular(c,actorPrueba)} turnoPropio={enCurso&&c.actual===actorPrueba} mapa={mapa} habilidad={colocando?{...COLOCAR,nombre:`Colocar ${nombreElegido}`}:enCurso?efecto:undefined} lanzador={colocando?elegido:actorPrueba}
     centro={colocando?null:centro} puedeApuntar={enCurso&&(colocando||!bloqueoElegida)} onApuntar={alApuntar}
     evento={c.evento_visual} eventosVisuales={eventosVisuales} fichas={fichas} {...dimensionesTablero(c)} actual={c.actual} objetivo={destino}
     moviendo={moviendo&&enCurso&&!colocando} alcanzables={alcanzables} ocupado={!enCurso}
     onObjetivo={id=>{if(colocando&&esSaco(id))setSacoElegido(id);else setObjetivo(id);}}
     onMover={p=>paso(x=>mover(x,p),'El doll no puede moverse ahí.')}
-    puedeEjecutar={enCurso&&!colocando&&!!portador&&portador.vida>0&&!bloqueoElegida&&c.actual===DOLL} onEjecutar={colocando?undefined:sel=>resolver({...sel,objetivo:sel.objetivo??''})}/>
+    puedeEjecutar={enCurso&&!colocando&&!!portador&&portador.vida>0&&!bloqueoElegida&&c.actual===actorPrueba} onEjecutar={colocando?undefined:sel=>resolver({...sel,objetivo:sel.objetivo??''})}/>
    {caido&&<div className="yq-arena-fin" role="status"><strong>El doll cayó</strong><span>Deshaz el golpe o reinicia para seguir probando.</span>
     <div className="yq-arena-fin-botones">
      {deshacible&&<button type="button" className="yq-arena-reiniciar is-grande is-secundario" onClick={atras}><Undo2 size={16} aria-hidden="true"/>Deshacer el golpe</button>}
@@ -332,7 +334,7 @@ function ArenaDolls({b,ctx,grafo,onEncender}:Props){
     onResolver={id=>resolver({accion:id})} onPasar={()=>paso((x,rng)=>turno(x,rng),'No se pudo pasar el turno.',()=>{limpiarJugada();setForzar(false);})}
     onInventario={()=>paso((x,rng)=>alternarPieza(x,rng),'No se pudo cambiar la pieza.')}
     inventario={equipada===null?{nombre:'Inventario',detalle:'',oculto:true}:{nombre:equipada?'Quitar':'Equipar',detalle:`«${nombrePieza(c)}»`,titulo:`${equipada?'Quitar':'Equipar'} «${nombrePieza(c)}»`}} objetivo={efecto?.tablero?(centro?`Casilla ${centro.x+1}, ${centro.y+1}`:undefined):miembro(c,destino)?.nombre}
-    puede={portador.vida>0&&c.actual===DOLL} ocupado={false} moviendo={moviendo} onMovimiento={()=>{setMoviendo(v=>!v);setColocando(false);}}
+    puede={portador.vida>0&&c.actual===actorPrueba} ocupado={false} moviendo={moviendo} onMovimiento={()=>{setMoviendo(v=>!v);setColocando(false);}}
     movimiento={barra.movimiento} forzar={forzar} onForzar={setForzar} dados={c.evento_visual?.dados} resultado={c.evento_visual?.resultado}
     onLevantarse={()=>paso(x=>levantar(x),'El doll no puede levantarse.')}
     />
