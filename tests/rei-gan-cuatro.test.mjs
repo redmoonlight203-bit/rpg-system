@@ -144,6 +144,26 @@ for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
   c=pasarCuatro(m,c);
   assert.equal(m.maxVida(de(c,'cuatro')),85);
  });
+ test(entorno+' · el dominio solo alcanza rivales y no se vuelve a tirar al reabrir Marchitado',()=>{
+  let c=llegar(m,campos(m),'marchitado');
+  assert.equal(m.controlDe(de(c,'aliado')),null,'un aliado no queda dominado');
+  assert.equal(m.controlDe(de(c,'victima')).fuente,'cuatro');
+  assert.equal(m.controlDe(de(c,'rival')),null);
+  c=pasarCuatro(m,c);
+  c=fase(m,c,'cristalizado');
+  de(c,'rival').stats.salvacion=0;
+  c=fase(m,c,'marchitado');
+  assert.equal(m.controlDe(de(c,'rival')),null,'el rival ya superó la salvación en este encuentro');
+  assert.equal(m.controlDe(de(c,'victima')).fuente,'cuatro','quien falló vuelve a quedar dominado sin otra tirada');
+ });
+ test(entorno+' · la mirada y el dominio no cruzan a otra dimensión ni asustan a aliados',()=>{
+  let c=campos(m);
+  de(c,'victima').en_dimension='otra';
+  c=llegar(m,c,'marchitado');
+  assert.equal(m.controlDe(de(c,'victima')),null);
+  assert.ok(!de(c,'victima').estados.some(e=>e.tipo==='asustado'));
+  assert.ok(!de(c,'aliado').estados.some(e=>e.fuente==='cuatro'));
+ });
 }
 
 
