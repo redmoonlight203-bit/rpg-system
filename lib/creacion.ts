@@ -1,3 +1,5 @@
+import {validarContencion,type DefinicionContencion} from "./contencion";
+import {validarOrden,type OrdenCondicionada} from "./ordenes-condicionadas";
 import type {OrigenPlantilla} from './yunque-origen';
 import {validarPatron,validarOrigenPatron,type PatronArea} from './patron-area';
 import {validarHuella} from './huellas-combate';
@@ -152,6 +154,12 @@ export type Reaccion = {
 /** Componente de daño (Apéndice C): una técnica combinada suma varios, cada uno con su elemento. */
 export type ComponenteDano = { id: string; elemento: Elemento; cantidad: number; caras: number; origen: "base" | "potenciador"; nombre?: string };
 export type Efecto = {
+  orden_condicionada?: OrdenCondicionada;
+  contencion?: DefinicionContencion;
+  /** Limita esta técnica a los afectados por el dominio activo del lanzador. */
+  requiere_dominio?: boolean;
+  /** Resuelve el desplazamiento configurado sin aplicar un estado al objetivo. */
+  desplaza_sin_estado?: boolean;
   /** Vínculo con la plantilla viva de la que viene este efecto (Yunque). */
   origen?: OrigenPlantilla;
   /** Ataque múltiple: cada dado es un disparo con su propia tirada para impactar y su propio objetivo (puede repetirse).
@@ -458,6 +466,12 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     if(e.imagen!==undefined){if(typeof e.imagen!=="string")return "La imagen de la acción no es válida.";const error=validarPortada(e.imagen);if(error)return `${e.nombre||"Acción"}: ${error}`;}
     const errorVFX=validarAnimacion(e.vfx);if(errorVFX)return errorVFX;
     const errorVision=validarVision(e.vision);if(errorVision)return errorVision;
+    const errorContencion=validarContencion(e.contencion);if(errorContencion)return errorContencion;
+    if(e.contencion&&!e.solo_pasivo)return 'La contención es una pasiva, no una acción voluntaria.';
+    if(e.desplaza_sin_estado!==undefined&&(typeof e.desplaza_sin_estado!=='boolean'||e.desplaza_sin_estado&&(e.efecto!=='estado'||!e.tablero?.desplazamiento)))return 'El desplazamiento sin estado necesita una atracción o un empujón.';
+    const errorOrden=validarOrden(e.orden_condicionada);if(errorOrden)return errorOrden;
+    if(e.requiere_dominio!==undefined&&(typeof e.requiere_dominio!=='boolean'||e.requiere_dominio&&!e.tablero))return 'La técnica de dominio requiere un alcance de tablero.';
+    if(e.orden_condicionada&&(e.efecto!=='estado'||e.solo_pasivo||e.tablero?.forma!=='individual'||e.salvacion?.exito!=='anula'||e.tablero.afecta==='yo'))return 'La orden requiere una acción de estado con un objetivo y salvación que la anula.';
     if(e.vision&&e.vision.modo==='abrir'&&e.tablero&&e.tablero.afecta!=='yo')return 'Un ojo que se abre con su propia acción no apunta a otros: quita el alcance o usa «Se abre al usar la acción».';
     if(e.efecto==="transformacion"){
       const d=e.transformacion;
@@ -649,7 +663,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
       )
     )
       return "Bonos inválidos.";
-    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.solo_pasivo && !e.reaccion && !e.manifestacion && !e.remoto?.intercambiar && !(e.conexion?.cable) && !e.estado.trim())
+    if (e.efecto === "estado" && !e.zona?.solo_zona && !e.solo_pasivo && !e.reaccion && !e.manifestacion && !e.remoto?.intercambiar && !e.orden_condicionada && !e.tablero?.desplazamiento && !(e.conexion?.cable) && !e.estado.trim())
       return "Describe el estado que aplica la acción.";
   }
   return null;

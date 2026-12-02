@@ -12,7 +12,9 @@ const {planificarVFX,validarVFX}=exports;
 const vfx={lanzamiento:'kitsuwick-blink-step',recorrido:'foundry-blink-dash',impacto:'smoke-dust-polvo-1',escala:2};
 const evento={id:'e',nombre:'Paso',dados:[],creado_en:Date.now(),desde:{x:1,y:1},hasta:{x:6,y:1},vfx};
 test('catálogo conserva los efectos originales y verifica sus recursos animados',()=>{
- assert.equal(catalogo.filter(v=>!v.id.startsWith('rei-gan-')).length,185);
+ assert.equal(catalogo.filter(v=>!v.id.startsWith('rei-gan-')&&!v.id.startsWith('kara-')&&v.id!=='contencion-grieta').length,185);
+ assert.equal(catalogo.filter(v=>v.id.startsWith('kara-')).length,22);
+ assert.ok(catalogo.some(v=>v.id==='contencion-grieta'));
  assert.equal(new Set(catalogo.map(v=>v.id)).size,catalogo.length);
  for(const v of catalogo){
   assert.ok(v.nombre&&v.categoria&&v.duracion>0);
