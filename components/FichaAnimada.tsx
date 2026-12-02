@@ -11,8 +11,8 @@ export default function FichaAnimada({ficha,fichas,evento,columnas,filas,mapa,ch
   const el=ref.current,m=evento?.movimientos?.find(m=>m.id===ficha.id);
   if(!el||!m||!evento?.creado_en||Date.now()-(evento.recibido_en||evento.creado_en)>10000||matchMedia('(prefers-reduced-motion: reduce)').matches||!el.animate)return;
   const celda=el.parentElement!,rect=celda.getBoundingClientRect();
-  const ruta=m.tipo==='salto'||m.tipo==='teletransporte'?[m.desde,m.hasta]:rutaFicha(ficha,m.desde,m.hasta,fichas,columnas,filas,mapa);
-  if(!ruta.length)return;
+  const recorrido=m.tipo==='salto'||m.tipo==='teletransporte'?[]:rutaFicha(ficha,m.desde,m.hasta,fichas,columnas,filas,mapa);
+  const ruta=recorrido.length>1?recorrido:[m.desde,m.hasta];
   celda.classList.add('token-moving');
   const frames=ruta.map((p,i)=>({transform:`translate(${(p.x-m.hasta.x)*rect.width}px, ${(p.y-m.hasta.y)*rect.height}px)`,offset:i/Math.max(1,ruta.length-1)}));
   const teleport=m.tipo==='teletransporte';

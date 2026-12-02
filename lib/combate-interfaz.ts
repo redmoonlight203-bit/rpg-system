@@ -76,7 +76,10 @@ export function resumenTurno(antes:Instantanea,despues:Instantanea):string[]{
  const vida=dif(antes.vida,despues.vida);if(vida)r.push(vida<0?`Perdiste ${-vida} de vida (${despues.vida}/${despues.max_vida}).`:`Recuperaste ${vida} de vida (${despues.vida}/${despues.max_vida}).`);
  const ph=dif(antes.ph,despues.ph);if(ph)r.push(ph<0?`Gastaste ${-ph} PH (quedan ${despues.ph}).`:`Recuperaste ${ph} PH.`);
  const fatiga=dif(antes.fatiga,despues.fatiga);if(fatiga)r.push(fatiga>0?`Fatiga +${fatiga} (total ${despues.fatiga}).`:`Fatiga ${fatiga}.`);
- if(antes.movimiento!==undefined&&despues.movimiento!==undefined&&despues.movimiento<antes.movimiento)r.push(`Te moviste ${antes.movimiento-despues.movimiento} casillas.`);
+ if(antes.movimiento!==undefined&&despues.movimiento!==undefined&&despues.movimiento<antes.movimiento){
+  const coste=antes.movimiento-despues.movimiento;
+  r.push(`Gastaste ${coste} ${coste===1?'punto':'puntos'} de movimiento.`);
+ }
  if(antes.capa&&despues.capa&&antes.capa!==despues.capa)r.push(`Pasaste de ${CAPAS[antes.capa].nombre.toLowerCase()} a ${CAPAS[despues.capa].nombre.toLowerCase()}.`);
  const previos=new Set(antes.estados||[]),actuales=new Set(despues.estados||[]);
  const nuevos=[...actuales].filter(e=>!previos.has(e)),perdidos=[...previos].filter(e=>!actuales.has(e));

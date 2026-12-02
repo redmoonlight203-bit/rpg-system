@@ -76,7 +76,7 @@ test('hit real solo en celdas pintadas: un gigante recibe un golpe aunque coinci
  assert.deepEqual(n.evento_visual.area,[p(4,2),p(5,3),p(3,4)]);
 });
 
-test('muro corta geometría y animación; una ficha lanzadora grande no estampa el dibujo una vez por casilla',()=>{
+test('un muro corta el patrón y cada celda del dibujo se convierte en un bloque',()=>{
  const t=tablero([p(2,0),p(0,3),p(0,1)],'apuntar'),e=golpe(t);
  const b=preparar(e,[[ficha('trasMuro',p(4,2))],[ficha('visible',p(2,5))]],{'3,2':'muro'});
  const n=ejecutar(b,p(7,2));
@@ -84,9 +84,11 @@ test('muro corta geometría y animación; una ficha lanzadora grande no estampa 
  assert.equal(vida(n,'visible'),35);
  assert.deepEqual(n.evento_visual.area,[p(2,5),p(2,3)]);
  const gigante={huella:{ancho:2,alto:2}};
- assert.deepEqual(c.areaDesdeFicha(gigante,p(2,2),p(6,2),t,dims),[p(4,2),p(2,5),p(2,3)]);
- // x real=2 pasa a x espejo=5, mientras el ancla visual de la huella de ancho 2 pasa a 4.
- assert.deepEqual(c.areaDesdeFicha(gigante,p(4,2),p(1,2),t,dims,undefined,true),[p(3,2),p(5,5),p(5,3)]);
+ const area=c.areaDesdeFicha(gigante,p(2,2),p(6,2),t,dims);
+ assert.deepEqual(area,[...c.casillasHuella(gigante,p(6,2)),...c.casillasHuella(gigante,p(2,4))]);
+ const claves=celdas=>celdas.map(q=>q.x+','+q.y).sort();
+ assert.deepEqual(claves(c.areaDesdeFicha(gigante,p(4,2),p(1,2),t,dims,undefined,true)),
+  claves(area.map(q=>p(dims.columnas-1-q.x,q.y))));
 });
 
 test('patrón orientable no gasta PH sin dirección, en el ancla o si no hay blancos válidos',()=>{

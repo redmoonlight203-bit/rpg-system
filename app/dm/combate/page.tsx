@@ -397,7 +397,7 @@ export default function CampoCombate() {
     }
     const efecto=tecnica?.efecto;
     const propio=elegida==='guardia'||['crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
-    const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId??(propio?actor.id:esLegendaria?'':destino),
+    const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId??(propio?actor.id:esLegendaria||centroExplicito?'':destino),
       centro:centroExplicito||(objetivoId?posicionesTablero(c)[objetivoId]:esLegendaria?undefined:centro)||undefined,forzar,legendaria:esLegendaria};
     const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo));
     if(bloqueo){setError(bloqueo);return;}

@@ -49,7 +49,7 @@ test('el resumen de turno cuenta daño, reservas, capa y estados',()=>{
  const antes={vida:20,max_vida:20,ph:5,fatiga:0,accion_usada:false,estados:['Guardia'],capa:'suelo',movimiento:6};
  const despues={vida:14,max_vida:20,ph:2,fatiga:1,accion_usada:true,estados:['En vuelo'],capa:'aire',movimiento:2};
  assert.deepEqual([...ui.resumenTurno(antes,despues)],[
-  'Perdiste 6 de vida (14/20).','Gastaste 3 PH (quedan 2).','Fatiga +1 (total 1).','Te moviste 4 casillas.',
+  'Perdiste 6 de vida (14/20).','Gastaste 3 PH (quedan 2).','Fatiga +1 (total 1).','Gastaste 4 puntos de movimiento.',
   'Pasaste de suelo a aire.','Nuevos estados: En vuelo.','Terminan: Guardia.','Usaste tu acción.']);
  assert.deepEqual([...ui.resumenTurno(antes,antes)],['No usaste tu acción.']);
 });

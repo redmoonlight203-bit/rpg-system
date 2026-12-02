@@ -1,6 +1,6 @@
 import {resolverNiveles,type EventoNivel,type ProgresionCombate} from './niveles-creaciones';
-import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla} from './patron-area';
-import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
+import {patronDesde,validarPatron,validarOrigenPatron,patronDelLanzador,patronEnCasilla,trazoPatron} from './patron-area';
+import {huellaDe,casillasHuella,claveHuella,cabeHuella,distanciaHuellas,distanciaAtaque,origenDelBloque,bloqueDe,validarHuella,type Huella,type FuenteHuella} from "./huellas-combate";
 import type {ConfiguracionVFX} from "./vfx";
 import type {GeometriaVFX} from "./secuencia-vfx";
 import {activarTransformacion,cambiarEtapaTransformacion,terminarTransformacion,avanzarTurnoTransformacion,danarTransformado,forzarPosesion,type TransformacionActiva,type DefinicionTransformacion} from "./transformaciones";
@@ -944,7 +944,7 @@ export function evaluarReacciones(c:Combate,dueno:Combatiente,disparador:Dispara
   return efectosConReaccion(dueno).map((p,i)=>({p,r:p.reaccion,i}))
     .filter((x):x is {p:Efecto;r:Reaccion;i:number}=>!!x.r&&disparadorDe(x.r)===disparador)
     .filter(({r})=>(!r.naturaleza||!e||(r.naturaleza==='magica')===magico)&&(!r.forma||forma===r.forma)&&(!r.sin_forma||forma!==r.sin_forma))
-    .filter(({r})=>!pos||!contexto.cerca||(!!pos[dueno.id]&&!!pos[contexto.cerca.id]&&distanciaEntreFichas(dueno,pos[dueno.id],contexto.cerca,pos[contexto.cerca.id])<=(r.alcance||1)))
+    .filter(({r})=>!pos||!contexto.cerca||(!!pos[dueno.id]&&!!pos[contexto.cerca.id]&&distanciaAtaque(dueno,pos[dueno.id],contexto.cerca,pos[contexto.cerca.id])<=(r.alcance||1)))
     .sort((x,y)=>(y.r.prioridad||0)-(x.r.prioridad||0)||x.i-y.i)
     .map(x=>disponibilidad(c,dueno,x.p,x.r)).filter((d):d is ReaccionDisponible=>!!d);
 }
@@ -1309,6 +1309,7 @@ function iniciarInterno(c: Combate, rng: RNG) {
 // En cola solo durante la resolución. Nunca copiamos una animación del turno anterior.
 const activacionesPendientes=new WeakMap<Combate,AparicionVisual[]>();
 const geometriaPendiente=new WeakMap<Combate,GeometriaVFX>();
+const areasPendientes=new WeakMap<Combate,Posicion[]>();
 /** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
 function encolarActivacion(c:Combate,animacion:{id?:unknown;escala?:unknown}|undefined,donde:Combatiente|Posicion|undefined,golpe=false){
   if(!animacion||typeof animacion.id!=='string'||!/^[a-z0-9_-]{1,120}$/.test(animacion.id)||!donde)return;
@@ -1549,7 +1550,7 @@ export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApunta
   const fallo=bloqueoPisosAccion(a.capa,t.capa,e,ocultoEnNubes(mapa,t.capa,casillasHuella(t,t.posicion).map(claveHuella)));
   if(fallo)return fallo;
  }
- if(distanciaEntreFichas(a,a.posicion,t,t.posicion)>alcance)return `Fuera de alcance (máximo ${alcance} ${alcance===1?'casilla':'casillas'}).`;
+ if(!casillasHuella(t,t.posicion).some(p=>distanciaAtaque(a,a.posicion,{},p)<=alcance))return `Fuera de alcance (máximo ${alcance} ${alcance===1?'casilla':'casillas'}).`;
  if(!alcanceVisibleEntreFichas(a,a.posicion,t,t.posicion,alcance,mapaDeCapa(mapa,a.capa)))return 'Un muro bloquea la trayectoria.';
 }
 export function bloqueoObjetivoCombate(c:Combate,a:Combatiente,accion:Accion,t:Combatiente|undefined){
@@ -1828,104 +1829,83 @@ function resolverTurnoDescontrolado(c:Combate,actorId:string,rng:RNG){
  actor=c.miembros.find(m=>m.id===actorId);
  if(actor){actor.accion_usada=true;log(c,`${actor.nombre} descontrolado no encuentra un objetivo al que golpear este turno.`);}
 }
-function destinoAtaqueMovil(c:Combate,a:Combatiente,t:Combatiente,m:NonNullable<AlcanceHabilidad['movimiento_lanzador']>):Posicion {
- if(m.tipo==='carrera')throw Error('Una carrera debe utilizar el motor de trayectorias.');
- const posiciones=posicionesTablero(c),origen=posiciones[a.id],blanco=posiciones[t.id],dim=dimensionesTablero(c);
- if(!origen||!blanco)throw Error('La posición del atacante o del objetivo no existe.');
- if(distanciaEntreFichas(a,origen,t,blanco)<=m.alcance_golpe)return {...origen};
- const ocupadas=new Set(casillasOtras(c.miembros,posiciones,a.id,mismoSitio(c,a)).map(claveHuella));
- const libres=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>ocupadas.has(claveHuella(q))||c.mapa?.celdas[claveHuella(q)]==='muro');
- const distancias=new Map<string,number>([[origen.x+','+origen.y,0]]);
- if(m.tipo==='dash'){
-  // BFS de costes: terreno difícil cuesta dos casillas.
-  const pendientes=[{p:origen,coste:0}];
-  while(pendientes.length){
-   pendientes.sort((x,y)=>x.coste-y.coste);
-   const {p,coste}=pendientes.shift()!;
-   if(coste!==distancias.get(p.x+','+p.y))continue;
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    const v={x:p.x+dx,y:p.y+dy},k=v.x+','+v.y;
-    const nuevo=coste+(c.mapa?.celdas[k]==='dificil'?2:1);
-    if(!libres(v)||nuevo>m.casillas||(distancias.has(k)&&distancias.get(k)!<=nuevo))continue;
-    distancias.set(k,nuevo);pendientes.push({p:v,coste:nuevo});
-   }
-  }
- }
+type MovimientoOfensivo=NonNullable<AlcanceHabilidad['movimiento_lanzador']>;
+type PlanAreaMovil={destino:Posicion;trayecto:Posicion[]};
+type LimitesTablero={columnas:number;filas:number};
+function candidatosAtaqueMovil(ficha:FuenteHuella,origen:Posicion,m:MovimientoOfensivo,dim:LimitesTablero,mapa:MapaCombate|undefined,otras:Posicion[],reserva:FuenteHuella){
+ const ocupadas=new Set(otras.map(claveHuella));
+ const libres=(p:Posicion)=>cabeHuella(reserva,p,dim,q=>ocupadas.has(claveHuella(q))||mapa?.celdas[claveHuella(q)]==='muro');
+ const dist=m.tipo==='dash'?distanciasMovimiento(origen,otras,dim.columnas,dim.filas,mapa,m.casillas,false,ficha,reserva):undefined;
  const candidatos:{p:Posicion;coste:number}[]=[];
- for(let y=0;y<dim.filas;y++)for(let x=0;x<dim.columnas;x++){
-  const p={x,y};
-  if(!libres(p)||distanciaEntreFichas(a,p,t,blanco)>m.alcance_golpe)continue;
-  const distancia=distanciaCasillas(origen,p);
-  const coste=m.tipo==='dash'?distancias.get(p.x+','+p.y):distancia;
-  if(coste===undefined||coste>m.casillas||m.tipo==='salto'&&!lineaVisible(origen,p,c.mapa))continue;
+ for(let y=-m.casillas;y<=m.casillas;y++)for(let x=-m.casillas+Math.abs(y);x<=m.casillas-Math.abs(y);x++){
+  const p=origenDelBloque(ficha,origen,{x,y});
+  const coste=dist&&(x||y)?dist[claveHuella(p)]:Math.abs(x)+Math.abs(y);
+  if(coste===undefined||!libres(p))continue;
+  if(m.tipo==='salto'&&!pasoSinMuros(reserva,origen,p,mapa))continue;
   candidatos.push({p,coste});
  }
- candidatos.sort((u,v)=>u.coste-v.coste||distanciaCasillas(u.p,blanco)-distanciaCasillas(v.p,blanco)||u.p.y-v.p.y||u.p.x-v.p.x);
+ return candidatos;
+}
+function pasoSinMuros(ficha:FuenteHuella,desde:Posicion,hasta:Posicion,mapa?:MapaCombate){
+ return casillasHuella(ficha,desde).every(p=>lineaVisible(p,{x:p.x+hasta.x-desde.x,y:p.y+hasta.y-desde.y},mapa));
+}
+function destinoAtaqueMovil(c:Combate,a:Combatiente,t:Combatiente,m:MovimientoOfensivo):Posicion {
+ if(m.tipo==='carrera')throw Error('Una carrera debe utilizar el motor de trayectorias.');
+ const posiciones=posicionesTablero(c),origen=posiciones[a.id],blanco=posiciones[t.id],mapa=mapaDe(c,a);
+ if(!origen||!blanco)throw Error('La posición del atacante o del objetivo no existe.');
+ const llega=(p:Posicion)=>alcanceVisibleEntreFichas(a,p,t,blanco,m.alcance_golpe,mapa);
+ if(llega(origen))return {...origen};
+ const otras=casillasOtras(c.miembros,posiciones,a.id,mismoSitio(c,a));
+ const candidatos=candidatosAtaqueMovil(a,origen,m,medidasDe(c,a),mapa,otras,huellaReserva(a)).filter(({p})=>llega(p));
+ candidatos.sort((u,v)=>u.coste-v.coste||distanciaEntreFichas(a,u.p,t,blanco)-distanciaEntreFichas(a,v.p,t,blanco)||u.p.y-v.p.y||u.p.x-v.p.x);
  if(!candidatos.length)throw Error('No hay una casilla libre y alcanzable para ejecutar el movimiento del ataque.');
  return candidatos[0].p;
 }
 
-/** Calcula una embestida de recorrido o un aterrizaje en una casilla libre antes de gastar la acción. */
-function planearAtaqueDeArea(c:Combate,a:Combatiente,punto:Posicion,m:NonNullable<AlcanceHabilidad['movimiento_lanzador']>,recorrido=m.tipo==='carrera'):{destino:Posicion;trayecto:Posicion[]}{
- const posiciones=posicionesTablero(c),origen=posiciones[a.id],dim=dimensionesTablero(c);
- if(!origen)throw Error('El atacante no tiene posición.');
- const clave=(p:Posicion)=>p.x+','+p.y;
- const ocupados=new Set(casillasOtras(c.miembros,posiciones,a.id,mismoSitio(c,a)).map(claveHuella));
- const suelo=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>c.mapa?.celdas[clave(q)]==='muro');
- const libre=(p:Posicion)=>cabeHuella(huellaReserva(a),p,dim,q=>ocupados.has(clave(q))||c.mapa?.celdas[clave(q)]==='muro');
- if(recorrido){
-  const dx=punto.x-origen.x,dy=punto.y-origen.y,pasos=Math.max(Math.abs(dx),Math.abs(dy));
+/** Calcula una embestida de recorrido o un aterrizaje antes de gastar la acción. */
+export function planearAtaqueDeArea(ficha:FuenteHuella,origen:Posicion,punto:Posicion,t:AlcanceHabilidad,dim:LimitesTablero,mapa:MapaCombate|undefined,otras:Posicion[],reserva=huellaReserva(ficha),espejado=false):PlanAreaMovil {
+ const m=t.movimiento_lanzador!;
+ const meta=bloqueDe(ficha,origen,punto),cero={x:0,y:0};
+ if(t.origen_area==='recorrido'){
+  const ocupadas=new Set(otras.map(claveHuella));
+  const suelo=(p:Posicion)=>cabeHuella(reserva,p,dim,q=>mapa?.celdas[claveHuella(q)]==='muro');
+  const pasos=Math.max(Math.abs(meta.x),Math.abs(meta.y));
   if(!pasos)throw Error('Elige hacia dónde correr.');
-  const trayecto:Posicion[]=[];let anterior=origen,coste=0,destino=origen;
+  const trayecto:Posicion[]=[];
+  let anterior=origen,bloque=cero,coste=0,destino=origen;
   for(let i=1;i<=Math.max(pasos,m.casillas);i++){
-   const p={x:Math.round(origen.x+dx*i/pasos),y:Math.round(origen.y+dy*i/pasos)};
-   if(!suelo(p)||casillasHuella(huellaReserva(a),anterior).some(q=>!lineaVisible(q,{x:q.x+p.x-anterior.x,y:q.y+p.y-anterior.y},c.mapa)))break;
-   const nuevo=coste+distanciaCasillas(anterior,p);
-   if(nuevo>m.casillas)break;
-   trayecto.push(p);coste=nuevo;anterior=p;
-   if(libre(p))destino=p;
+   const siguiente={x:Math.sign(meta.x)*Math.round(Math.abs(meta.x)*i/pasos),y:Math.sign(meta.y)*Math.round(Math.abs(meta.y)*i/pasos)};
+   coste+=distanciaCasillas(bloque,siguiente);
+   if(coste>m.casillas)break;
+   const p=origenDelBloque(ficha,origen,siguiente);
+   if(!suelo(p)||!pasoSinMuros(reserva,anterior,p,mapa))break;
+   trayecto.push(p);anterior=p;bloque=siguiente;
+   if(casillasHuella(reserva,p).every(q=>!ocupadas.has(claveHuella(q))))destino=p;
   }
   if(!trayecto.length)throw Error('Un muro bloquea la carrera.');
-  if(!trayecto.some(p=>p.x===punto.x&&p.y===punto.y)&&distanciaCasillas(anterior,punto)>m.alcance_golpe)throw Error('La carrera no llega al objetivo.');
-  return {destino:{...destino},trayecto};
+  const metaEnTablero=origenDelBloque(ficha,origen,meta);
+  if(!trayecto.some(p=>p.x===metaEnTablero.x&&p.y===metaEnTablero.y)&&distanciaCasillas(bloque,meta)>m.alcance_golpe)throw Error('La carrera no llega al objetivo.');
+  return {destino,trayecto};
  }
- const distancias=new Map<string,number>([[clave(origen),0]]);
- if(m.tipo==='dash'){
-  const pendientes=[{p:origen,coste:0}];
-  while(pendientes.length){
-   pendientes.sort((u,v)=>u.coste-v.coste);
-   const {p,coste}=pendientes.shift()!;
-   if(coste!==distancias.get(clave(p)))continue;
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    const v={x:p.x+dx,y:p.y+dy},k=clave(v);
-    const nuevo=coste+(c.mapa?.celdas[k]==='dificil'?2:1);
-    if(!libre(v)||nuevo>m.casillas||(distancias.has(k)&&distancias.get(k)!<=nuevo))continue;
-    distancias.set(k,nuevo);pendientes.push({p:v,coste:nuevo});
-   }
-  }
- }
- const opciones:{p:Posicion;coste:number}[]=[];
- for(let y=Math.max(0,origen.y-m.casillas);y<=Math.min(dim.filas-1,origen.y+m.casillas);y++)
- for(let x=Math.max(0,origen.x-m.casillas);x<=Math.min(dim.columnas-1,origen.x+m.casillas);x++){
-  const p={x,y};if(!libre(p))continue;
-  const costo=m.tipo==='dash'?distancias.get(clave(p)):distanciaCasillas(origen,p);
-  if(costo===undefined||costo>m.casillas||m.tipo==='salto'&&!lineaVisible(origen,p,c.mapa))continue;
-  opciones.push({p,coste:costo});
- }
- opciones.sort((u,v)=>distanciaCasillas(u.p,punto)-distanciaCasillas(v.p,punto)||u.coste-v.coste||u.p.y-v.p.y||u.p.x-v.p.x);
+ const d=(p:Posicion)=>distanciaCasillas(bloqueDe(ficha,origen,p),meta);
+ const opciones=candidatosAtaqueMovil(ficha,origen,m,dim,mapa,otras,reserva);
+ opciones.sort((u,v)=>d(u.p)-d(v.p)||u.coste-v.coste||u.p.y-v.p.y||(espejado?v.p.x-u.p.x:u.p.x-v.p.x));
  const elegido=opciones[0];
- if(!elegido||distanciaCasillas(elegido.p,punto)>1)throw Error('No hay una casilla libre y alcanzable para aterrizar.');
- return {destino:{...elegido.p},trayecto:[{...elegido.p}]};
+ if(!elegido||d(elegido.p)>1)throw Error('No hay una casilla libre y alcanzable para aterrizar.');
+ return {destino:elegido.p,trayecto:[elegido.p]};
 }
-function areaDeRecorrido(trayecto:Posicion[],ancho:number,dim:{columnas:number;filas:number}):Posicion[]{
- const vistas=new Set<string>(),resultado:Posicion[]=[];
- for(const base of trayecto)for(let dx=-ancho;dx<=ancho;dx++)for(let dy=-ancho;dy<=ancho;dy++){
-  if(Math.abs(dx)+Math.abs(dy)>ancho)continue;
-  const p={x:base.x+dx,y:base.y+dy},k=p.x+','+p.y;
-  if(p.x<0||p.y<0||p.x>=dim.columnas||p.y>=dim.filas||vistas.has(k))continue;
-  vistas.add(k);resultado.push(p);
+export function areaAtaqueMovil(ficha:FuenteHuella,origen:Posicion,punto:Posicion,t:AlcanceHabilidad,dim:LimitesTablero,plan:PlanAreaMovil,mapa?:MapaCombate,espejado=false):Posicion[]{
+ if(t.origen_area==='aterrizaje')return areaDesdeFicha(ficha,origen,plan.destino,t,dim,mapa,espejado);
+ const m=t.movimiento_lanzador!,ancho=m.ancho||0,celdas=new Map<string,Posicion>();
+ const agregar=(p:Posicion)=>{if(cabeHuella({},p,dim,()=>false))celdas.set(claveHuella(p),p);};
+ for(const base of plan.trayecto)for(let dy=-ancho;dy<=ancho;dy++)for(let dx=-ancho;dx<=ancho;dx++){
+  if(Math.abs(dx)+Math.abs(dy)<=ancho)casillasHuella(ficha,origenDelBloque(ficha,base,{x:dx,y:dy})).forEach(agregar);
  }
- return resultado;
+ if(distanciaAtaque(ficha,plan.trayecto[plan.trayecto.length-1],{},punto)<=m.alcance_golpe){
+  casillasHuella(ficha,origenDelBloque(ficha,origen,bloqueDe(ficha,origen,punto))).forEach(agregar);
+ }
+ if(t.forma==='personalizada')areaDesdeFicha(ficha,origen,plan.destino,t,dim,mapa,espejado).forEach(agregar);
+ return [...celdas.values()];
 }
 /** Presupuesto de acciones por turno alrededor de `actuarBase`.
  *  - Principal: la de siempre. Si el combatiente tiene más de una, al gastarla entera (sin ráfaga pendiente) se anota y,
@@ -2014,7 +1994,7 @@ function actuarBase(
     if(phDisponibles(a)<entrada.regla.coste_ph)throw Error('PH insuficientes.');
     const alcance=acciones(a).find(v=>v.id===accionId)?.efecto.tablero;
     const posiciones=posicionesTablero(n);
-    if(alcance&&distanciaEntreFichas(a,posiciones[a.id],t,posiciones[t.id])>alcance.alcance)throw Error('El destino está fuera del alcance de la habilidad.');
+    if(alcance&&distanciaAtaque(a,posiciones[a.id],t,posiciones[t.id])>alcance.alcance)throw Error('El destino está fuera del alcance de la habilidad.');
     if(!lineaEntreFichas(a,posiciones[a.id],t,posiciones[t.id],n.mapa))throw Error('Un muro bloquea la trayectoria.');
     ejecutarRegla(n,a,entrada.clave,entrada.regla,a,t,rng,undefined,0,true);
     a.accion_usada=true;
@@ -2161,15 +2141,14 @@ function actuarBase(
   const mapaA=mapaDe(n,a),mapaArea=a.en_dimension?mapaA:mapaDeCapa(n.mapa,capaObjetivo),enPiso=(m:Combatiente)=>mismoTablero(a,m)&&(!capaObjetivo||pisoDe(n,m)===capaObjetivo);
   const objetivoEnAlcance=t&&tactica&&casillasHuella(t,posiciones[t.id])
     .filter(q=>alcanceVisibleEntreFichas(a,origen,{},q,tactica.alcance,mapaA))
-    .sort((p,q)=>distanciaEntreFichas(a,origen,{},p)-distanciaEntreFichas(a,origen,{},q))[0];
+    .sort((p,q)=>distanciaAtaque(a,origen,{},p)-distanciaAtaque(a,origen,{},q)||distanciaEntreFichas(a,origen,{},p)-distanciaEntreFichas(a,origen,{},q))[0];
   const patron=patronDelLanzador(tactica);
-  const patronLejano=tactica?.forma==='personalizada'&&!patron;
   const apuntaPatron=patron&&tactica?.patron?.orientacion==='apuntar';
   const apuntado=apuntaPatron?(centro||(t&&t.id!==a.id?posiciones[t.id]:undefined))
     :tactica?.origen_area==='lanzador'?origen:centro || objetivoEnAlcance || (t?posiciones[t.id]:undefined);
   const dimensiones=a.en_dimension?medidasDe(n,a):dimensionesTablero(n);
   const requiereAreaMovil=tactica?.origen_area==='aterrizaje'||tactica?.origen_area==='recorrido';
-  const plan=requiereAreaMovil&&tactica?.movimiento_lanzador&&apuntado?planearAtaqueDeArea(n,a,apuntado,tactica.movimiento_lanzador,tactica.origen_area==='recorrido'):undefined;
+  const plan=requiereAreaMovil&&tactica?.movimiento_lanzador&&apuntado?planearAtaqueDeArea(a,origen,apuntado,tactica,dimensiones,mapaA,casillasOtras(n.miembros,posiciones,a.id,mismoSitio(n,a))):undefined;
   let punto=patron?origen:tactica?.origen_area==='aterrizaje'&&plan?plan.destino:apuntado;
   let objetivos=t?[t]:[];
   let areaZona:Posicion[]|undefined;
@@ -2179,10 +2158,11 @@ function actuarBase(
   }:undefined;
   if(geometria)geometriaPendiente.set(n,geometria);
   if(e.portal && tactica && apuntado){
-    if(!alcanceVisibleEntreFichas(a,origen,{},apuntado,tactica.alcance,mapaA)||!cabeFichaEn(n,a,apuntado,posiciones))throw Error('El umbral necesita una casilla libre visible dentro del alcance.');
+    const destino=origenDelBloque(a,origen,bloqueDe(a,origen,apuntado));
+    if(!alcanceVisibleEntreFichas(a,origen,{},apuntado,tactica.alcance,mapaA)||!cabeFichaEn(n,a,destino,posiciones))throw Error('El umbral necesita una casilla libre visible dentro del alcance.');
     if(phDisponibles(a)<coste)throw Error('PH insuficientes.');
     a.ph=phDisponibles(a)-coste;
-    a.posicion={...apuntado};
+    a.posicion=destino;
     a.accion_usada=true;
     aplicarTerreno(n,a,rng);
     log(n,a.nombre+' cruza el Umbral Espacial.');
@@ -2197,15 +2177,16 @@ function actuarBase(
     if(tactica.origen_area!=='dos_emisores'&&(!pm||emisor===a&&tactica.origen_area==='corredor'))throw Error(`${act.nombre} necesita el objeto separado.`);
     const forma={...tactica,origen_area:'objetivo' as const};
     let area:Posicion[];
-    if(tactica.origen_area==='manifestacion')area=areaDesde(pm!,pm!,forma,dimensiones);
+    if(tactica.origen_area==='manifestacion')area=areaDesdeFicha(emisor!,pm!,pm!,forma,dimensiones);
     else if(tactica.origen_area==='corredor')area=casillasCorredor(origen,pm!,tactica.ancho_corredor??1,dimensiones);
     else{
       const par=tactica.paridad!;
       const sinEmisor=(c0:Posicion,celdas:Posicion[])=>par.incluye_emisor?celdas:celdas.filter(p=>p.x!==c0.x||p.y!==c0.y);
-      area=sinEmisor(origen,filtrarParidad(areaDesde(origen,origen,forma,dimensiones),par.portador,par.referencia,origen));
-      if(pm&&emisor!==a)area=[...area,...sinEmisor(pm,filtrarParidad(areaDesde(pm,pm,forma,dimensiones),opuesta(par.portador),par.referencia,pm))];
+      area=sinEmisor(origen,filtrarParidad(areaDesdeFicha(a,origen,origen,forma,dimensiones),par.portador,par.referencia,origen));
+      if(pm&&emisor!==a)area=[...area,...sinEmisor(pm,filtrarParidad(areaDesdeFicha(emisor!,pm,pm,forma,dimensiones),opuesta(par.portador),par.referencia,pm))];
     }
     area=[...new Map(area.filter(p=>n.mapa?.celdas[claveHuella(p)]!=='muro').map(p=>[claveHuella(p),p])).values()];
+    areasPendientes.set(n,area);
     if(geometria)geometria.area=area;
     const celdas=new Set(area.map(claveHuella));
     const excluidos=new Set<string>(e.efecto==='dano'?[a.id,emisor?.id,a.manifestacion?.portador].filter((x):x is string=>!!x):[emisor&&emisor!==a?emisor.id:''].filter(Boolean));
@@ -2220,14 +2201,13 @@ function actuarBase(
     objetivos.sort((u,v)=>distanciaCasillas(posiciones[u.id],centroArea)-distanciaCasillas(posiciones[v.id],centroArea)||u.id.localeCompare(v.id));
   }
   else if(tactica&&!dash){
-    if(apuntaPatron&&(!apuntado||!origen||(apuntado.x===origen.x&&apuntado.y===origen.y)||!cabeHuella({},apuntado,dimensiones,()=>false)))throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
-    if(!apuntado||(!patron&&(!cabeHuella({},apuntado,dimensiones,()=>false)||distanciaEntreFichas(a,origen,{},apuntado)>tactica.alcance)))throw Error('El destino está fuera del alcance de la habilidad.');
+    if(apuntaPatron&&(!apuntado||!origen||(distanciaAtaque(a,origen,{},apuntado)===0)||!cabeHuella({},apuntado,dimensiones,()=>false)))throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
+    if(!apuntado||(!patron&&(!cabeHuella({},apuntado,dimensiones,()=>false)||distanciaAtaque(a,origen,{},apuntado)>tactica.alcance)))throw Error('El destino está fuera del alcance de la habilidad.');
     if(!patron&&!alcanceVisibleEntreFichas(a,origen,{},apuntado,tactica.alcance,mapaA))throw Error('Un muro bloquea la trayectoria.');
     if(!punto||requiereAreaMovil&&!plan)throw Error('No hay un destino válido para el movimiento ofensivo.');
-    const area=tactica.origen_area==='recorrido'&&plan
-      ?[...areaDeRecorrido(plan.trayecto.flatMap(p=>casillasHuella(a,p)),tactica.movimiento_lanzador?.ancho||0,dimensiones),...(distanciaCasillas(plan.trayecto[plan.trayecto.length-1],apuntado)<=(tactica.movimiento_lanzador?.alcance_golpe||0)?[apuntado]:[]),
-        ...(patronLejano&&tactica.patron?patronEnCasilla(tactica.patron,origen,plan.destino,dimensiones).filter(p=>lineaVisible(plan.destino,p,mapaArea)):[])]
+    const area=plan?areaAtaqueMovil(a,origen,apuntado,tactica,dimensiones,plan,mapaArea)
       :areaDesdeFicha(a,origen,patron?apuntado:punto,tactica,dimensiones,mapaArea);
+    areasPendientes.set(n,area);
     if(geometria)geometria.area=area;
     const celdas=new Set(area.map(claveHuella));
     objetivos=n.miembros.filter(m=>{
@@ -2270,6 +2250,7 @@ function actuarBase(
       quitarEstado(a,'disonancia_perceptiva');
       punto=desvio;
       const area=areaDesdeFicha(a,origen,desvio,tactica,dimensiones,n.mapa);
+      areasPendientes.set(n,area);
       if(geometria){geometria.area=area;geometria.objetivo=desvio;}
       const claves=new Set(area.map(claveHuella));
       objetivos=n.miembros.filter(m=>combatienteActivo(m)&&objetivoDelArea(a,m,e)&&
@@ -2346,11 +2327,12 @@ function actuarBase(
     log(n,a.nombre+' se desplaza sin gastar movimiento.');return n;
   }
   if(tactica?.movimiento_lanzador){
-    const destino=plan?.destino||(t&&combatienteActivo(t)?destinoAtaqueMovil(n,a,t,tactica.movimiento_lanzador):undefined);
+    const blanco=t&&objetivos.some(m=>m.id===t.id)?t:objetivos[0];
+    const destino=plan?.destino||(blanco&&combatienteActivo(blanco)?destinoAtaqueMovil(n,a,blanco,tactica.movimiento_lanzador):undefined);
     if(!destino)throw Error('Elige un destino válido para el movimiento ofensivo.');
     const previo=posicionesTablero(n)[a.id];
     a.posicion={...destino};
-    const recorrido=distanciaCasillas(previo,destino);
+    const recorrido=distanciaAtaque(a,previo,{},destino);
     if(recorrido){log(n,`${a.nombre}: ${tactica.movimiento_lanzador.tipo} ${recorrido} casillas hasta (${destino.x+1}, ${destino.y+1}) antes de golpear.`);aplicarTerreno(n,a,rng);}
     if(a.vida<=0)return n;
   }
@@ -2667,7 +2649,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
     const cerca=(w:Combatiente,p:Efecto)=>{
       const o=p.reaccion?.esquiva_opuesta?.protege;if(!o||w.id===objetivo.id||w.bando!==objetivo.bando||!combatienteActivo(w))return null;
       const emisor=o.desde==='manifestacion'?manifestacionDe(n,w):w;
-      if(!emisor||!pos[emisor.id]||!pos[objetivo.id]||distanciaEntreFichas(emisor,pos[emisor.id],objetivo,pos[objetivo.id])>o.alcance)return null;
+      if(!emisor||!pos[emisor.id]||!pos[objetivo.id]||distanciaAtaque(emisor,pos[emisor.id],objetivo,pos[objetivo.id])>o.alcance)return null;
       return emisor;
     };
     const defensas=[...efectosConReaccion(t).filter(p=>p.reaccion?.esquiva_opuesta).map(p=>({dueno:t,p,emisor:t})),
@@ -2684,7 +2666,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
       const resultado=esquiva>ataque?'anula':esquiva===ataque?(dadosEsquiva.empate||'anula'):(dadosEsquiva.al_fallar||'mitad');
       if(resultado==='anula'){
         const pa=pos[a.id],pe=pos[emisor.id];
-        const contraataca=!dadosEsquiva.contra_solo_adyacente||(!!pa&&!!pos[t.id]&&distanciaEntreFichas(a,pa,t,pos[t.id])<=1);
+        const contraataca=!dadosEsquiva.contra_solo_adyacente||(!!pa&&!!pos[t.id]&&distanciaAtaque(t,pos[t.id],a,pa)<=1);
         if(contraataca){
           let contra=0;for(let i=0;i<(dadosEsquiva.contra_cantidad||1);i++)contra+=rng(dadosEsquiva.contra_caras,"Contraataque");
           Object.assign(a,danarTransformado(a,contra).actor);
@@ -2959,9 +2941,9 @@ function animarAccion(c:Combate,n:Combate,actorId:string,efecto:Efecto|undefined
   const apuntaPatron=patron&&efecto?.tablero?.patron?.orientacion==='apuntar';
   const orientacion=apuntaPatron?centro||pos[objetivoId]||desde:desde;
   const hasta=patron||propio?desde:centro||pos[final||objetivoId]||desde;
-  const area=efecto?.tablero&&hasta?(patron
-    ?areaDesdeFicha(c.miembros.find(m=>m.id===actorId)||{},desde,orientacion,efecto.tablero,dimensionesTablero(c),c.mapa)
-    :efecto.tablero.forma==='personalizada'?areaDesdeFicha({},desde,hasta,efecto.tablero,dimensionesTablero(c),c.mapa):areaDesde(desde,hasta,efecto.tablero,dimensionesTablero(c))):undefined;
+  const actor=c.miembros.find(m=>m.id===actorId);
+  const area=n.evento_visual?.area??(efecto?.tablero&&desde&&hasta&&actor
+    ?areaDesdeFicha(actor,desde,patron?orientacion:hasta,efecto.tablero,medidasDe(c,actor),mapaDe(c,actor)):undefined);
   const geometria=n.evento_visual?.geometria_vfx;
   if(geometria&&!geometria.patron&&final&&pos[final])geometria.objetivo=pos[final];
   n.evento_visual={...n.evento_visual,id:n.evento_visual?.id||crypto.randomUUID(),nombre:efecto?.nombre||accionId,dados:n.evento_visual?.dados||[],animacion:efecto?.animacion||'impacto',vfx:efecto?.vfx,emisor:actorId,desde:pos[actorId],hasta,area,
@@ -3213,7 +3195,7 @@ function efectosMotor(efectos:EfectoRegla[],ctx:ContextoMotor,origen:string){
   const destinos=e.destino==='cercanos'?ctx.c.miembros.filter(m=>m.id!==ctx.yo.id&&combatienteActivo(m)&&!m.manifestacion&&!!pc![m.id]&&!!pc![ctx.yo.id]&&distanciaEntreFichas(ctx.yo,pc![ctx.yo.id],m,pc![m.id])<=(e.radio||1))
    :['aliados','enemigos','todos'].includes(e.destino)?ctx.c.miembros.filter(m=>(m.vida>0||e.tipo==='curar'&&situacionCombatiente(m)!=='muerto')&&(e.destino==='todos'||(e.destino==='aliados'?m.bando===ctx.yo.bando:m.bando!==ctx.yo.bando))):[sujetoMotor(ctx,e.destino as Sujeto)];
   for(const t of destinos){
-   if(ctx.alcanceManual!==undefined&&t.id!==ctx.yo.id&&['dano','estado','perder_accion'].includes(e.tipo)){const p=posicionesTablero(ctx.c);if(distanciaEntreFichas(ctx.yo,p[ctx.yo.id],t,p[t.id])>ctx.alcanceManual)continue;}
+   if(ctx.alcanceManual!==undefined&&t.id!==ctx.yo.id&&['dano','estado','perder_accion'].includes(e.tipo)){const p=posicionesTablero(ctx.c);if(distanciaAtaque(ctx.yo,p[ctx.yo.id],t,p[t.id])>ctx.alcanceManual)continue;}
    const v=()=>valorMotor(e.valor,ctx),m=motor(t),clave=e.clave||`${origen}:${indice}`;
    switch(e.tipo){
     case 'salvacion':case 'condicional':{
@@ -3832,26 +3814,6 @@ function moverManifestacion(c:Combate,actorId:string,destino:Posicion,rng:RNG):C
     aplicarTerreno(n,m);
     return n;
   },rng);
-}
-/** Camino ortogonal más corto de un movimiento normal (para el barrido del cable). Sin camino: solo origen y destino. */
-function caminoMovimiento(c:Combate,id:string,desde:Posicion|undefined,hasta:Posicion):Posicion[]{
-  const m=c.miembros.find(x=>x.id===id);if(!m||!desde)return [];
-  const pos=posicionesTablero(c),dims=dimensionesTablero(c),propia=manifestacionDe(c,m);
-  const ocupadas=new Set(casillasOtras(propia?c.miembros.filter(x=>x.id!==propia.id):c.miembros,pos,id,mismoSitio(c,m)).map(claveHuella));
-  const ficha=huellaReserva(m),previo:Record<string,string|null>={[claveHuella(desde)]:null},cola=[desde];
-  for(let i=0;i<cola.length&&i<4000;i++){
-    const p=cola[i];
-    if(p.x===hasta.x&&p.y===hasta.y)break;
-    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const q={x:p.x+dx,y:p.y+dy},k=claveHuella(q);
-      if(k in previo||!cabeHuella(ficha,q,dims,r=>ocupadas.has(claveHuella(r))||c.mapa?.celdas[claveHuella(r)]==='muro'))continue;
-      previo[k]=claveHuella(p);cola.push(q);
-    }
-  }
-  if(!(claveHuella(hasta) in previo))return [desde,hasta];
-  const camino:Posicion[]=[];
-  for(let k:string|null=claveHuella(hasta);k;k=previo[k]){const [x,y]=k.split(',').map(Number);camino.unshift({x,y});}
-  return camino;
 }
 /** Casillas a las que puede ir una manifestación (también la del portador, para unirse). */
 function alcanzablesManifestacion(c:Combate,m:Combatiente):Record<string,number>{
@@ -4490,25 +4452,50 @@ export function casillasAlcanzables(c: Combate, actorId: string, alcance?:number
   // El portador puede entrar en la casilla de su manifestación para unirse.
   const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
   const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, mismoSitio(c,m));
-  return distanciasMovimiento(inicio,otras,columnas,filas,mapaDe(c,m),alcance??movimientoRestante(m),tiene(m,'vuelo'),huellaReserva(m));
+  return distanciasMovimiento(inicio,otras,columnas,filas,mapaDe(c,m),alcance??movimientoRestante(m),tiene(m,'vuelo'),m);
 }
-export function distanciasMovimiento(inicio:Posicion,posiciones:Posicion[],columnas:number,filas:number,mapa:MapaCombate|undefined,limite:number,vuelo:boolean,ficha:FuenteHuella={}):Record<string,number>{
+function vecinosMovimiento(ficha:FuenteHuella,p:Posicion):Posicion[]{
+  const {ancho,alto}=huellaDe(ficha);
+  return [{x:p.x+ancho,y:p.y},{x:p.x-ancho,y:p.y},{x:p.x,y:p.y+alto},{x:p.x,y:p.y-alto}];
+}
+function costePasoMovimiento(ficha:FuenteHuella,desde:Posicion,hasta:Posicion,mapa:MapaCombate|undefined,vuelo:boolean){
+  if(vuelo||!mapa)return 1;
+  const anteriores=new Set(casillasHuella(ficha,desde).map(claveHuella));
+  return casillasHuella(ficha,hasta).some(q=>!anteriores.has(claveHuella(q))&&mapa.celdas[claveHuella(q)]==='dificil')?2:1;
+}
+export function distanciasMovimiento(inicio:Posicion,posiciones:Posicion[],columnas:number,filas:number,mapa:MapaCombate|undefined,limite:number,vuelo:boolean,ficha:FuenteHuella={},reserva=huellaReserva(ficha)):Record<string,number>{
   if(!inicio)return {};
-  const ocupadas=new Set(posiciones.map(p=>p.x+','+p.y));
-  const distancias: Record<string,number> = {[`${inicio.x},${inicio.y}`]:0}, cola = [inicio];
-  for (let i=0; i<cola.length; i++) {
-    const p=cola[i], d=distancias[`${p.x},${p.y}`]; if(d>=limite)continue;
-    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      const x=p.x+dx,y=p.y+dy,k=`${x},${y}`;
-      // El terreno difícil cobra una sola vez por paso, al incorporar casillas nuevas.
-      const anterior=new Set(casillasHuella(ficha,p).map(claveHuella));
-      const destino={x,y};
-      const coste=!vuelo&&casillasHuella(ficha,destino).some(q=>!anterior.has(claveHuella(q))&&mapa?.celdas[claveHuella(q)]==='dificil')?2:1;
-      if(!cabeHuella(ficha,destino,{columnas,filas},q=>ocupadas.has(claveHuella(q))||mapa?.celdas[claveHuella(q)]==='muro')||d+coste>limite||(k in distancias&&distancias[k]<=d+coste))continue;
-      distancias[k]=d+coste;cola.push({x,y});
+  const ocupadas=new Set(posiciones.map(claveHuella)),dim={columnas,filas};
+  const bloqueada=(p:Posicion)=>ocupadas.has(claveHuella(p))||mapa?.celdas[claveHuella(p)]==='muro';
+  const distancias:Record<string,number>={[claveHuella(inicio)]:0},cola=[inicio];
+  for(let i=0;i<cola.length;i++){
+    const p=cola[i],d=distancias[claveHuella(p)];if(d>=limite)continue;
+    for(const q of vecinosMovimiento(ficha,p)){
+      const k=claveHuella(q);
+      if(!cabeHuella(reserva,q,dim,bloqueada))continue;
+      // Si el paso mide como máximo la huella reservada, las huellas de origen y destino
+      // cubren todas las celdas barridas por el desplazamiento ortogonal.
+      const coste=d+costePasoMovimiento(reserva,p,q,mapa,vuelo);
+      if(coste>limite||coste>=(distancias[k]??Infinity))continue;
+      distancias[k]=coste;cola.push(q);
     }
   }
-  delete distancias[`${inicio.x},${inicio.y}`]; return distancias;
+  delete distancias[claveHuella(inicio)];return distancias;
+}
+export function rutaMovimiento(ficha:FuenteHuella,inicio:Posicion,fin:Posicion,distancias:Record<string,number>,mapa?:MapaCombate,vuelo=false,reserva=huellaReserva(ficha)):Posicion[]{
+  const k=claveHuella(inicio),coste=(p:Posicion)=>claveHuella(p)===k?0:distancias[claveHuella(p)]??Infinity;
+  if(!Number.isFinite(coste(fin)))return [];
+  const ruta=[fin];
+  while(claveHuella(ruta[0])!==k){
+    const actual=ruta[0];
+    const anterior=vecinosMovimiento(ficha,actual).find(p=>coste(p)+costePasoMovimiento(reserva,p,actual,mapa,vuelo)===coste(actual));
+    if(!anterior)return [];
+    ruta.unshift(anterior);
+  }
+  return ruta;
+}
+function trayectoFisico(ruta:Posicion[]):Posicion[]{
+  return ruta.length?[ruta[0],...ruta.slice(1).flatMap((p,i)=>trazoPatron(ruta[i],p).slice(1))]:[];
 }
 export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: RNG = dadoSeguro): Combate {
   if (c.miembros.find(m=>m.id===actorId)?.manifestacion) return moverManifestacion(c, actorId, destino, rng);
@@ -4516,24 +4503,27 @@ export function desplazar(c: Combate, actorId: string, destino: Posicion, rng: R
     const actor=c.miembros.find(m=>m.id===actorId);
     if(c.fase!=='en_curso'||c.actual!==actorId||!actor||!combatienteActivo(actor))throw Error('Solo puedes moverte durante tu turno.');
     if(!destino||!Number.isInteger(destino.x)||!Number.isInteger(destino.y))throw Error('Casilla inválida.');
-    const coste=casillasAlcanzables(c,actorId)[`${destino.x},${destino.y}`];
+    const distancias=casillasAlcanzables(c,actorId),coste=distancias[claveHuella(destino)];
     if(!coste)throw Error('Casilla ocupada o fuera de tu movimiento disponible.');
     const n=copia(c), posiciones=posicionesTablero(c);
     for(const m of n.miembros)m.posicion=posiciones[m.id];
     const m=n.miembros.find(m=>m.id===actorId)!;m.posicion={...destino};
     m.rumbo=direccionAtaque(posiciones[actorId],destino)||rumboDe(m);
     m.movimiento={turno:m.turnos,gastado:(m.movimiento?.turno===m.turnos?m.movimiento.gastado:0)+coste};
-    anotarTrayecto(n,m.id,caminoMovimiento(c,actorId,posiciones[actorId],destino));
+    const ruta=rutaMovimiento(m,posiciones[actorId],destino,distancias,mapaDe(c,m),tiene(m,'vuelo'));
+    anotarTrayecto(n,m.id,trayectoFisico(ruta));
     const propia=manifestacionDe(n,m);
     if(propia&&posiciones[propia.id]&&casillasHuella(m,destino).some(q=>casillasHuella(propia,posiciones[propia.id]).some(r=>r.x===q.x&&r.y===q.y)))unirManifestacion(n,propia,`${m.nombre} entra en su casilla`,rng);
     aplicarTerreno(n,m);
     trasActuarEnLuz(n,m.id,undefined,'movimiento');
-    log(n,`${m.nombre} se mueve ${coste} casillas. Movimiento restante: ${movimientoRestante(m)}.`);return n;
+    const pasos=ruta.length-1;
+    log(n,`${m.nombre} avanza ${pasos} ${pasos===1?'paso':'pasos'} y gasta ${coste} ${coste===1?'punto':'puntos'} de movimiento. Quedan ${movimientoRestante(m)}.`);
+    return n;
   },rng);
 }
 
 
-export {huellaDe,casillasHuella};
+export {huellaDe,casillasHuella,distanciaAtaque};
 export const distanciaEntreFichas=distanciaHuellas;
 export const distanciaCasillas=(a:Posicion,b:Posicion)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 export function validarTactica(e:Efecto):string|null {
@@ -4564,33 +4554,42 @@ export function alcanceDesde(origen:Posicion,t:AlcanceHabilidad,d:{columnas:numb
 }
 export function alcanceDesdeFicha(m:FuenteHuella,origen:Posicion,t:AlcanceHabilidad,d:{columnas:number;filas:number}):Posicion[]{
  const resultado:Posicion[]=[];
- for(let y=0;y<d.filas;y++)for(let x=0;x<d.columnas;x++)if(distanciaEntreFichas(m,origen,{},{x,y})<=t.alcance)resultado.push({x,y});
+ for(let y=0;y<d.filas;y++)for(let x=0;x<d.columnas;x++)if(distanciaAtaque(m,origen,{},{x,y})<=t.alcance)resultado.push({x,y});
  return resultado;
 }
 export function areaDesdeFicha(m:FuenteHuella,origen:Posicion,centro:Posicion,t:AlcanceHabilidad,d:{columnas:number;filas:number},mapa?:MapaCombate,espejado=false):Posicion[]{
- if(t.forma==='personalizada'&&!patronDelLanzador(t)){
-  // Dibujo colocado en la casilla apuntada (o al aterrizar): el frente mira desde el lanzador hacia esa casilla.
-  if(!t.patron)return [];
-  const espejo=(p:Posicion)=>({x:d.columnas-1-p.x,y:p.y});
-  const celdas=espejado?patronEnCasilla(t.patron,espejo(origen),espejo(centro),d).map(espejo):patronEnCasilla(t.patron,origen,centro,d);
-  return celdas.filter(p=>lineaVisible(centro,p,mapa));
- }
- if(t.forma==='personalizada'){
-  const espejo=(p:Posicion)=>({x:d.columnas-1-p.x,y:p.y});
-  // La vista espejada conserva la esquina superior izquierda como referencia de la ficha,
-  // pero el origen real del dibujo se ve en el extremo derecho de su primera fila.
-  const desde=espejado?{x:origen.x+huellaDe(m).ancho-1,y:origen.y}:origen;
-  const celdas=espejado?areaDesde(espejo(desde),espejo(centro),t,d).map(espejo):areaDesde(desde,centro,t,d);
-  return celdas.filter(p=>lineaVisible(desde,p,mapa));
- }
- if(t.origen_area!=='lanzador'||['linea','cono'].includes(t.forma))return areaDesde(origen,centro,t,d);
- return [...new Map(casillasHuella(m,origen).flatMap(q=>areaDesde(q,q,t,d)).map(q=>[claveHuella(q),q])).values()];
+ const min=bloqueDe(m,origen,{x:0,y:0}),max=bloqueDe(m,origen,{x:d.columnas-1,y:d.filas-1});
+ const dim={columnas:max.x-min.x+1,filas:max.y-min.y+1};
+ const objetivo=bloqueDe(m,origen,centro),o={x:-min.x,y:-min.y},p={x:objetivo.x-min.x,y:objetivo.y-min.y};
+ const espejo=({x,y}:Posicion)=>({x:dim.columnas-1-x,y});
+ const propio=patronDelLanzador(t);
+ const desde=espejado?espejo(o):o,hacia=espejado?espejo(p):p;
+ const celdas=t.forma==='personalizada'
+  ?t.patron?(propio?patronDesde(t.patron,desde,hacia,dim):patronEnCasilla(t.patron,desde,hacia,dim)):[]
+  :areaDesde(desde,t.origen_area==='lanzador'&&!['linea','cono'].includes(t.forma)?desde:hacia,t,dim);
+ const grande=huellaDe(m).ancho>1||huellaDe(m).alto>1;
+ const fuente=t.forma==='personalizada'&&!propio?centro:origen;
+ const fuentesVisibles=grande&&t.forma==='personalizada'
+  ?casillasHuella(m,origenDelBloque(m,origen,bloqueDe(m,origen,fuente))).filter(q=>cabeHuella({},q,d,()=>false))
+  :[fuente];
+ return celdas.flatMap(q=>{
+  const bloque=espejado?espejo(q):q;
+  return casillasHuella(m,origenDelBloque(m,origen,{x:bloque.x+min.x,y:bloque.y+min.y}))
+    .filter(r=>cabeHuella({},r,d,()=>false)&&(t.forma==='personalizada'
+      ?fuentesVisibles.some(f=>lineaVisible(f,r,mapa))
+      :!grande||t.forma!=='individual'||lineaEntreFichas(m,origen,{},r,mapa)));
+ });
 }
 export function lineaEntreFichas(a:FuenteHuella,pa:Posicion,b:FuenteHuella,pb:Posicion,mapa?:MapaCombate,atraviesa=false):boolean{
  return casillasHuella(a,pa).some(u=>casillasHuella(b,pb).some(v=>atraviesa||lineaVisible(u,v,mapa)));
 }
 export function alcanceVisibleEntreFichas(a:FuenteHuella,pa:Posicion,b:FuenteHuella,pb:Posicion,alcance:number,mapa?:MapaCombate):boolean{
- return casillasHuella(a,pa).some(u=>casillasHuella(b,pb).some(v=>distanciaCasillas(u,v)<=alcance&&lineaVisible(u,v,mapa)));
+ if(!pa||!pb)return false;
+ return casillasHuella(b,pb).some(v=>distanciaAtaque(a,pa,{},v)<=alcance&&lineaEntreFichas(a,pa,{},v,mapa));
+}
+export function amenazaCuerpoACuerpo(ficha:FuenteHuella,origen:Posicion,dim:LimitesTablero,mapa?:MapaCombate):Posicion[]{
+ return vecinosMovimiento(ficha,origen).flatMap(p=>casillasHuella(ficha,p))
+  .filter(p=>cabeHuella({},p,dim,q=>mapa?.celdas[claveHuella(q)]==='muro')&&lineaEntreFichas(ficha,origen,{},p,mapa));
 }
 /** Círculo/cruz usan radio; cuadrado usa lado; línea/cono usan longitud desde el lanzador. */
 export function areaDesde(origen:Posicion,centro:Posicion,t:AlcanceHabilidad,d:{columnas:number;filas:number}):Posicion[]{
@@ -4770,16 +4769,21 @@ export function atacarCasilla(c:Combate,actorId:string,accionId:string,punto:Pos
  const dims=dimensionesTablero(c);
  if(!Number.isInteger(punto?.x)||!Number.isInteger(punto?.y)||punto.x<0||punto.y<0||punto.x>=dims.columnas||punto.y>=dims.filas)throw Error('Casilla inválida.');
  const pos=posicionesTablero(c),origen=pos[a.id];
- const distancia=Math.min(...casillasHuella(a,origen).map(q=>Math.max(Math.abs(q.x-punto.x),Math.abs(q.y-punto.y))));
- if(distancia>(act.efecto.tablero?.alcance??1))throw Error('La casilla está fuera del alcance de la acción.');
- const ocupante=c.miembros.find(m=>m.id!==a.id&&m.vida>0&&mismoTablero(m,a)&&!m.neutral&&!bajoTierra(m)&&casillasHuella(m,pos[m.id]).some(q=>q.x===punto.x&&q.y===punto.y));
- if(ocupante)return actuarConReacciones(c,actorId,accionId,ocupante.id,rng);
+ const bloque=bloqueDe(a,origen,punto),alcance=act.efecto.tablero?.alcance??1;
+ if(Math.max(Math.abs(bloque.x),Math.abs(bloque.y))>alcance)throw Error('La casilla está fuera del alcance de la acción.');
+ const t=act.efecto.tablero;
+ const area=t?areaDesdeFicha(a,origen,punto,t,dims,mapaDe(c,a)):casillasHuella(a,origenDelBloque(a,origen,bloque));
+ const celdas=new Set(area.map(claveHuella));
+ const ocupante=c.miembros.find(m=>m.id!==a.id&&m.vida>0&&mismoTablero(m,a)&&!m.neutral&&!bajoTierra(m)
+  &&(!t||objetivoDelArea(a,m,act.efecto))&&casillasHuella(m,pos[m.id]).some(q=>celdas.has(claveHuella(q))));
+ if(ocupante&&alcanceVisibleEntreFichas(a,origen,{},punto,alcance,mapaDe(c,a)))return actuarConReacciones(c,actorId,accionId,ocupante.id,rng,false,punto);
  return registrar(c,()=>{
   const n=copia(c),m=n.miembros.find(x=>x.id===actorId)!;
   m.accion_usada=true;
   log(n,`${m.nombre} ataca a ciegas la casilla ${punto.x+1}, ${punto.y+1}: golpe al vacío.`);
   trasActuarEnLuz(n,m.id,act.efecto,'accion');
-  n.evento_visual={id:crypto.randomUUID(),emisor:m.id,nombre:m.nombre,dados:[],resultado:'Fallo',desde:origen,hasta:punto};
+  areasPendientes.set(n,area);
+  n.evento_visual={id:crypto.randomUUID(),emisor:m.id,nombre:m.nombre,dados:[],resultado:'Fallo',desde:origen,hasta:punto,area};
   return n;
  },rng,actorId);
 }
@@ -4817,9 +4821,9 @@ export function registrarCambiosVida(antes:Combate,despues:Combate):Combate{
   if(m.ultima_defensa && m.ultima_defensa.id!==antes.miembros.find(p=>p.id===m.id)?.ultima_defensa?.id)
     transformaciones.push({id:m.id,animacion:m.ultima_defensa.animacion,posicion:actuales[m.id],escala:2.8});
  }
- const activaciones=activacionesPendientes.get(despues),geometria_vfx=geometriaPendiente.get(despues);
+ const activaciones=activacionesPendientes.get(despues),geometria_vfx=geometriaPendiente.get(despues),area=areasPendientes.get(despues);
  activacionesPendientes.delete(despues);geometriaPendiente.delete(despues);
- return {...despues,evento_visual:{...(activaciones?.length?{activaciones}:{}),...(geometria_vfx?{geometria_vfx}:{}),id:crypto.randomUUID(),creado_en:Date.now(),nombre:despues.miembros.find(m=>m.id===despues.actual)?.nombre||'Combate',dados:[],resultado:despues.resultado,cambios_vida:cambiosVida(antes,despues),movimientos,transformaciones}};
+ return {...despues,evento_visual:{...(area?{area}:{}),...(activaciones?.length?{activaciones}:{}),...(geometria_vfx?{geometria_vfx}:{}),id:crypto.randomUUID(),creado_en:Date.now(),nombre:despues.miembros.find(m=>m.id===despues.actual)?.nombre||'Combate',dados:[],resultado:despues.resultado,cambios_vida:cambiosVida(antes,despues),movimientos,transformaciones}};
 }
 
 /** Obstáculos y terrenos del encuentro; los identificadores no representan navegación mundial. */
@@ -4868,7 +4872,7 @@ function coberturaEntre(c:Combate,a:Combatiente,t:Combatiente):number{
  if(c.mapa.pisos&&pisoDe(c,a)!==pisoDe(c,t))return 0;
  const mapa=mapaDe(c,t)!;
  const p=posicionesTablero(c),fuente=casillasHuella(a,p[a.id]),objetivo=casillasHuella(t,p[t.id]);
- if(distanciaEntreFichas(a,p[a.id],t,p[t.id])<=1)return 0;
+ if(distanciaAtaque(a,p[a.id],t,p[t.id])<=1)return 0;
  let distancia=Infinity,cubierta=false;
  for(const q of objetivo)for(const u of fuente){
   const d=distanciaCasillas(u,q);
@@ -5194,7 +5198,7 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
   if (!o || c.fase === 'finalizado') return null;
   const activas = visionesActivas(o);
   if (!activas.length) return null;
-  const pos = posicionesTablero(c), { columnas, filas } = dimensionesTablero(c);
+  const pos = posicionesTablero(c);
   const objetivos: Record<string, ObjetivoOcular> = {}, recompensas: Record<string, RecompensaPunto[]> = {}, amenaza = new Set<string>();
   for (const t of c.miembros) for (const { clave, vision: v } of activas) {
     if (!observa(c, o, t, v, pos)) continue;
@@ -5211,10 +5215,10 @@ export function vistaOcular(c: Combate, id: string): VistaOcular | null {
     if (Object.keys(d).length) x.detalle = d;
     if (v.amenazas) {
       const sinMover = { ...c, miembros: c.miembros.map(m => m.id === t.id ? { ...m, movimiento: undefined } : m) };
-      const p = pos[t.id];
-      for (const k of [`${p.x},${p.y}`, ...Object.keys(casillasAlcanzables(sinMover, t.id))]) {
-        const [cx, cy] = k.split(',').map(Number);
-        for (const q of casillasHuella(t,{x:cx,y:cy})) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ax = q.x + dx, ay = q.y + dy; if (ax >= 0 && ay >= 0 && ax < columnas && ay < filas && c.mapa?.celdas[`${ax},${ay}`] !== 'muro') amenaza.add(`${ax},${ay}`); }
+      const p=pos[t.id],dim=medidasDe(c,t),mapa=mapaDe(c,t);
+      for(const k of [claveHuella(p),...Object.keys(casillasAlcanzables(sinMover,t.id))]){
+        const [x,y]=k.split(',').map(Number);
+        for(const q of amenazaCuerpoACuerpo(t,{x,y},dim,mapa))amenaza.add(claveHuella(q));
       }
     }
   }
@@ -5364,7 +5368,7 @@ function usarDimension(n:Combate,a:Combatiente,t:Combatiente|undefined,e:Efecto,
  if(t.en_dimension||!mismoTablero(a,t)&&!(a.en_dimension===d.id&&!t.en_dimension))throw Error(`${t.nombre} no está a tu alcance.`);
  if(t.esfera_de||t.neutral)throw Error('No se puede absorber eso.');
  const pos=posicionesTablero(n),desde=a.en_dimension?d.entradas[a.id]:pos[a.id];
- if(e.tablero&&desde&&pos[t.id]&&distanciaEntreFichas(a,desde,t,pos[t.id])>e.tablero.alcance)throw Error(`${t.nombre} está fuera del alcance.`);
+ if(e.tablero&&desde&&pos[t.id]&&distanciaAtaque(a,desde,t,pos[t.id])>e.tablero.alcance)throw Error(`${t.nombre} está fuera del alcance.`);
  if(dentroDe(n,d).filter(m=>m.id!==d.dueno).length>=ent.capacidad)throw Error(`${d.nombre} está llena.`);
  if(t.bando!==a.bando&&ent.salvacion&&salvacion(n,t,ent.salvacion.cd,ent.salvacion.atributo,rng)){log(n,`${t.nombre} resiste ser absorbido por ${d.nombre}.`);return;}
  meterEnDimension(n,d,t,rng);

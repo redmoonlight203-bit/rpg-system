@@ -147,3 +147,35 @@ test('iluminación: atacar a ciegas una casilla vacía gasta la acción en el se
  assert.equal(guardado.miembros[0].accion_usada,true);
  assert.ok(guardado.registro[0].includes('golpe al vacío'));
 });
+
+test('en niebla un ataque 4×4 puede apuntar a una celda vacía del bloque de un enemigo visible',async()=>{
+ const s=servidor({preparar:c=>{
+  c.politica={...c.politica,niebla:'individual'};c.regla='directo';
+  const [a,b]=c.miembros;
+  a.configuracion.huella={ancho:4,alto:4};a.posicion={x:0,y:0};a.rumbo='e';
+  b.posicion={x:7,y:1};
+  return c;
+ }});
+ const r=await s.handler(req({operacion:'actuar',version:3,accion_id:'ataque',objetivo_id:'',centro:{x:6,y:2}}));
+ const data=await r.json();
+ assert.equal(r.status,200,data.error);
+ const n=s.escrituras[0].p_datos;
+ assert.ok(n.miembros[1].vida<100);
+ assert.equal(n.evento_visual.area.length,16);
+});
+
+test('mover una forma reducida en espejo usa el ancho activo y conserva el espacio de vuelta',async()=>{
+ const s=servidor({preparar:c=>{
+  const [a,b]=c.miembros;
+  a.configuracion.huella={ancho:4,alto:4};a.posicion={x:0,y:0};
+  a.transformacion={huella:{ancho:2,alto:2}};a.espejo_mental={espejar:true,intercambiar:false,ocultar:false};
+  b.posicion={x:11,y:7};
+  return c;
+ }});
+ const r=await s.handler(req({operacion:'mover',version:3,destino:{x:8,y:0}}));
+ const data=await r.json();
+ assert.equal(r.status,200,data.error);
+ const a=s.escrituras[0].p_datos.miembros[0];
+ assert.deepEqual(a.posicion,{x:2,y:0});
+ assert.equal(a.movimiento.gastado,1);
+});

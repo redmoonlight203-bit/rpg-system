@@ -175,3 +175,23 @@ test('solo un objetivo alcanzable puede abrir el flujo al ejecutar un ataque ind
  rival.props.onClick();assert.equal(ejecutadas.length,1);
  assert.equal(ejecutadas[0].objetivo,'b');
 });
+
+test('una ficha 4×4 previsualiza el ataque completo y permite mover desde cualquier celda del destino',()=>{
+ const h=tablero(),movidos=[],fichas=[{...ficha('a',0),posicion:{x:0,y:0},huella:{ancho:4,alto:4}},
+  {...ficha('b',7),posicion:{x:7,y:3}}];
+ const p={...base(),fichas,moviendo:false,centro:{x:6,y:2},habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}}};
+ const ataqueVista=h.render(p);
+ assert.equal(nodos(ataqueVista).filter(n=>n.props?.className?.includes?.('spell-area')).length,16);
+ const propsMovimiento={...p,moviendo:true,alcanzables:{'0,4':2},onMover:p=>movidos.push(p),
+  mapa:{id:'sala',nombre:'Sala',version:1,columnas:12,filas:8,celdas:{'3,7':'dificil'}}};
+ const mov=h.render(propsMovimiento);
+ const celda=(x,y)=>nodos(mov).find(n=>n.props?.['data-casilla']===x+','+y);
+ assert.ok(celda(3,7).props.className.includes('reachable'));
+ assert.equal(celda(0,3).props.className.includes('reachable'),false);
+ celda(3,7).props.onFocus();
+ const vistaMovimiento=nodos(h.render(propsMovimiento));
+ assert.ok(vistaMovimiento.some(n=>n.props?.children==='Mover 1 paso'));
+ assert.ok(vistaMovimiento.some(n=>n.props?.children==='Consume 2 puntos de movimiento.'));
+ celda(3,7).props.onClick();
+ assert.equal(JSON.stringify(movidos),JSON.stringify([{x:0,y:4}]));
+});

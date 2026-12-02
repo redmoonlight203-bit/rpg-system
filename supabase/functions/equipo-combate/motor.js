@@ -101,7 +101,7 @@ function sortearNivel(min, max, rng = Math.random) {
 
 return { resolverNiveles };
 })();
-const { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla } = (() => {
+const { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla, trazoPatron } = (() => {
 const MAX_RADIO_PATRON = 6;
 function validarPatron(v) {
     if (!v || typeof v !== 'object')
@@ -186,9 +186,9 @@ function validarOrigenPatron(t, e) {
     return null;
 }
 
-return { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla };
+return { patronDesde, validarPatron, validarOrigenPatron, patronDelLanzador, patronEnCasilla, trazoPatron };
 })();
-const { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, validarHuella } = (() => {
+const { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, distanciaAtaque, origenDelBloque, bloqueDe, validarHuella } = (() => {
 const MAX_HUELLA = 6;
 function huellaValida(v) {
     if (!v || typeof v !== 'object')
@@ -214,6 +214,22 @@ function casillasHuella(m, p) {
     return r;
 }
 const claveHuella = ({ x, y }) => x + ',' + y;
+/** Cuadrícula de la ficha, anclada en su esquina superior izquierda. */
+function bloqueDe(m, origen, p) {
+    const { ancho, alto } = huellaDe(m);
+    return { x: Math.floor((p.x - origen.x) / ancho), y: Math.floor((p.y - origen.y) / alto) };
+}
+function origenDelBloque(m, origen, bloque) {
+    const { ancho, alto } = huellaDe(m);
+    return { x: origen.x + bloque.x * ancho, y: origen.y + bloque.y * alto };
+}
+function distanciaAtaque(a, pa, b, pb) {
+    if (!pa || !pb)
+        return Infinity;
+    const { ancho, alto } = huellaDe(b), min = bloqueDe(a, pa, pb);
+    const max = bloqueDe(a, pa, { x: pb.x + ancho - 1, y: pb.y + alto - 1 });
+    return Math.max(0, min.x, -max.x) + Math.max(0, min.y, -max.y);
+}
 function cabeHuella(m, p, c, bloqueada) {
     return !!p && Number.isInteger(p.x) && Number.isInteger(p.y) && casillasHuella(m, p).every(q => q.x >= 0 && q.y >= 0 && q.x < c.columnas && q.y < c.filas && !bloqueada(q));
 }
@@ -224,7 +240,7 @@ function distanciaHuellas(a, pa, b, pb) {
     return Math.max(0, pa.x - pb.x - j.ancho + 1, pb.x - pa.x - h.ancho + 1) + Math.max(0, pa.y - pb.y - j.alto + 1, pb.y - pa.y - h.alto + 1);
 }
 
-return { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, validarHuella };
+return { huellaDe, casillasHuella, claveHuella, cabeHuella, distanciaHuellas, distanciaAtaque, origenDelBloque, bloqueDe, validarHuella };
 })();
 const { activarTransformacion, cambiarEtapaTransformacion, terminarTransformacion, avanzarTurnoTransformacion, danarTransformado, forzarPosesion } = (() => {
 const { validarHuella } = (() => {
@@ -253,6 +269,22 @@ function casillasHuella(m, p) {
     return r;
 }
 const claveHuella = ({ x, y }) => x + ',' + y;
+/** Cuadrícula de la ficha, anclada en su esquina superior izquierda. */
+function bloqueDe(m, origen, p) {
+    const { ancho, alto } = huellaDe(m);
+    return { x: Math.floor((p.x - origen.x) / ancho), y: Math.floor((p.y - origen.y) / alto) };
+}
+function origenDelBloque(m, origen, bloque) {
+    const { ancho, alto } = huellaDe(m);
+    return { x: origen.x + bloque.x * ancho, y: origen.y + bloque.y * alto };
+}
+function distanciaAtaque(a, pa, b, pb) {
+    if (!pa || !pb)
+        return Infinity;
+    const { ancho, alto } = huellaDe(b), min = bloqueDe(a, pa, pb);
+    const max = bloqueDe(a, pa, { x: pb.x + ancho - 1, y: pb.y + alto - 1 });
+    return Math.max(0, min.x, -max.x) + Math.max(0, min.y, -max.y);
+}
 function cabeHuella(m, p, c, bloqueada) {
     return !!p && Number.isInteger(p.x) && Number.isInteger(p.y) && casillasHuella(m, p).every(q => q.x >= 0 && q.y >= 0 && q.x < c.columnas && q.y < c.filas && !bloqueada(q));
 }
@@ -905,7 +937,7 @@ function proyectarVista(vista, propio, o) {
     return v;
 }
 /** Casilla real de un clic reflejado: el movimiento usa el ancho de la ficha, un área usa 1. */
-function desproyectar(p, o, d, ancho = 1) { return o.espejar ? reflejar(p, d, ancho) : { ...p }; }
+function desproyectar(p, o, d, ancho = 1) { return o.espejar ? { ...p, ...reflejar(p, d, ancho) } : { ...p }; }
 const AVISO_ESPEJO = 'Tu mente se confunde';
 const ESPEJO_DIRECCION = { e: 'o', o: 'e', ne: 'no', no: 'ne', se: 'so', so: 'se', n: 'n', s: 's' };
 const reflejarRumbo = (rumbo) => ESPEJO_DIRECCION[rumbo] || rumbo;
@@ -4730,7 +4762,7 @@ export function evaluarReacciones(c, dueno, disparador, contexto = {}) {
     return efectosConReaccion(dueno).map((p, i) => ({ p, r: p.reaccion, i }))
         .filter((x) => !!x.r && disparadorDe(x.r) === disparador)
         .filter(({ r }) => (!r.naturaleza || !e || (r.naturaleza === 'magica') === magico) && (!r.forma || forma === r.forma) && (!r.sin_forma || forma !== r.sin_forma))
-        .filter(({ r }) => !pos || !contexto.cerca || (!!pos[dueno.id] && !!pos[contexto.cerca.id] && distanciaEntreFichas(dueno, pos[dueno.id], contexto.cerca, pos[contexto.cerca.id]) <= (r.alcance || 1)))
+        .filter(({ r }) => !pos || !contexto.cerca || (!!pos[dueno.id] && !!pos[contexto.cerca.id] && distanciaAtaque(dueno, pos[dueno.id], contexto.cerca, pos[contexto.cerca.id]) <= (r.alcance || 1)))
         .sort((x, y) => (y.r.prioridad || 0) - (x.r.prioridad || 0) || x.i - y.i)
         .map(x => disponibilidad(c, dueno, x.p, x.r)).filter((d) => !!d);
 }
@@ -5185,6 +5217,7 @@ function iniciarInterno(c, rng) {
 // En cola solo durante la resolución. Nunca copiamos una animación del turno anterior.
 const activacionesPendientes = new WeakMap();
 const geometriaPendiente = new WeakMap();
+const areasPendientes = new WeakMap();
 /** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
 function encolarActivacion(c, animacion, donde, golpe = false) {
     if (!animacion || typeof animacion.id !== 'string' || !/^[a-z0-9_-]{1,120}$/.test(animacion.id) || !donde)
@@ -5534,7 +5567,7 @@ export function bloqueoObjetivoApuntado(e, a, t, mapa) {
         if (fallo)
             return fallo;
     }
-    if (distanciaEntreFichas(a, a.posicion, t, t.posicion) > alcance)
+    if (!casillasHuella(t, t.posicion).some(p => distanciaAtaque(a, a.posicion, {}, p) <= alcance))
         return `Fuera de alcance (máximo ${alcance} ${alcance === 1 ? 'casilla' : 'casillas'}).`;
     if (!alcanceVisibleEntreFichas(a, a.posicion, t, t.posicion, alcance, mapaDeCapa(mapa, a.capa)))
         return 'Un muro bloquea la trayectoria.';
@@ -5880,135 +5913,101 @@ function resolverTurnoDescontrolado(c, actorId, rng) {
         log(c, `${actor.nombre} descontrolado no encuentra un objetivo al que golpear este turno.`);
     }
 }
-function destinoAtaqueMovil(c, a, t, m) {
-    if (m.tipo === 'carrera')
-        throw Error('Una carrera debe utilizar el motor de trayectorias.');
-    const posiciones = posicionesTablero(c), origen = posiciones[a.id], blanco = posiciones[t.id], dim = dimensionesTablero(c);
-    if (!origen || !blanco)
-        throw Error('La posición del atacante o del objetivo no existe.');
-    if (distanciaEntreFichas(a, origen, t, blanco) <= m.alcance_golpe)
-        return { ...origen };
-    const ocupadas = new Set(casillasOtras(c.miembros, posiciones, a.id, mismoSitio(c, a)).map(claveHuella));
-    const libres = (p) => cabeHuella(huellaReserva(a), p, dim, q => ocupadas.has(claveHuella(q)) || c.mapa?.celdas[claveHuella(q)] === 'muro');
-    const distancias = new Map([[origen.x + ',' + origen.y, 0]]);
-    if (m.tipo === 'dash') {
-        // BFS de costes: terreno difícil cuesta dos casillas.
-        const pendientes = [{ p: origen, coste: 0 }];
-        while (pendientes.length) {
-            pendientes.sort((x, y) => x.coste - y.coste);
-            const { p, coste } = pendientes.shift();
-            if (coste !== distancias.get(p.x + ',' + p.y))
-                continue;
-            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                const v = { x: p.x + dx, y: p.y + dy }, k = v.x + ',' + v.y;
-                const nuevo = coste + (c.mapa?.celdas[k] === 'dificil' ? 2 : 1);
-                if (!libres(v) || nuevo > m.casillas || (distancias.has(k) && distancias.get(k) <= nuevo))
-                    continue;
-                distancias.set(k, nuevo);
-                pendientes.push({ p: v, coste: nuevo });
-            }
-        }
-    }
+function candidatosAtaqueMovil(ficha, origen, m, dim, mapa, otras, reserva) {
+    const ocupadas = new Set(otras.map(claveHuella));
+    const libres = (p) => cabeHuella(reserva, p, dim, q => ocupadas.has(claveHuella(q)) || mapa?.celdas[claveHuella(q)] === 'muro');
+    const dist = m.tipo === 'dash' ? distanciasMovimiento(origen, otras, dim.columnas, dim.filas, mapa, m.casillas, false, ficha, reserva) : undefined;
     const candidatos = [];
-    for (let y = 0; y < dim.filas; y++)
-        for (let x = 0; x < dim.columnas; x++) {
-            const p = { x, y };
-            if (!libres(p) || distanciaEntreFichas(a, p, t, blanco) > m.alcance_golpe)
+    for (let y = -m.casillas; y <= m.casillas; y++)
+        for (let x = -m.casillas + Math.abs(y); x <= m.casillas - Math.abs(y); x++) {
+            const p = origenDelBloque(ficha, origen, { x, y });
+            const coste = dist && (x || y) ? dist[claveHuella(p)] : Math.abs(x) + Math.abs(y);
+            if (coste === undefined || !libres(p))
                 continue;
-            const distancia = distanciaCasillas(origen, p);
-            const coste = m.tipo === 'dash' ? distancias.get(p.x + ',' + p.y) : distancia;
-            if (coste === undefined || coste > m.casillas || m.tipo === 'salto' && !lineaVisible(origen, p, c.mapa))
+            if (m.tipo === 'salto' && !pasoSinMuros(reserva, origen, p, mapa))
                 continue;
             candidatos.push({ p, coste });
         }
-    candidatos.sort((u, v) => u.coste - v.coste || distanciaCasillas(u.p, blanco) - distanciaCasillas(v.p, blanco) || u.p.y - v.p.y || u.p.x - v.p.x);
+    return candidatos;
+}
+function pasoSinMuros(ficha, desde, hasta, mapa) {
+    return casillasHuella(ficha, desde).every(p => lineaVisible(p, { x: p.x + hasta.x - desde.x, y: p.y + hasta.y - desde.y }, mapa));
+}
+function destinoAtaqueMovil(c, a, t, m) {
+    if (m.tipo === 'carrera')
+        throw Error('Una carrera debe utilizar el motor de trayectorias.');
+    const posiciones = posicionesTablero(c), origen = posiciones[a.id], blanco = posiciones[t.id], mapa = mapaDe(c, a);
+    if (!origen || !blanco)
+        throw Error('La posición del atacante o del objetivo no existe.');
+    const llega = (p) => alcanceVisibleEntreFichas(a, p, t, blanco, m.alcance_golpe, mapa);
+    if (llega(origen))
+        return { ...origen };
+    const otras = casillasOtras(c.miembros, posiciones, a.id, mismoSitio(c, a));
+    const candidatos = candidatosAtaqueMovil(a, origen, m, medidasDe(c, a), mapa, otras, huellaReserva(a)).filter(({ p }) => llega(p));
+    candidatos.sort((u, v) => u.coste - v.coste || distanciaEntreFichas(a, u.p, t, blanco) - distanciaEntreFichas(a, v.p, t, blanco) || u.p.y - v.p.y || u.p.x - v.p.x);
     if (!candidatos.length)
         throw Error('No hay una casilla libre y alcanzable para ejecutar el movimiento del ataque.');
     return candidatos[0].p;
 }
-/** Calcula una embestida de recorrido o un aterrizaje en una casilla libre antes de gastar la acción. */
-function planearAtaqueDeArea(c, a, punto, m, recorrido = m.tipo === 'carrera') {
-    const posiciones = posicionesTablero(c), origen = posiciones[a.id], dim = dimensionesTablero(c);
-    if (!origen)
-        throw Error('El atacante no tiene posición.');
-    const clave = (p) => p.x + ',' + p.y;
-    const ocupados = new Set(casillasOtras(c.miembros, posiciones, a.id, mismoSitio(c, a)).map(claveHuella));
-    const suelo = (p) => cabeHuella(huellaReserva(a), p, dim, q => c.mapa?.celdas[clave(q)] === 'muro');
-    const libre = (p) => cabeHuella(huellaReserva(a), p, dim, q => ocupados.has(clave(q)) || c.mapa?.celdas[clave(q)] === 'muro');
-    if (recorrido) {
-        const dx = punto.x - origen.x, dy = punto.y - origen.y, pasos = Math.max(Math.abs(dx), Math.abs(dy));
+/** Calcula una embestida de recorrido o un aterrizaje antes de gastar la acción. */
+export function planearAtaqueDeArea(ficha, origen, punto, t, dim, mapa, otras, reserva = huellaReserva(ficha), espejado = false) {
+    const m = t.movimiento_lanzador;
+    const meta = bloqueDe(ficha, origen, punto), cero = { x: 0, y: 0 };
+    if (t.origen_area === 'recorrido') {
+        const ocupadas = new Set(otras.map(claveHuella));
+        const suelo = (p) => cabeHuella(reserva, p, dim, q => mapa?.celdas[claveHuella(q)] === 'muro');
+        const pasos = Math.max(Math.abs(meta.x), Math.abs(meta.y));
         if (!pasos)
             throw Error('Elige hacia dónde correr.');
         const trayecto = [];
-        let anterior = origen, coste = 0, destino = origen;
+        let anterior = origen, bloque = cero, coste = 0, destino = origen;
         for (let i = 1; i <= Math.max(pasos, m.casillas); i++) {
-            const p = { x: Math.round(origen.x + dx * i / pasos), y: Math.round(origen.y + dy * i / pasos) };
-            if (!suelo(p) || casillasHuella(huellaReserva(a), anterior).some(q => !lineaVisible(q, { x: q.x + p.x - anterior.x, y: q.y + p.y - anterior.y }, c.mapa)))
+            const siguiente = { x: Math.sign(meta.x) * Math.round(Math.abs(meta.x) * i / pasos), y: Math.sign(meta.y) * Math.round(Math.abs(meta.y) * i / pasos) };
+            coste += distanciaCasillas(bloque, siguiente);
+            if (coste > m.casillas)
                 break;
-            const nuevo = coste + distanciaCasillas(anterior, p);
-            if (nuevo > m.casillas)
+            const p = origenDelBloque(ficha, origen, siguiente);
+            if (!suelo(p) || !pasoSinMuros(reserva, anterior, p, mapa))
                 break;
             trayecto.push(p);
-            coste = nuevo;
             anterior = p;
-            if (libre(p))
+            bloque = siguiente;
+            if (casillasHuella(reserva, p).every(q => !ocupadas.has(claveHuella(q))))
                 destino = p;
         }
         if (!trayecto.length)
             throw Error('Un muro bloquea la carrera.');
-        if (!trayecto.some(p => p.x === punto.x && p.y === punto.y) && distanciaCasillas(anterior, punto) > m.alcance_golpe)
+        const metaEnTablero = origenDelBloque(ficha, origen, meta);
+        if (!trayecto.some(p => p.x === metaEnTablero.x && p.y === metaEnTablero.y) && distanciaCasillas(bloque, meta) > m.alcance_golpe)
             throw Error('La carrera no llega al objetivo.');
-        return { destino: { ...destino }, trayecto };
+        return { destino, trayecto };
     }
-    const distancias = new Map([[clave(origen), 0]]);
-    if (m.tipo === 'dash') {
-        const pendientes = [{ p: origen, coste: 0 }];
-        while (pendientes.length) {
-            pendientes.sort((u, v) => u.coste - v.coste);
-            const { p, coste } = pendientes.shift();
-            if (coste !== distancias.get(clave(p)))
-                continue;
-            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                const v = { x: p.x + dx, y: p.y + dy }, k = clave(v);
-                const nuevo = coste + (c.mapa?.celdas[k] === 'dificil' ? 2 : 1);
-                if (!libre(v) || nuevo > m.casillas || (distancias.has(k) && distancias.get(k) <= nuevo))
-                    continue;
-                distancias.set(k, nuevo);
-                pendientes.push({ p: v, coste: nuevo });
-            }
-        }
-    }
-    const opciones = [];
-    for (let y = Math.max(0, origen.y - m.casillas); y <= Math.min(dim.filas - 1, origen.y + m.casillas); y++)
-        for (let x = Math.max(0, origen.x - m.casillas); x <= Math.min(dim.columnas - 1, origen.x + m.casillas); x++) {
-            const p = { x, y };
-            if (!libre(p))
-                continue;
-            const costo = m.tipo === 'dash' ? distancias.get(clave(p)) : distanciaCasillas(origen, p);
-            if (costo === undefined || costo > m.casillas || m.tipo === 'salto' && !lineaVisible(origen, p, c.mapa))
-                continue;
-            opciones.push({ p, coste: costo });
-        }
-    opciones.sort((u, v) => distanciaCasillas(u.p, punto) - distanciaCasillas(v.p, punto) || u.coste - v.coste || u.p.y - v.p.y || u.p.x - v.p.x);
+    const d = (p) => distanciaCasillas(bloqueDe(ficha, origen, p), meta);
+    const opciones = candidatosAtaqueMovil(ficha, origen, m, dim, mapa, otras, reserva);
+    opciones.sort((u, v) => d(u.p) - d(v.p) || u.coste - v.coste || u.p.y - v.p.y || (espejado ? v.p.x - u.p.x : u.p.x - v.p.x));
     const elegido = opciones[0];
-    if (!elegido || distanciaCasillas(elegido.p, punto) > 1)
+    if (!elegido || d(elegido.p) > 1)
         throw Error('No hay una casilla libre y alcanzable para aterrizar.');
-    return { destino: { ...elegido.p }, trayecto: [{ ...elegido.p }] };
+    return { destino: elegido.p, trayecto: [elegido.p] };
 }
-function areaDeRecorrido(trayecto, ancho, dim) {
-    const vistas = new Set(), resultado = [];
-    for (const base of trayecto)
-        for (let dx = -ancho; dx <= ancho; dx++)
-            for (let dy = -ancho; dy <= ancho; dy++) {
-                if (Math.abs(dx) + Math.abs(dy) > ancho)
-                    continue;
-                const p = { x: base.x + dx, y: base.y + dy }, k = p.x + ',' + p.y;
-                if (p.x < 0 || p.y < 0 || p.x >= dim.columnas || p.y >= dim.filas || vistas.has(k))
-                    continue;
-                vistas.add(k);
-                resultado.push(p);
+export function areaAtaqueMovil(ficha, origen, punto, t, dim, plan, mapa, espejado = false) {
+    if (t.origen_area === 'aterrizaje')
+        return areaDesdeFicha(ficha, origen, plan.destino, t, dim, mapa, espejado);
+    const m = t.movimiento_lanzador, ancho = m.ancho || 0, celdas = new Map();
+    const agregar = (p) => { if (cabeHuella({}, p, dim, () => false))
+        celdas.set(claveHuella(p), p); };
+    for (const base of plan.trayecto)
+        for (let dy = -ancho; dy <= ancho; dy++)
+            for (let dx = -ancho; dx <= ancho; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) <= ancho)
+                    casillasHuella(ficha, origenDelBloque(ficha, base, { x: dx, y: dy })).forEach(agregar);
             }
-    return resultado;
+    if (distanciaAtaque(ficha, plan.trayecto[plan.trayecto.length - 1], {}, punto) <= m.alcance_golpe) {
+        casillasHuella(ficha, origenDelBloque(ficha, origen, bloqueDe(ficha, origen, punto))).forEach(agregar);
+    }
+    if (t.forma === 'personalizada')
+        areaDesdeFicha(ficha, origen, plan.destino, t, dim, mapa, espejado).forEach(agregar);
+    return [...celdas.values()];
 }
 /** Presupuesto de acciones por turno alrededor de `actuarBase`.
  *  - Principal: la de siempre. Si el combatiente tiene más de una, al gastarla entera (sin ráfaga pendiente) se anota y,
@@ -6093,7 +6092,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             throw Error('PH insuficientes.');
         const alcance = acciones(a).find(v => v.id === accionId)?.efecto.tablero;
         const posiciones = posicionesTablero(n);
-        if (alcance && distanciaEntreFichas(a, posiciones[a.id], t, posiciones[t.id]) > alcance.alcance)
+        if (alcance && distanciaAtaque(a, posiciones[a.id], t, posiciones[t.id]) > alcance.alcance)
             throw Error('El destino está fuera del alcance de la habilidad.');
         if (!lineaEntreFichas(a, posiciones[a.id], t, posiciones[t.id], n.mapa))
             throw Error('Un muro bloquea la trayectoria.');
@@ -6352,15 +6351,14 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     const mapaA = mapaDe(n, a), mapaArea = a.en_dimension ? mapaA : mapaDeCapa(n.mapa, capaObjetivo), enPiso = (m) => mismoTablero(a, m) && (!capaObjetivo || pisoDe(n, m) === capaObjetivo);
     const objetivoEnAlcance = t && tactica && casillasHuella(t, posiciones[t.id])
         .filter(q => alcanceVisibleEntreFichas(a, origen, {}, q, tactica.alcance, mapaA))
-        .sort((p, q) => distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
+        .sort((p, q) => distanciaAtaque(a, origen, {}, p) - distanciaAtaque(a, origen, {}, q) || distanciaEntreFichas(a, origen, {}, p) - distanciaEntreFichas(a, origen, {}, q))[0];
     const patron = patronDelLanzador(tactica);
-    const patronLejano = tactica?.forma === 'personalizada' && !patron;
     const apuntaPatron = patron && tactica?.patron?.orientacion === 'apuntar';
     const apuntado = apuntaPatron ? (centro || (t && t.id !== a.id ? posiciones[t.id] : undefined))
         : tactica?.origen_area === 'lanzador' ? origen : centro || objetivoEnAlcance || (t ? posiciones[t.id] : undefined);
     const dimensiones = a.en_dimension ? medidasDe(n, a) : dimensionesTablero(n);
     const requiereAreaMovil = tactica?.origen_area === 'aterrizaje' || tactica?.origen_area === 'recorrido';
-    const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(n, a, apuntado, tactica.movimiento_lanzador, tactica.origen_area === 'recorrido') : undefined;
+    const plan = requiereAreaMovil && tactica?.movimiento_lanzador && apuntado ? planearAtaqueDeArea(a, origen, apuntado, tactica, dimensiones, mapaA, casillasOtras(n.miembros, posiciones, a.id, mismoSitio(n, a))) : undefined;
     let punto = patron ? origen : tactica?.origen_area === 'aterrizaje' && plan ? plan.destino : apuntado;
     let objetivos = t ? [t] : [];
     let areaZona;
@@ -6371,12 +6369,13 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
     if (geometria)
         geometriaPendiente.set(n, geometria);
     if (e.portal && tactica && apuntado) {
-        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA) || !cabeFichaEn(n, a, apuntado, posiciones))
+        const destino = origenDelBloque(a, origen, bloqueDe(a, origen, apuntado));
+        if (!alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA) || !cabeFichaEn(n, a, destino, posiciones))
             throw Error('El umbral necesita una casilla libre visible dentro del alcance.');
         if (phDisponibles(a) < coste)
             throw Error('PH insuficientes.');
         a.ph = phDisponibles(a) - coste;
-        a.posicion = { ...apuntado };
+        a.posicion = destino;
         a.accion_usada = true;
         aplicarTerreno(n, a, rng);
         log(n, a.nombre + ' cruza el Umbral Espacial.');
@@ -6394,17 +6393,18 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         const forma = { ...tactica, origen_area: 'objetivo' };
         let area;
         if (tactica.origen_area === 'manifestacion')
-            area = areaDesde(pm, pm, forma, dimensiones);
+            area = areaDesdeFicha(emisor, pm, pm, forma, dimensiones);
         else if (tactica.origen_area === 'corredor')
             area = casillasCorredor(origen, pm, tactica.ancho_corredor ?? 1, dimensiones);
         else {
             const par = tactica.paridad;
             const sinEmisor = (c0, celdas) => par.incluye_emisor ? celdas : celdas.filter(p => p.x !== c0.x || p.y !== c0.y);
-            area = sinEmisor(origen, filtrarParidad(areaDesde(origen, origen, forma, dimensiones), par.portador, par.referencia, origen));
+            area = sinEmisor(origen, filtrarParidad(areaDesdeFicha(a, origen, origen, forma, dimensiones), par.portador, par.referencia, origen));
             if (pm && emisor !== a)
-                area = [...area, ...sinEmisor(pm, filtrarParidad(areaDesde(pm, pm, forma, dimensiones), opuesta(par.portador), par.referencia, pm))];
+                area = [...area, ...sinEmisor(pm, filtrarParidad(areaDesdeFicha(emisor, pm, pm, forma, dimensiones), opuesta(par.portador), par.referencia, pm))];
         }
         area = [...new Map(area.filter(p => n.mapa?.celdas[claveHuella(p)] !== 'muro').map(p => [claveHuella(p), p])).values()];
+        areasPendientes.set(n, area);
         if (geometria)
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
@@ -6426,18 +6426,17 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         objetivos.sort((u, v) => distanciaCasillas(posiciones[u.id], centroArea) - distanciaCasillas(posiciones[v.id], centroArea) || u.id.localeCompare(v.id));
     }
     else if (tactica && !dash) {
-        if (apuntaPatron && (!apuntado || !origen || (apuntado.x === origen.x && apuntado.y === origen.y) || !cabeHuella({}, apuntado, dimensiones, () => false)))
+        if (apuntaPatron && (!apuntado || !origen || (distanciaAtaque(a, origen, {}, apuntado) === 0) || !cabeHuella({}, apuntado, dimensiones, () => false)))
             throw Error('Elige una casilla para orientar el patrón desde el lanzador.');
-        if (!apuntado || (!patron && (!cabeHuella({}, apuntado, dimensiones, () => false) || distanciaEntreFichas(a, origen, {}, apuntado) > tactica.alcance)))
+        if (!apuntado || (!patron && (!cabeHuella({}, apuntado, dimensiones, () => false) || distanciaAtaque(a, origen, {}, apuntado) > tactica.alcance)))
             throw Error('El destino está fuera del alcance de la habilidad.');
         if (!patron && !alcanceVisibleEntreFichas(a, origen, {}, apuntado, tactica.alcance, mapaA))
             throw Error('Un muro bloquea la trayectoria.');
         if (!punto || requiereAreaMovil && !plan)
             throw Error('No hay un destino válido para el movimiento ofensivo.');
-        const area = tactica.origen_area === 'recorrido' && plan
-            ? [...areaDeRecorrido(plan.trayecto.flatMap(p => casillasHuella(a, p)), tactica.movimiento_lanzador?.ancho || 0, dimensiones), ...(distanciaCasillas(plan.trayecto[plan.trayecto.length - 1], apuntado) <= (tactica.movimiento_lanzador?.alcance_golpe || 0) ? [apuntado] : []),
-                ...(patronLejano && tactica.patron ? patronEnCasilla(tactica.patron, origen, plan.destino, dimensiones).filter(p => lineaVisible(plan.destino, p, mapaArea)) : [])]
+        const area = plan ? areaAtaqueMovil(a, origen, apuntado, tactica, dimensiones, plan, mapaArea)
             : areaDesdeFicha(a, origen, patron ? apuntado : punto, tactica, dimensiones, mapaArea);
+        areasPendientes.set(n, area);
         if (geometria)
             geometria.area = area;
         const celdas = new Set(area.map(claveHuella));
@@ -6495,6 +6494,7 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
             quitarEstado(a, 'disonancia_perceptiva');
             punto = desvio;
             const area = areaDesdeFicha(a, origen, desvio, tactica, dimensiones, n.mapa);
+            areasPendientes.set(n, area);
             if (geometria) {
                 geometria.area = area;
                 geometria.objetivo = desvio;
@@ -6596,12 +6596,13 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         return n;
     }
     if (tactica?.movimiento_lanzador) {
-        const destino = plan?.destino || (t && combatienteActivo(t) ? destinoAtaqueMovil(n, a, t, tactica.movimiento_lanzador) : undefined);
+        const blanco = t && objetivos.some(m => m.id === t.id) ? t : objetivos[0];
+        const destino = plan?.destino || (blanco && combatienteActivo(blanco) ? destinoAtaqueMovil(n, a, blanco, tactica.movimiento_lanzador) : undefined);
         if (!destino)
             throw Error('Elige un destino válido para el movimiento ofensivo.');
         const previo = posicionesTablero(n)[a.id];
         a.posicion = { ...destino };
-        const recorrido = distanciaCasillas(previo, destino);
+        const recorrido = distanciaAtaque(a, previo, {}, destino);
         if (recorrido) {
             log(n, `${a.nombre}: ${tactica.movimiento_lanzador.tipo} ${recorrido} casillas hasta (${destino.x + 1}, ${destino.y + 1}) antes de golpear.`);
             aplicarTerreno(n, a, rng);
@@ -6999,7 +7000,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             if (!o || w.id === objetivo.id || w.bando !== objetivo.bando || !combatienteActivo(w))
                 return null;
             const emisor = o.desde === 'manifestacion' ? manifestacionDe(n, w) : w;
-            if (!emisor || !pos[emisor.id] || !pos[objetivo.id] || distanciaEntreFichas(emisor, pos[emisor.id], objetivo, pos[objetivo.id]) > o.alcance)
+            if (!emisor || !pos[emisor.id] || !pos[objetivo.id] || distanciaAtaque(emisor, pos[emisor.id], objetivo, pos[objetivo.id]) > o.alcance)
                 return null;
             return emisor;
         };
@@ -7019,7 +7020,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             const resultado = esquiva > ataque ? 'anula' : esquiva === ataque ? (dadosEsquiva.empate || 'anula') : (dadosEsquiva.al_fallar || 'mitad');
             if (resultado === 'anula') {
                 const pa = pos[a.id], pe = pos[emisor.id];
-                const contraataca = !dadosEsquiva.contra_solo_adyacente || (!!pa && !!pos[t.id] && distanciaEntreFichas(a, pa, t, pos[t.id]) <= 1);
+                const contraataca = !dadosEsquiva.contra_solo_adyacente || (!!pa && !!pos[t.id] && distanciaAtaque(t, pos[t.id], a, pa) <= 1);
                 if (contraataca) {
                     let contra = 0;
                     for (let i = 0; i < (dadosEsquiva.contra_cantidad || 1); i++)
@@ -7376,9 +7377,9 @@ function animarAccion(c, n, actorId, efecto, accionId, objetivoId, centro) {
     const apuntaPatron = patron && efecto?.tablero?.patron?.orientacion === 'apuntar';
     const orientacion = apuntaPatron ? centro || pos[objetivoId] || desde : desde;
     const hasta = patron || propio ? desde : centro || pos[final || objetivoId] || desde;
-    const area = efecto?.tablero && hasta ? (patron
-        ? areaDesdeFicha(c.miembros.find(m => m.id === actorId) || {}, desde, orientacion, efecto.tablero, dimensionesTablero(c), c.mapa)
-        : efecto.tablero.forma === 'personalizada' ? areaDesdeFicha({}, desde, hasta, efecto.tablero, dimensionesTablero(c), c.mapa) : areaDesde(desde, hasta, efecto.tablero, dimensionesTablero(c))) : undefined;
+    const actor = c.miembros.find(m => m.id === actorId);
+    const area = n.evento_visual?.area ?? (efecto?.tablero && desde && hasta && actor
+        ? areaDesdeFicha(actor, desde, patron ? orientacion : hasta, efecto.tablero, medidasDe(c, actor), mapaDe(c, actor)) : undefined);
     const geometria = n.evento_visual?.geometria_vfx;
     if (geometria && !geometria.patron && final && pos[final])
         geometria.objetivo = pos[final];
@@ -7684,7 +7685,7 @@ function efectosMotor(efectos, ctx, origen) {
         for (const t of destinos) {
             if (ctx.alcanceManual !== undefined && t.id !== ctx.yo.id && ['dano', 'estado', 'perder_accion'].includes(e.tipo)) {
                 const p = posicionesTablero(ctx.c);
-                if (distanciaEntreFichas(ctx.yo, p[ctx.yo.id], t, p[t.id]) > ctx.alcanceManual)
+                if (distanciaAtaque(ctx.yo, p[ctx.yo.id], t, p[t.id]) > ctx.alcanceManual)
                     continue;
             }
             const v = () => valorMotor(e.valor, ctx), m = motor(t), clave = e.clave || `${origen}:${indice}`;
@@ -8549,35 +8550,6 @@ function moverManifestacion(c, actorId, destino, rng) {
         return n;
     }, rng);
 }
-/** Camino ortogonal más corto de un movimiento normal (para el barrido del cable). Sin camino: solo origen y destino. */
-function caminoMovimiento(c, id, desde, hasta) {
-    const m = c.miembros.find(x => x.id === id);
-    if (!m || !desde)
-        return [];
-    const pos = posicionesTablero(c), dims = dimensionesTablero(c), propia = manifestacionDe(c, m);
-    const ocupadas = new Set(casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, pos, id, mismoSitio(c, m)).map(claveHuella));
-    const ficha = huellaReserva(m), previo = { [claveHuella(desde)]: null }, cola = [desde];
-    for (let i = 0; i < cola.length && i < 4000; i++) {
-        const p = cola[i];
-        if (p.x === hasta.x && p.y === hasta.y)
-            break;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const q = { x: p.x + dx, y: p.y + dy }, k = claveHuella(q);
-            if (k in previo || !cabeHuella(ficha, q, dims, r => ocupadas.has(claveHuella(r)) || c.mapa?.celdas[claveHuella(r)] === 'muro'))
-                continue;
-            previo[k] = claveHuella(p);
-            cola.push(q);
-        }
-    }
-    if (!(claveHuella(hasta) in previo))
-        return [desde, hasta];
-    const camino = [];
-    for (let k = claveHuella(hasta); k; k = previo[k]) {
-        const [x, y] = k.split(',').map(Number);
-        camino.unshift({ x, y });
-    }
-    return camino;
-}
 /** Casillas a las que puede ir una manifestación (también la del portador, para unirse). */
 function alcanzablesManifestacion(c, m) {
     const resultado = {}, dims = dimensionesTablero(c);
@@ -9404,31 +9376,60 @@ export function casillasAlcanzables(c, actorId, alcance) {
     // El portador puede entrar en la casilla de su manifestación para unirse.
     const propia = alcance === undefined ? manifestacionDe(c, m) : undefined;
     const otras = casillasOtras(propia ? c.miembros.filter(x => x.id !== propia.id) : c.miembros, posiciones, m.id, mismoSitio(c, m));
-    return distanciasMovimiento(inicio, otras, columnas, filas, mapaDe(c, m), alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), huellaReserva(m));
+    return distanciasMovimiento(inicio, otras, columnas, filas, mapaDe(c, m), alcance ?? movimientoRestante(m), tiene(m, 'vuelo'), m);
 }
-export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, limite, vuelo, ficha = {}) {
+function vecinosMovimiento(ficha, p) {
+    const { ancho, alto } = huellaDe(ficha);
+    return [{ x: p.x + ancho, y: p.y }, { x: p.x - ancho, y: p.y }, { x: p.x, y: p.y + alto }, { x: p.x, y: p.y - alto }];
+}
+function costePasoMovimiento(ficha, desde, hasta, mapa, vuelo) {
+    if (vuelo || !mapa)
+        return 1;
+    const anteriores = new Set(casillasHuella(ficha, desde).map(claveHuella));
+    return casillasHuella(ficha, hasta).some(q => !anteriores.has(claveHuella(q)) && mapa.celdas[claveHuella(q)] === 'dificil') ? 2 : 1;
+}
+export function distanciasMovimiento(inicio, posiciones, columnas, filas, mapa, limite, vuelo, ficha = {}, reserva = huellaReserva(ficha)) {
     if (!inicio)
         return {};
-    const ocupadas = new Set(posiciones.map(p => p.x + ',' + p.y));
-    const distancias = { [`${inicio.x},${inicio.y}`]: 0 }, cola = [inicio];
+    const ocupadas = new Set(posiciones.map(claveHuella)), dim = { columnas, filas };
+    const bloqueada = (p) => ocupadas.has(claveHuella(p)) || mapa?.celdas[claveHuella(p)] === 'muro';
+    const distancias = { [claveHuella(inicio)]: 0 }, cola = [inicio];
     for (let i = 0; i < cola.length; i++) {
-        const p = cola[i], d = distancias[`${p.x},${p.y}`];
+        const p = cola[i], d = distancias[claveHuella(p)];
         if (d >= limite)
             continue;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const x = p.x + dx, y = p.y + dy, k = `${x},${y}`;
-            // El terreno difícil cobra una sola vez por paso, al incorporar casillas nuevas.
-            const anterior = new Set(casillasHuella(ficha, p).map(claveHuella));
-            const destino = { x, y };
-            const coste = !vuelo && casillasHuella(ficha, destino).some(q => !anterior.has(claveHuella(q)) && mapa?.celdas[claveHuella(q)] === 'dificil') ? 2 : 1;
-            if (!cabeHuella(ficha, destino, { columnas, filas }, q => ocupadas.has(claveHuella(q)) || mapa?.celdas[claveHuella(q)] === 'muro') || d + coste > limite || (k in distancias && distancias[k] <= d + coste))
+        for (const q of vecinosMovimiento(ficha, p)) {
+            const k = claveHuella(q);
+            if (!cabeHuella(reserva, q, dim, bloqueada))
                 continue;
-            distancias[k] = d + coste;
-            cola.push({ x, y });
+            // Si el paso mide como máximo la huella reservada, las huellas de origen y destino
+            // cubren todas las celdas barridas por el desplazamiento ortogonal.
+            const coste = d + costePasoMovimiento(reserva, p, q, mapa, vuelo);
+            if (coste > limite || coste >= (distancias[k] ?? Infinity))
+                continue;
+            distancias[k] = coste;
+            cola.push(q);
         }
     }
-    delete distancias[`${inicio.x},${inicio.y}`];
+    delete distancias[claveHuella(inicio)];
     return distancias;
+}
+export function rutaMovimiento(ficha, inicio, fin, distancias, mapa, vuelo = false, reserva = huellaReserva(ficha)) {
+    const k = claveHuella(inicio), coste = (p) => claveHuella(p) === k ? 0 : distancias[claveHuella(p)] ?? Infinity;
+    if (!Number.isFinite(coste(fin)))
+        return [];
+    const ruta = [fin];
+    while (claveHuella(ruta[0]) !== k) {
+        const actual = ruta[0];
+        const anterior = vecinosMovimiento(ficha, actual).find(p => coste(p) + costePasoMovimiento(reserva, p, actual, mapa, vuelo) === coste(actual));
+        if (!anterior)
+            return [];
+        ruta.unshift(anterior);
+    }
+    return ruta;
+}
+function trayectoFisico(ruta) {
+    return ruta.length ? [ruta[0], ...ruta.slice(1).flatMap((p, i) => trazoPatron(ruta[i], p).slice(1))] : [];
 }
 export function desplazar(c, actorId, destino, rng = dadoSeguro) {
     if (c.miembros.find(m => m.id === actorId)?.manifestacion)
@@ -9439,7 +9440,7 @@ export function desplazar(c, actorId, destino, rng = dadoSeguro) {
             throw Error('Solo puedes moverte durante tu turno.');
         if (!destino || !Number.isInteger(destino.x) || !Number.isInteger(destino.y))
             throw Error('Casilla inválida.');
-        const coste = casillasAlcanzables(c, actorId)[`${destino.x},${destino.y}`];
+        const distancias = casillasAlcanzables(c, actorId), coste = distancias[claveHuella(destino)];
         if (!coste)
             throw Error('Casilla ocupada o fuera de tu movimiento disponible.');
         const n = copia(c), posiciones = posicionesTablero(c);
@@ -9449,17 +9450,19 @@ export function desplazar(c, actorId, destino, rng = dadoSeguro) {
         m.posicion = { ...destino };
         m.rumbo = direccionAtaque(posiciones[actorId], destino) || rumboDe(m);
         m.movimiento = { turno: m.turnos, gastado: (m.movimiento?.turno === m.turnos ? m.movimiento.gastado : 0) + coste };
-        anotarTrayecto(n, m.id, caminoMovimiento(c, actorId, posiciones[actorId], destino));
+        const ruta = rutaMovimiento(m, posiciones[actorId], destino, distancias, mapaDe(c, m), tiene(m, 'vuelo'));
+        anotarTrayecto(n, m.id, trayectoFisico(ruta));
         const propia = manifestacionDe(n, m);
         if (propia && posiciones[propia.id] && casillasHuella(m, destino).some(q => casillasHuella(propia, posiciones[propia.id]).some(r => r.x === q.x && r.y === q.y)))
             unirManifestacion(n, propia, `${m.nombre} entra en su casilla`, rng);
         aplicarTerreno(n, m);
         trasActuarEnLuz(n, m.id, undefined, 'movimiento');
-        log(n, `${m.nombre} se mueve ${coste} casillas. Movimiento restante: ${movimientoRestante(m)}.`);
+        const pasos = ruta.length - 1;
+        log(n, `${m.nombre} avanza ${pasos} ${pasos === 1 ? 'paso' : 'pasos'} y gasta ${coste} ${coste === 1 ? 'punto' : 'puntos'} de movimiento. Quedan ${movimientoRestante(m)}.`);
         return n;
     }, rng);
 }
-export { huellaDe, casillasHuella };
+export { huellaDe, casillasHuella, distanciaAtaque };
 export const distanciaEntreFichas = distanciaHuellas;
 export const distanciaCasillas = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export function validarTactica(e) {
@@ -9512,36 +9515,44 @@ export function alcanceDesdeFicha(m, origen, t, d) {
     const resultado = [];
     for (let y = 0; y < d.filas; y++)
         for (let x = 0; x < d.columnas; x++)
-            if (distanciaEntreFichas(m, origen, {}, { x, y }) <= t.alcance)
+            if (distanciaAtaque(m, origen, {}, { x, y }) <= t.alcance)
                 resultado.push({ x, y });
     return resultado;
 }
 export function areaDesdeFicha(m, origen, centro, t, d, mapa, espejado = false) {
-    if (t.forma === 'personalizada' && !patronDelLanzador(t)) {
-        // Dibujo colocado en la casilla apuntada (o al aterrizar): el frente mira desde el lanzador hacia esa casilla.
-        if (!t.patron)
-            return [];
-        const espejo = (p) => ({ x: d.columnas - 1 - p.x, y: p.y });
-        const celdas = espejado ? patronEnCasilla(t.patron, espejo(origen), espejo(centro), d).map(espejo) : patronEnCasilla(t.patron, origen, centro, d);
-        return celdas.filter(p => lineaVisible(centro, p, mapa));
-    }
-    if (t.forma === 'personalizada') {
-        const espejo = (p) => ({ x: d.columnas - 1 - p.x, y: p.y });
-        // La vista espejada conserva la esquina superior izquierda como referencia de la ficha,
-        // pero el origen real del dibujo se ve en el extremo derecho de su primera fila.
-        const desde = espejado ? { x: origen.x + huellaDe(m).ancho - 1, y: origen.y } : origen;
-        const celdas = espejado ? areaDesde(espejo(desde), espejo(centro), t, d).map(espejo) : areaDesde(desde, centro, t, d);
-        return celdas.filter(p => lineaVisible(desde, p, mapa));
-    }
-    if (t.origen_area !== 'lanzador' || ['linea', 'cono'].includes(t.forma))
-        return areaDesde(origen, centro, t, d);
-    return [...new Map(casillasHuella(m, origen).flatMap(q => areaDesde(q, q, t, d)).map(q => [claveHuella(q), q])).values()];
+    const min = bloqueDe(m, origen, { x: 0, y: 0 }), max = bloqueDe(m, origen, { x: d.columnas - 1, y: d.filas - 1 });
+    const dim = { columnas: max.x - min.x + 1, filas: max.y - min.y + 1 };
+    const objetivo = bloqueDe(m, origen, centro), o = { x: -min.x, y: -min.y }, p = { x: objetivo.x - min.x, y: objetivo.y - min.y };
+    const espejo = ({ x, y }) => ({ x: dim.columnas - 1 - x, y });
+    const propio = patronDelLanzador(t);
+    const desde = espejado ? espejo(o) : o, hacia = espejado ? espejo(p) : p;
+    const celdas = t.forma === 'personalizada'
+        ? t.patron ? (propio ? patronDesde(t.patron, desde, hacia, dim) : patronEnCasilla(t.patron, desde, hacia, dim)) : []
+        : areaDesde(desde, t.origen_area === 'lanzador' && !['linea', 'cono'].includes(t.forma) ? desde : hacia, t, dim);
+    const grande = huellaDe(m).ancho > 1 || huellaDe(m).alto > 1;
+    const fuente = t.forma === 'personalizada' && !propio ? centro : origen;
+    const fuentesVisibles = grande && t.forma === 'personalizada'
+        ? casillasHuella(m, origenDelBloque(m, origen, bloqueDe(m, origen, fuente))).filter(q => cabeHuella({}, q, d, () => false))
+        : [fuente];
+    return celdas.flatMap(q => {
+        const bloque = espejado ? espejo(q) : q;
+        return casillasHuella(m, origenDelBloque(m, origen, { x: bloque.x + min.x, y: bloque.y + min.y }))
+            .filter(r => cabeHuella({}, r, d, () => false) && (t.forma === 'personalizada'
+            ? fuentesVisibles.some(f => lineaVisible(f, r, mapa))
+            : !grande || t.forma !== 'individual' || lineaEntreFichas(m, origen, {}, r, mapa)));
+    });
 }
 export function lineaEntreFichas(a, pa, b, pb, mapa, atraviesa = false) {
     return casillasHuella(a, pa).some(u => casillasHuella(b, pb).some(v => atraviesa || lineaVisible(u, v, mapa)));
 }
 export function alcanceVisibleEntreFichas(a, pa, b, pb, alcance, mapa) {
-    return casillasHuella(a, pa).some(u => casillasHuella(b, pb).some(v => distanciaCasillas(u, v) <= alcance && lineaVisible(u, v, mapa)));
+    if (!pa || !pb)
+        return false;
+    return casillasHuella(b, pb).some(v => distanciaAtaque(a, pa, {}, v) <= alcance && lineaEntreFichas(a, pa, {}, v, mapa));
+}
+export function amenazaCuerpoACuerpo(ficha, origen, dim, mapa) {
+    return vecinosMovimiento(ficha, origen).flatMap(p => casillasHuella(ficha, p))
+        .filter(p => cabeHuella({}, p, dim, q => mapa?.celdas[claveHuella(q)] === 'muro') && lineaEntreFichas(ficha, origen, {}, p, mapa));
 }
 /** Círculo/cruz usan radio; cuadrado usa lado; línea/cono usan longitud desde el lanzador. */
 export function areaDesde(origen, centro, t, d) {
@@ -9791,18 +9802,23 @@ export function atacarCasilla(c, actorId, accionId, punto, rng = dadoSeguro) {
     if (!Number.isInteger(punto?.x) || !Number.isInteger(punto?.y) || punto.x < 0 || punto.y < 0 || punto.x >= dims.columnas || punto.y >= dims.filas)
         throw Error('Casilla inválida.');
     const pos = posicionesTablero(c), origen = pos[a.id];
-    const distancia = Math.min(...casillasHuella(a, origen).map(q => Math.max(Math.abs(q.x - punto.x), Math.abs(q.y - punto.y))));
-    if (distancia > (act.efecto.tablero?.alcance ?? 1))
+    const bloque = bloqueDe(a, origen, punto), alcance = act.efecto.tablero?.alcance ?? 1;
+    if (Math.max(Math.abs(bloque.x), Math.abs(bloque.y)) > alcance)
         throw Error('La casilla está fuera del alcance de la acción.');
-    const ocupante = c.miembros.find(m => m.id !== a.id && m.vida > 0 && mismoTablero(m, a) && !m.neutral && !bajoTierra(m) && casillasHuella(m, pos[m.id]).some(q => q.x === punto.x && q.y === punto.y));
-    if (ocupante)
-        return actuarConReacciones(c, actorId, accionId, ocupante.id, rng);
+    const t = act.efecto.tablero;
+    const area = t ? areaDesdeFicha(a, origen, punto, t, dims, mapaDe(c, a)) : casillasHuella(a, origenDelBloque(a, origen, bloque));
+    const celdas = new Set(area.map(claveHuella));
+    const ocupante = c.miembros.find(m => m.id !== a.id && m.vida > 0 && mismoTablero(m, a) && !m.neutral && !bajoTierra(m)
+        && (!t || objetivoDelArea(a, m, act.efecto)) && casillasHuella(m, pos[m.id]).some(q => celdas.has(claveHuella(q))));
+    if (ocupante && alcanceVisibleEntreFichas(a, origen, {}, punto, alcance, mapaDe(c, a)))
+        return actuarConReacciones(c, actorId, accionId, ocupante.id, rng, false, punto);
     return registrar(c, () => {
         const n = copia(c), m = n.miembros.find(x => x.id === actorId);
         m.accion_usada = true;
         log(n, `${m.nombre} ataca a ciegas la casilla ${punto.x + 1}, ${punto.y + 1}: golpe al vacío.`);
         trasActuarEnLuz(n, m.id, act.efecto, 'accion');
-        n.evento_visual = { id: crypto.randomUUID(), emisor: m.id, nombre: m.nombre, dados: [], resultado: 'Fallo', desde: origen, hasta: punto };
+        areasPendientes.set(n, area);
+        n.evento_visual = { id: crypto.randomUUID(), emisor: m.id, nombre: m.nombre, dados: [], resultado: 'Fallo', desde: origen, hasta: punto, area };
         return n;
     }, rng, actorId);
 }
@@ -9845,10 +9861,10 @@ export function registrarCambiosVida(antes, despues) {
         if (m.ultima_defensa && m.ultima_defensa.id !== antes.miembros.find(p => p.id === m.id)?.ultima_defensa?.id)
             transformaciones.push({ id: m.id, animacion: m.ultima_defensa.animacion, posicion: actuales[m.id], escala: 2.8 });
     }
-    const activaciones = activacionesPendientes.get(despues), geometria_vfx = geometriaPendiente.get(despues);
+    const activaciones = activacionesPendientes.get(despues), geometria_vfx = geometriaPendiente.get(despues), area = areasPendientes.get(despues);
     activacionesPendientes.delete(despues);
     geometriaPendiente.delete(despues);
-    return { ...despues, evento_visual: { ...(activaciones?.length ? { activaciones } : {}), ...(geometria_vfx ? { geometria_vfx } : {}), id: crypto.randomUUID(), creado_en: Date.now(), nombre: despues.miembros.find(m => m.id === despues.actual)?.nombre || 'Combate', dados: [], resultado: despues.resultado, cambios_vida: cambiosVida(antes, despues), movimientos, transformaciones } };
+    return { ...despues, evento_visual: { ...(area ? { area } : {}), ...(activaciones?.length ? { activaciones } : {}), ...(geometria_vfx ? { geometria_vfx } : {}), id: crypto.randomUUID(), creado_en: Date.now(), nombre: despues.miembros.find(m => m.id === despues.actual)?.nombre || 'Combate', dados: [], resultado: despues.resultado, cambios_vida: cambiosVida(antes, despues), movimientos, transformaciones } };
 }
 /** Obstáculos y terrenos del encuentro; los identificadores no representan navegación mundial. */
 export function configurarMapa(c, mapa) {
@@ -9925,7 +9941,7 @@ function coberturaEntre(c, a, t) {
         return 0;
     const mapa = mapaDe(c, t);
     const p = posicionesTablero(c), fuente = casillasHuella(a, p[a.id]), objetivo = casillasHuella(t, p[t.id]);
-    if (distanciaEntreFichas(a, p[a.id], t, p[t.id]) <= 1)
+    if (distanciaAtaque(a, p[a.id], t, p[t.id]) <= 1)
         return 0;
     let distancia = Infinity, cubierta = false;
     for (const q of objetivo)
@@ -10330,7 +10346,7 @@ export function vistaOcular(c, id) {
     const activas = visionesActivas(o);
     if (!activas.length)
         return null;
-    const pos = posicionesTablero(c), { columnas, filas } = dimensionesTablero(c);
+    const pos = posicionesTablero(c);
     const objetivos = {}, recompensas = {}, amenaza = new Set();
     for (const t of c.miembros)
         for (const { clave, vision: v } of activas) {
@@ -10360,15 +10376,11 @@ export function vistaOcular(c, id) {
                 x.detalle = d;
             if (v.amenazas) {
                 const sinMover = { ...c, miembros: c.miembros.map(m => m.id === t.id ? { ...m, movimiento: undefined } : m) };
-                const p = pos[t.id];
-                for (const k of [`${p.x},${p.y}`, ...Object.keys(casillasAlcanzables(sinMover, t.id))]) {
-                    const [cx, cy] = k.split(',').map(Number);
-                    for (const q of casillasHuella(t, { x: cx, y: cy }))
-                        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                            const ax = q.x + dx, ay = q.y + dy;
-                            if (ax >= 0 && ay >= 0 && ax < columnas && ay < filas && c.mapa?.celdas[`${ax},${ay}`] !== 'muro')
-                                amenaza.add(`${ax},${ay}`);
-                        }
+                const p = pos[t.id], dim = medidasDe(c, t), mapa = mapaDe(c, t);
+                for (const k of [claveHuella(p), ...Object.keys(casillasAlcanzables(sinMover, t.id))]) {
+                    const [x, y] = k.split(',').map(Number);
+                    for (const q of amenazaCuerpoACuerpo(t, { x, y }, dim, mapa))
+                        amenaza.add(claveHuella(q));
                 }
             }
         }
@@ -10582,7 +10594,7 @@ function usarDimension(n, a, t, e, rng) {
     if (t.esfera_de || t.neutral)
         throw Error('No se puede absorber eso.');
     const pos = posicionesTablero(n), desde = a.en_dimension ? d.entradas[a.id] : pos[a.id];
-    if (e.tablero && desde && pos[t.id] && distanciaEntreFichas(a, desde, t, pos[t.id]) > e.tablero.alcance)
+    if (e.tablero && desde && pos[t.id] && distanciaAtaque(a, desde, t, pos[t.id]) > e.tablero.alcance)
         throw Error(`${t.nombre} está fuera del alcance.`);
     if (dentroDe(n, d).filter(m => m.id !== d.dueno).length >= ent.capacidad)
         throw Error(`${d.nombre} está llena.`);
