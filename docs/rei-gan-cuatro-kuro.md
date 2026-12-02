@@ -31,6 +31,9 @@ Cada Kuro recibe su propia copia del Rei-Gan al cumplir el linaje. El GM elige e
 - Por debajo del nivel 5, el jugador no ve la habilidad.
 - En su ficha y en combate solo aparecen las fases que ya alcanzó: Despertado en el nivel 5, Cristalizado en el 8 y Marchitado en el 10. Tampoco aparecen las técnicas ni los poderes personales que requieren una fase superior.
 - Si el personaje deja de cumplir el linaje o el clan, la copia queda suspendida y conserva su nivel. Al volver a cumplirlo, recupera la misma copia.
+- Una copia oculta sigue ganando puntos en los encuentros oficiales (terminar el combate, recibir daño y sobrevivir a un impacto) y aparece al alcanzar su nivel de revelación.
+
+Las fichas de la Forja, como Cuatro Kuro, eligen el nivel en **Yunque → Niveles heredados** (migración `20261202150000_niveles_heredados_forja.sql`). Ese nivel se usa cuando la ficha entra en un encuentro y cuando se crea un cuerpo de campaña a partir de ella. Si no se elige ninguno, Cuatro entra con el nivel máximo y las demás fichas Kuro con el nivel inicial.
 
 ## Alcance del laboratorio
 
