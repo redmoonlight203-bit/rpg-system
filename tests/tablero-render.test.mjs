@@ -18,7 +18,7 @@ function tablero(){
  };
  let huellasTablero;
  const vfx=cargarDependencia('vfx');
- const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
+ const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/pisos'?cargarDependencia('pisos'):nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
  cargarComponente('TableroCombate.tsx',exports);
  return {cuentas,render:props=>{cursor=0;const vista=exports.TableroCombate(props);efectos.splice(0).forEach(fn=>fn());return vista;}};
 }
@@ -159,4 +159,24 @@ test('el tablero del jugador omite la vida ajena incluso con datos de un servido
  const ocular={visiones:[{apariencia:{velo:0}}],objetivos:{b:{detalle:{vida:{actual:6,max:12}}}}};
  const revelado=enemigoDe(h.render({...p,ocular}));
  assert.match(revelado.props['aria-label'],/vida 6\/12/);
+});
+
+test('una ficha 4×4 previsualiza el ataque completo y permite mover desde cualquier celda del destino',()=>{
+ const h=tablero(),movidos=[],fichas=[{...ficha('a',0),posicion:{x:0,y:0},huella:{ancho:4,alto:4}},
+  {...ficha('b',7),posicion:{x:7,y:3}}];
+ const p={...base(),fichas,moviendo:false,centro:{x:6,y:2},habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}}};
+ const ataqueVista=h.render(p);
+ assert.equal(nodos(ataqueVista).filter(n=>n.props?.className?.includes?.('spell-area')).length,16);
+ const propsMovimiento={...p,moviendo:true,alcanzables:{'0,4':2},onMover:p=>movidos.push(p),
+  mapa:{id:'sala',nombre:'Sala',version:1,columnas:12,filas:8,celdas:{'3,7':'dificil'}}};
+ const mov=h.render(propsMovimiento);
+ const celda=(x,y)=>nodos(mov).find(n=>n.props?.['data-casilla']===x+','+y);
+ assert.ok(celda(3,7).props.className.includes('reachable'));
+ assert.equal(celda(0,3).props.className.includes('reachable'),false);
+ celda(3,7).props.onFocus();
+ const vistaMovimiento=nodos(h.render(propsMovimiento));
+ assert.ok(vistaMovimiento.some(n=>n.props?.children==='Mover 1 paso'));
+ assert.ok(vistaMovimiento.some(n=>n.props?.children==='Consume 2 puntos de movimiento.'));
+ celda(3,7).props.onClick();
+ assert.equal(JSON.stringify(movidos),JSON.stringify([{x:0,y:4}]));
 });

@@ -55,7 +55,7 @@ export function proyectarVista<V extends {tablero?:Dims;objetivos?:{id:string;no
   return v;
 }
 /** Casilla real de un clic reflejado: el movimiento usa el ancho de la ficha, un área usa 1. */
-export function desproyectar(p:Pos,o:OpcionesEspejo,d:Dims,ancho=1):Pos{return o.espejar?reflejar(p,d,ancho):{...p};}
+export function desproyectar(p:Pos,o:OpcionesEspejo,d:Dims,ancho=1):Pos{return o.espejar?{...p,...reflejar(p,d,ancho)}:{...p};}
 export const AVISO_ESPEJO='Tu mente se confunde';
 const ESPEJO_DIRECCION:Record<string,string>={e:'o',o:'e',ne:'no',no:'ne',se:'so',so:'se',n:'n',s:'s'};
 export const reflejarRumbo=(rumbo:string)=>ESPEJO_DIRECCION[rumbo]||rumbo;

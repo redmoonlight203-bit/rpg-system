@@ -1,5 +1,5 @@
 // @ts-nocheck -- Runtime Deno de Supabase.
-import {casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMirada,reflejarRumbo,elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto,dimensionDe,mismoTablero,medidasDe,encenderAntorcha,soltarAntorcha,recogerAntorcha,atacarCasilla,focosDeLuz} from '../equipo-combate/motor.js';
+import {areaDesdeFicha,objetivoDelArea,mapaDe,casillasHuella,campoVisualDe,eventoConNiebla,mapaVisible,rumboDe,girarMirada,reflejarRumbo,elegirEvolucionCreacion,progresoCreaciones,capaCombatiente,fuentesInvocacion,accionesEnCombate,invocacionesDe,solicitarInvocacion,cancelarInvocacion,combatienteActivo,presupuestoRestante,actuarConReacciones,turnoConReacciones,responderReaccion,acciones,estadisticas,maxVida,dadoSeguro,desplazar,posicionesTablero,huellaDe,huellaReserva,dimensionesTablero,casillasAlcanzables,movimientoRestante,levantarse,phDisponibles,vistaOcular,reaccionesDe,responderVoz,resistirVoz,estaDominado,proyectarRespuesta,desproyectar,reaccionLaDecideGM,controlDe,controladosPor,recursosVisibles,estadosVisibles,esqueletoDeAccion,esqueletoVisual,conceptosDe,describirConcepto,dimensionDe,mismoTablero,medidasDe,encenderAntorcha,soltarAntorcha,recogerAntorcha,atacarCasilla,focosDeLuz} from '../equipo-combate/motor.js';
 /** La animación sale del esqueleto del arma (motor: esqueletoDeAccion), nunca del nombre. */
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
 const respuesta=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
@@ -70,21 +70,26 @@ Deno.serve(async req=>{
    if(!Number.isInteger(body.version)||body.version!==ctx.version)throw Error('El combate cambió. Recarga antes de actuar.');
    let next;
    // Con espejo mental, el jugador hace clic en la vista reflejada: se traduce a la casilla real.
-   const espejo=m.espejo_mental,dimsReal=dimensionesTablero(c),autor=dirigido||m;
-   if(espejo){if(body.destino)body.destino=desproyectar(body.destino,espejo,dimsReal,huellaDe(huellaReserva(autor)).ancho);if(body.centro)body.centro=desproyectar(body.centro,espejo,dimsReal);}
+   const espejo=m.espejo_mental,autor=dirigido||m,dimsReal=medidasDe(c,autor);
+   const efecto=body.operacion==='actuar'?acciones(autor).find(a=>a.id===body.accion_id)?.efecto:undefined;
+   if(espejo){
+    const ancho=huellaDe(autor).ancho;
+    if(body.destino)body.destino=desproyectar(body.destino,espejo,dimsReal,ancho);
+    if(body.centro)body.centro=desproyectar(body.centro,espejo,dimsReal,efecto?.efecto==='desplazamiento'&&!efecto.portal?ancho:1);
+   }
    if(c.politica?.niebla&&['actuar','mover'].includes(body.operacion)){
     const campo=campoVisualDe(c,m.id);
     const punto=body.operacion==='mover'?body.destino:body.centro;
     if(punto&&!campo.casillas.includes(punto.x+','+punto.y)||body.operacion==='actuar'&&body.objetivo_id&&!campo.fichas.includes(body.objetivo_id))
      throw Error('Elige una ficha o casilla dentro de tu campo visual.');
-    if(body.operacion==='actuar'&&body.centro){
-     const efecto=acciones(autor).find(a=>a.id===body.accion_id)?.efecto;
-     if(efecto?.tablero?.forma==='individual'&&!efecto.portal&&!efecto.zona&&efecto.efecto!=='desplazamiento'){
-      const objetivo=c.miembros.find(t=>t.id===body.objetivo_id);
-      const posiciones=posicionesTablero(c);
-      if(!objetivo||!casillasHuella(objetivo,posiciones[objetivo.id]).some(p=>p.x===punto.x&&p.y===punto.y))
-       throw Error('Elige una ficha visible como objetivo.');
-     }
+    if(body.operacion==='actuar'&&body.centro&&efecto?.tablero?.forma==='individual'&&!efecto.portal&&!efecto.zona&&efecto.efecto!=='desplazamiento'){
+     const posiciones=posicionesTablero(c),origen=posiciones[autor.id];
+     const area=origen?areaDesdeFicha(autor,origen,punto,efecto.tablero,dimsReal,mapaDe(c,autor)):[];
+     const celdas=new Set(area.map(p=>p.x+','+p.y));
+     const objetivos=body.objetivo_id?c.miembros.filter(t=>t.id===body.objetivo_id):c.miembros;
+     if(!objetivos.some(t=>campo.fichas.includes(t.id)&&objetivoDelArea(autor,t,efecto)
+       &&casillasHuella(t,posiciones[t.id]).some(p=>celdas.has(p.x+','+p.y))))
+      throw Error('Elige una ficha visible como objetivo.');
     }
    }
    if(responde)next=responderReaccion(c,m.id,body.operacion==='aceptar_reaccion',rng);
