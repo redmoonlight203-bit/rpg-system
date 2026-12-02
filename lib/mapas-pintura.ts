@@ -6,6 +6,8 @@
  * Todo es determinista (misma escena → misma imagen) y no descarga ningún recurso.
  */
 import type { MapaCombate } from './combate';
+import { ARQUITECTURA_V4, esArquitecturaV4 } from './mapas-arquitectura';
+import { MUROS_ARQUITECTURA, SUELOS_ARQUITECTURA, dibujarPiezaArquitectura, esSueloArquitectura, pintarCubiertaArquitectura, pintarMuroArquitectura, pintarSueloArquitectura } from './mapas-arquitectura-arte';
 import { azarEstable } from './mapas-topologia';
 import { PIEZAS_V4, SUELO_INFO, huellaPieza, type BiomaV4, type CiudadRegional, type EscenaV4, type PiezaColocada, type SueloV4 } from './mapas-v4';
 
@@ -38,11 +40,12 @@ const PALETA: Record<SueloV4, Tono> = {
     ceniza: { base: '#3d3036', oscuro: '#211a23', claro: '#645153', extra: '#aa6853' },
     basalto: { base: '#4e414d', oscuro: '#211b25', claro: '#79636a', extra: '#9c7074' },
     lava: { base: '#f65b27', oscuro: '#9d251b', claro: '#ffac3b', extra: '#ffe886' },
+    ...SUELOS_ARQUITECTURA,
 };
 /** Suelos naturales: bordes orgánicos. El resto es obra humana y se dibuja recto. */
 const ORGANICO = new Set<SueloV4>(['hierba', 'hierba_alta', 'tierra', 'camino', 'arena', 'agua', 'agua_profunda', 'nube', 'nieve', 'hielo', 'duna', 'ceniza', 'lava']);
 /** Orden de pintado (de abajo arriba). */
-const ORDEN: SueloV4[] = ['cielo', 'abismo', 'roca', 'basalto', 'ceniza', 'hierba', 'hierba_alta', 'tierra', 'arena', 'duna', 'nieve', 'hielo', 'camino', 'agua', 'agua_profunda', 'lava', 'adoquin', 'losa', 'arenisca', 'mosaico', 'madera', 'muelle', 'bloque', 'nube'];
+const ORDEN: SueloV4[] = ['cielo', 'abismo', 'roca', 'basalto', 'ceniza', 'hierba', 'hierba_alta', 'tierra', 'arena', 'duna', 'nieve', 'hielo', 'camino', 'agua', 'agua_profunda', 'lava', 'adoquin', 'losa', 'arenisca', 'mosaico', 'madera', 'muelle', 'bloque', 'grava_zen', 'sillar', 'tatami', 'parquet', 'marmol', 'alfombra', 'nube'];
 
 // ---------- utilidades ----------
 const rng = (s: string) => azarEstable(s);
@@ -141,7 +144,9 @@ function patron(ctx: Ctx, suelo: SueloV4, tam: number): CanvasPattern | string {
         }
         t.globalAlpha = 1;
     };
-    if (suelo === 'hierba' || suelo === 'hierba_alta') {
+    if (esSueloArquitectura(suelo)) {
+        pintarSueloArquitectura(t, suelo, tam, r);
+    } else if (suelo === 'hierba' || suelo === 'hierba_alta') {
         manchas(26, [col.oscuro, col.claro], .6, 1.6, .45);
         briznas(suelo === 'hierba' ? 420 : 900, [col.oscuro, col.claro, col.extra], suelo === 'hierba' ? 9 : 16);
     } else if (suelo === 'tierra' || suelo === 'camino' || suelo === 'arena') {
@@ -346,7 +351,8 @@ function piedra(ctx: Ctx, cx: number, cy: number, r: number, semilla: string, ba
     ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(pts[3][0], pts[3][1]); ctx.lineTo(pts[4][0], pts[4][1]); ctx.lineTo(pts[5][0], pts[5][1]); ctx.stroke();
 }
 
-type Contexto = { e: EscenaV4; w: number; h: number; tam: number; semilla: string; muros: Set<string>; vallas: Set<string> };
+type Contexto = { e: EscenaV4; w: number; h: number; tam: number; semilla: string; techos: boolean; muros: Set<string>; vallas: Set<string> };
+const MUROS_CONECTADOS = new Set<PiezaColocada['pieza']>(['muro', 'muralla', 'shoji', 'vitral', 'torre']);
 const ACABADOS_CIUDAD: Record<CiudadRegional, { muro: [string, string, string]; techo: [string, string, string] }> = {
     ciudad_nevada: { muro: ['#dedede', '#7f8a93', '#455662'], techo: ['#527e91', '#486d88', '#637e8b'] },
     ciudad_desertica: { muro: ['#cfab7c', '#8d644a', '#674734'], techo: ['#bf8b64', '#a97857', '#c29b6f'] },
@@ -645,7 +651,22 @@ function dibujarPieza(ctx: Ctx, p: PiezaColocada, k: Contexto) {
             for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * .5, l = tam * (.3 + (i === 1 ? .15 : 0)); ctx.fillStyle = i === 1 ? color[1] : color[0]; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * l, cy + tam * .2 + Math.sin(a) * l); ctx.lineTo(cx + Math.cos(a + 1.4) * tam * .08, cy + tam * .2); ctx.lineTo(cx + Math.cos(a - 1.4) * tam * .08, cy + tam * .2); ctx.fill(); }
             break;
         }
-        case 'muro': murete(ctx, p, k, k.muros, ...(acabado(k.e.bioma)?.muro || ['#77736b', '#55524c', '#3c3a36'] as [string, string, string]), .5); break;
+        case 'muro':
+        case 'muralla':
+        case 'shoji':
+        case 'vitral': {
+            const estilo = esArquitecturaV4(k.e.bioma) ? ARQUITECTURA_V4[k.e.bioma].estilo : undefined;
+            const colorOriginal: [string, string, string] = ['#77736b', '#55524c', '#3c3a36'];
+            const colorPieza = p.pieza === 'muro' ? colorOriginal : MUROS_ARQUITECTURA[p.pieza === 'shoji' ? 'japones' : 'medieval'];
+            const color = estilo ? MUROS_ARQUITECTURA[estilo] : acabado(k.e.bioma)?.muro ?? colorPieza;
+            murete(ctx, p, k, k.muros, ...color, p.pieza === 'muralla' ? .68 : p.pieza === 'shoji' ? .36 : .5);
+            if (p.pieza !== 'muro') {
+                const vecino = (dx: number, dy: number) => k.muros.has(`${p.x + dx},${p.y + dy}`);
+                const vertical = (vecino(0, 1) || vecino(0, -1)) && !(vecino(1, 0) || vecino(-1, 0));
+                pintarMuroArquitectura(ctx, p, tam, estilo ?? 'medieval', vertical);
+            }
+            break;
+        }
         case 'valla': {
             const conecta = (dx: number, dy: number) => k.vallas.has(`${p.x + dx},${p.y + dy}`);
             ctx.strokeStyle = '#5b3f27'; ctx.lineWidth = tam * .07; ctx.lineCap = 'round';
@@ -655,6 +676,8 @@ function dibujarPieza(ctx: Ctx, p: PiezaColocada, k: Contexto) {
             break;
         }
         case 'tejado': break; // se dibujan por edificio en `tejados`
+        default:
+            dibujarPiezaArquitectura(ctx, p, tam, esArquitecturaV4(k.e.bioma) ? ARQUITECTURA_V4[k.e.bioma].estilo : 'medieval', k.techos, n);
     }
 }
 function luz(ctx: Ctx, x: number, y: number, r: number, color: string) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
@@ -753,15 +776,20 @@ function tejados(ctx: Ctx, k: Contexto) {
         const xs = grupo.map(g => +g.split(',')[0]), ys = grupo.map(g => +g.split(',')[1]);
         const x0 = Math.min(...xs) * tam, y0 = Math.min(...ys) * tam, x1 = (Math.max(...xs) + 1) * tam, y1 = (Math.max(...ys) + 1) * tam, w = x1 - x0, h = y1 - y0;
         const variante = (p0.variante || 0) % 3;
-        const regional = acabado(k.e.bioma)?.techo[variante];
-        const [claro, oscuro] = regional ? [regional, mezclar(regional, '#222335', .36)] : [['#9b4a3a', '#6f3127'], ['#5d6470', '#3d434d'], ['#8a6a3c', '#5e4726']][variante];
         const rectangulos = grupo.map(c => c.split(',').map(Number));
         ctx.fillStyle = 'rgba(0,0,0,.35)';
         for (const [x, y] of rectangulos) ctx.fillRect(x * tam + tam * .14, y * tam + tam * .2, tam, tam);
-        const horizontal = w >= h;
         ctx.save(); ctx.beginPath();
         for (const [x, y] of rectangulos) ctx.rect(x * tam - 1, y * tam - 1, tam + 2, tam + 2);
         ctx.clip();
+        if (esArquitecturaV4(k.e.bioma)) {
+            pintarCubiertaArquitectura(ctx, x0, y0, w, h, tam, ARQUITECTURA_V4[k.e.bioma].estilo, variante);
+            ctx.restore();
+            continue;
+        }
+        const regional = acabado(k.e.bioma)?.techo[variante];
+        const [claro, oscuro] = regional ? [regional, mezclar(regional, '#222335', .36)] : [['#9b4a3a', '#6f3127'], ['#5d6470', '#3d434d'], ['#8a6a3c', '#5e4726']][variante];
+        const horizontal = w >= h;
         const mitadA = horizontal ? [x0 - 2, y0 - 2, w + 4, h / 2 + 2] : [x0 - 2, y0 - 2, w / 2 + 2, h + 4], mitadB = horizontal ? [x0 - 2, y0 + h / 2, w + 4, h / 2 + 2] : [x0 + w / 2, y0 - 2, w / 2 + 2, h + 4];
         ctx.fillStyle = claro; ctx.fillRect(mitadA[0], mitadA[1], mitadA[2], mitadA[3]);
         ctx.fillStyle = oscuro; ctx.fillRect(mitadB[0], mitadB[1], mitadB[2], mitadB[3]);
@@ -870,9 +898,19 @@ export function dibujarEscenaV4(ctx: Ctx, mapa: MapaCombate, tam: number, techos
         const es = suelo === 'agua' && e.sueloBase !== 'agua_profunda' ? (x: number, y: number) => s(x, y).startsWith('agua') : (x: number, y: number) => s(x, y) === suelo;
         capaSuelo(ctx, w, h, tam, suelo, es, semilla);
     }
-    const k: Contexto = { e, w, h, tam, semilla, muros: new Set(), vallas: new Set() };
-    for (const p of e.piezas) for (const c of huellaPieza(p)) { if (p.pieza === 'muro') k.muros.add(c); if (p.pieza === 'valla') k.vallas.add(c); }
+    const k: Contexto = { e, w, h, tam, semilla, techos, muros: new Set(), vallas: new Set() };
+    for (const p of e.piezas) for (const c of huellaPieza(p)) { if (MUROS_CONECTADOS.has(p.pieza)) k.muros.add(c); if (p.pieza === 'valla') k.vallas.add(c); }
     relieve(ctx, k);
+    for (const p of e.piezas) {
+        if (p.pieza !== 'vitral') continue;
+        const x = (p.x + .5) * tam, y = (p.y + .8) * tam;
+        const g = ctx.createLinearGradient(x, y, x + tam * .8, y + tam * 2.25);
+        g.addColorStop(0, p.x % 3 === 0 ? 'rgba(219,158,211,.35)' : 'rgba(153,243,221,.35)');
+        g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g;
+        trazar(ctx, [[x - tam * .18, y], [x + tam * .17, y], [x + tam * 1.35, y + tam * 2.25], [x + tam * .41, y + tam * 2.25]], true);
+        ctx.fill();
+    }
     // Piezas por filas (las de abajo tapan a las de arriba), con los muros antes que la decoración de su fila.
     const orden = [...e.piezas].filter(p => PIEZAS_V4[p.pieza].capa === 'objetos').sort((a, b) => (a.y + a.alto) - (b.y + b.alto) || (a.pieza === 'muro' ? -1 : 0) - (b.pieza === 'muro' ? -1 : 0) || a.x - b.x);
     for (const p of orden) dibujarPieza(ctx, p, k);
@@ -891,7 +929,7 @@ function ambiente(ctx: Ctx, bioma: BiomaV4, w: number, h: number, tam: number, k
         for (const p of k.e.piezas) if (p.pieza === 'antorcha' || p.pieza === 'cristal') { const x = (p.x + .5) * tam, y = (p.y + 1) * tam, g = o.createRadialGradient(x, y, 0, x, y, tam * 2.6); g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x - tam * 3, y - tam * 3, tam * 6, tam * 6); }
         ctx.drawImage(c as CanvasImageSource, 0, 0);
     }
-    if (bioma === 'vacio') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .2, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(120,100,200,0)'); g.addColorStop(1, 'rgba(40,20,80,.35)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (bioma === 'vacio' || bioma === 'fortaleza_arcana') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .2, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(120,100,200,0)'); g.addColorStop(1, 'rgba(40,20,80,.35)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (bioma === 'cielo') { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return; }
     // Viñeta suave común: une el mapa con el marco del tablero.
     const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .78);
@@ -910,8 +948,8 @@ export function dibujarMuestraPieza(ctx: Ctx, pieza: PiezaColocada['pieza'], tam
     const info = PIEZAS_V4[pieza], escala = tam / Math.max(info.ancho, info.alto);
     const e: EscenaV4 = { bioma, sueloBase: 'hierba', suelos: {}, piezas: [] };
     const p: PiezaColocada = { id: 'muestra', pieza, x: 0, y: 0, ancho: info.ancho, alto: info.alto, variante };
-    if (pieza === 'tejado') { tejados(ctx, { e: { ...e, piezas: [p] }, w: 1, h: 1, tam: escala, semilla: 'muestra', muros: new Set(), vallas: new Set() }); return; }
-    dibujarPieza(ctx, p, { e, w: info.ancho, h: info.alto, tam: escala, semilla: 'muestra', muros: new Set(), vallas: new Set() });
+    if (pieza === 'tejado') { tejados(ctx, { e: { ...e, piezas: [p] }, w: 1, h: 1, tam: escala, techos: true, semilla: 'muestra', muros: new Set(), vallas: new Set() }); return; }
+    dibujarPieza(ctx, p, { e, w: info.ancho, h: info.alto, tam: escala, techos: true, semilla: 'muestra', muros: new Set(), vallas: new Set() });
 }
 /** Muestra de un suelo para la paleta del editor. */
 export function dibujarMuestraSuelo(ctx: Ctx, suelo: SueloV4, tam: number) { ctx.fillStyle = patron(ctx, suelo, tam); ctx.fillRect(0, 0, tam, tam); }

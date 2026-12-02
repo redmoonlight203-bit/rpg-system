@@ -2,6 +2,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Eraser, FolderOpen, Grid2X2, Layers, PaintBucket, Paintbrush, Redo2, Shield, Undo2, WandSparkles } from 'lucide-react';
 import type { MapaCombate, Terreno } from '../lib/combate';
+import { ARQUITECTURA_V4, esArquitecturaV4, esInteriorArquitectura } from '../lib/mapas-arquitectura';
 import { validarMapa } from '../lib/mapas-topologia';
 import { leerArchivoMapa } from '../lib/mapas-archivo';
 import { BIOMAS_V4, NOMBRE_BIOMA, PIEZAS_LISTA, PIEZAS_V4, SUELO_INFO, SUELOS_V4, VERSION_V4, conPisosAlDia, editarV4, generarMapaV4, generarPisosV4, rellenarV4, type BiomaV4, type PincelV4, type PiezaV4, type SueloV4 } from '../lib/mapas-v4';
@@ -13,8 +14,16 @@ import './taller-mapas.css';
 const TACTICO: Record<Terreno | 'suelo', string> = { suelo: 'Forzar libre', muro: 'Bloquea', dificil: 'Difícil', cobertura: 'Cobertura', peligro: 'Peligro' };
 const COLOR_TACTICO: Record<Terreno, string> = { muro: '#e5e7eb', dificil: '#84cc16', cobertura: '#f59e0b', peligro: '#ef4444' };
 /** Piezas que tienen variantes de color o forma. */
-const VARIANTES: Partial<Record<PiezaV4, number>> = { arbol: 3, arbusto: 3, roca: 3, flores: 3, caja: 3, puesto: 3, cristal: 3, tejado: 3, penasco: 2, pino_nevado: 3, palmera: 3, cactus: 3, coral: 3, noray: 2 };
+const VARIANTES: Partial<Record<PiezaV4, number>> = {
+    arbol: 3, arbusto: 3, roca: 3, flores: 3, caja: 3, puesto: 3, cristal: 3, tejado: 3, penasco: 2,
+    pino_nevado: 3, palmera: 3, cactus: 3, coral: 3, noray: 2,
+    torre: 3, futon: 3, cama: 3, mesa_baja: 3, mesa_larga: 3, mostrador: 3, estandarte: 3, trono: 3, estanteria: 3,
+};
 const CIUDADES = new Set<BiomaV4>(['ciudad', 'ciudad_nevada', 'ciudad_desertica', 'puerto', 'ciudad_subterranea', 'ciudad_infernal']);
+function grupoLugar(bioma: BiomaV4) {
+    if (esArquitecturaV4(bioma)) return ARQUITECTURA_V4[bioma].grupo;
+    return CIUDADES.has(bioma) ? 'Ciudades' : 'Regiones';
+}
 
 const Muestra = memo(function Muestra({ etiqueta, suelo, pieza, variante, bioma }: { etiqueta: string; suelo?: SueloV4; pieza?: PiezaV4; variante?: number; bioma?: BiomaV4 }) {
     const ref = useRef<HTMLCanvasElement>(null);
@@ -54,7 +63,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
     const [semilla, setSemilla] = useState(inicial.procedural?.semilla || 'yugen'), [densidad, setDensidad] = useState(inicial.procedural?.densidad ?? .5);
     const [pincel, setPincel] = useState<PincelV4>({ tipo: 'suelo', suelo: 'camino' }), [relleno, setRelleno] = useState(false);
     const [tab, setTab] = useState<'suelos' | 'piezas' | 'tactico'>('piezas'), [variante, setVariante] = useState(0);
-    const [zoom, setZoom] = useState(40), [techos, setTechos] = useState(true), [rejilla, setRejilla] = useState(true), [verTactico, setVerTactico] = useState(false);
+    const [zoom, setZoom] = useState(40), [techos, setTechos] = useState(() => !esInteriorArquitectura(bioma)), [rejilla, setRejilla] = useState(true), [verTactico, setVerTactico] = useState(false);
     const [error, setError] = useState(''), [aviso, setAviso] = useState(''), [cursor, setCursor] = useState({ x: 0, y: 0 });
     const canvas = useRef<HTMLCanvasElement>(null), trazo = useRef<{ antes: MapaCombate; ultimo: string } | null>(null);
     const fondo = useRef<{ canvas: HTMLCanvasElement; mapa: MapaCombate; zoom: number; piso: CapaTablero; techos: boolean } | null>(null);
@@ -96,6 +105,7 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
             if (!protegidas.length) delete base.procedural;
             const nuevo = generarMapaV4(base, { semilla: s, bioma, densidad, protegidas });
             cambiar(borrador.pisos ? { ...nuevo, pisos: generarPisosV4(nuevo, densidad) } : { ...nuevo, pisos: undefined });
+            if (bioma !== borrador.procedural?.escena?.bioma) setTechos(!esInteriorArquitectura(bioma));
             setSemilla(s);
         } catch (e) { setError(mensajeError(e)); }
     }
@@ -112,7 +122,13 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
     function descargar() { const url = URL.createObjectURL(new Blob([JSON.stringify(conPisosAlDia(borrador))], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = `${borrador.nombre.replace(/[^a-z0-9áéíóúñ_-]/gi, '-') || 'mapa'}.yugen.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
     async function abrir(file?: File) {
         if (!file) return;
-        try { const m = leerArchivoMapa(await file.text()); if (m.procedural?.generatorVersion !== VERSION_V4) throw Error('Este mapa es del editor clásico. Ábrelo desde «Editor clásico».'); cambiar(m); setBioma(m.procedural.escena?.bioma || 'pradera'); setSemilla(m.procedural.semilla); setDensidad(m.procedural.densidad); setPiso('suelo'); setError(''); }
+        try {
+            const m = leerArchivoMapa(await file.text());
+            if (m.procedural?.generatorVersion !== VERSION_V4) throw Error('Este mapa es del editor clásico. Ábrelo desde «Editor clásico».');
+            const lugar = m.procedural.escena?.bioma || 'pradera';
+            cambiar(m); setBioma(lugar); setSemilla(m.procedural.semilla); setDensidad(m.procedural.densidad);
+            setTechos(!esInteriorArquitectura(lugar)); setPiso('suelo'); setError('');
+        }
         catch (e) { setError(mensajeError(e)); }
     }
     const elegirPieza = (p: PiezaV4) => { setPincel({ tipo: 'pieza', pieza: p, variante: Math.min(variante, (VARIANTES[p] || 1) - 1) }); };
@@ -120,13 +136,13 @@ export default function ForjaEscenarios({ mapa, ocupado, onAplicar, titulo = 'Fo
     const conteo = borrador.procedural?.escena?.piezas.length || 0;
     const biomaEnMapa = borrador.procedural?.escena?.bioma || bioma;
     const lugares = biomas.includes(bioma) ? biomas : [...biomas, bioma];
-    const grupos = [
-        { nombre: 'Regiones', opciones: lugares.filter(b => !CIUDADES.has(b)) },
-        { nombre: 'Ciudades', opciones: lugares.filter(b => CIUDADES.has(b)) },
-    ];
+    const grupos = (['Regiones', 'Ciudades', 'Castillos', 'Interiores'] as const).map(nombre => ({
+        nombre,
+        opciones: lugares.filter(b => grupoLugar(b) === nombre),
+    }));
 
     return <section className="map-workshop" aria-label={titulo}>
-        <header className="map-title"><div><small>EL ATLAS DE YUGEN</small><h3>{titulo}</h3><p>Elige una región o ciudad, genera el mapa y decóralo.</p></div><span className="map-pack-badge">{NOMBRE_BIOMA[biomaEnMapa]} · {borrador.columnas}×{borrador.filas}</span></header>
+        <header className="map-title"><div><small>EL ATLAS DE YUGEN</small><h3>{titulo}</h3><p>Elige un lugar, genera el plano y decóralo.</p></div><span className="map-pack-badge">{NOMBRE_BIOMA[biomaEnMapa]} · {borrador.columnas}×{borrador.filas}</span></header>
         <fieldset disabled={ocupado} className="map-fieldset">
             <div className="map-generator">
                 <label>Nombre<input maxLength={120} value={borrador.nombre} onChange={e => setBorrador({ ...borrador, nombre: e.target.value })} /></label>
