@@ -48,11 +48,12 @@ test('el tablero reubica huellas cuyo borde solapa un muro o excede el mapa',()=
 });
 
 test('movimiento valida toda la huella que se mueve y las casillas no ancla de otros',()=>{
- const b=empezar(prisma('a',1,1,huella(2,2)),[prisma('b',3,2,huella(2,2))],{'2,3':'muro'});
- assert.equal(c.casillasAlcanzables(b,'a')['2,1'],undefined,'colisión solo en la esquina');
- assert.equal(c.casillasAlcanzables(b,'a')['1,2'],undefined,'muro bajo la esquina no ancla');
- assert.equal(c.casillasAlcanzables(b,'a')['7,1'],undefined,'no sobresale del tablero');
- assert.throws(()=>c.desplazar(b,'a',punto(2,1)),/casilla|movimiento/i);
+ const b=empezar(prisma('a',2,1,huella(2,2)),[prisma('b',5,2,huella(2,2))],{'3,4':'muro'});
+ assert.equal(c.casillasAlcanzables(b,'a')['4,1'],undefined,'colisión solo en la esquina');
+ assert.equal(c.casillasAlcanzables(b,'a')['2,3'],undefined,'muro bajo la esquina no ancla');
+ assert.equal(c.casillasAlcanzables(b,'a')['8,1'],undefined,'no sobresale del tablero');
+ assert.throws(()=>c.desplazar(b,'a',punto(4,1)),/casilla|movimiento/i);
+ assert.throws(()=>c.desplazar(b,'a',punto(1,1)),/casilla|movimiento/i);
  const n=c.desplazar(b,'a',punto(0,1));
  assert.deepEqual(c.posicionesTablero(n).a,punto(0,1));
  assert.equal(blanco(n,'a').movimiento.gastado,1);
@@ -60,7 +61,7 @@ test('movimiento valida toda la huella que se mueve y las casillas no ancla de o
  assert.equal(c.casillasAlcanzables(individual,'a')['3,3'],undefined);
 });
 
-test('alcance individual usa la distancia mínima entre las huellas',()=>{
+test('puede apuntar a una huella enemiga aunque solo parte esté dentro del alcance',()=>{
  const habilidad=golpe({alcance:1,forma:'individual',tamano:0,afecta:'enemigos'});
  const b=empezar(prisma('a',1,1,huella(3,2),[habilidad]),[prisma('b',4,2,huella(2,2)),prisma('lejos',5,4)]);
  const n=c.actuar(b,'a','hab:h:golpe','b',rng);
@@ -218,4 +219,76 @@ test('activar empuje no permite atravesar muros ni ampliar fuera del tablero',()
   assert.throws(()=>c.actuar(b,'a','hab:h:forma','a',()=>assert.fail('la geometría debe validarse antes de tirar')),/espacio|casilla|huella|cabe|forma|empuj|destino/i);
   assert.equal(JSON.stringify(b),antes);
  }
+});
+
+test('cada tamaño define el paso y el bloque de ataque, con recorte en los bordes',()=>{
+ const dim={columnas:24,filas:24},origen=punto(7,7),t={alcance:1,forma:'individual',tamano:0,afecta:'enemigos'};
+ for(let ancho=1;ancho<=6;ancho++)for(let alto=1;alto<=6;alto++){
+  const ficha={huella:huella(ancho,alto)},derecha=punto(origen.x+ancho,origen.y),abajo=punto(origen.x,origen.y+alto);
+  const dist=c.distanciasMovimiento(origen,[],24,24,undefined,1,false,ficha);
+  assert.equal(dist[derecha.x+','+derecha.y],1);
+  assert.equal(dist[abajo.x+','+abajo.y],1);
+  assert.deepEqual(c.rutaMovimiento(ficha,origen,derecha,dist),[origen,derecha]);
+  const extremo=punto(derecha.x+ancho-1,derecha.y+alto-1);
+  assert.ok(c.alcanceVisibleEntreFichas(ficha,origen,{},extremo,1));
+  assert.ok(!c.alcanceVisibleEntreFichas(ficha,origen,{},punto(extremo.x+1,extremo.y),1));
+  assert.deepEqual(c.areaDesdeFicha(ficha,origen,extremo,t,dim),c.casillasHuella(ficha,derecha));
+ }
+ assert.deepEqual(c.areaDesdeFicha({huella:huella(4,4)},punto(3,1),punto(0,1),t,{columnas:8,filas:8}),
+  c.casillasHuella({huella:huella(3,4)},punto(0,1)));
+});
+
+test('un ataque individual 4×4 golpea una vez a cada enemigo del bloque elegido',()=>{
+ const t={alcance:1,forma:'individual',tamano:0,afecta:'enemigos'};
+ const b=empezar(prisma('a',0,0,huella(4,4),[golpe(t)]),
+  [prisma('b',4,0,huella(2,2)),prisma('c',7,3),prisma('lejos',7,4)]);
+ const n=c.actuar(b,'a','hab:h:golpe','',rng,false,punto(6,2));
+ assert.equal(blanco(n,'b').vida,35);
+ assert.equal(blanco(n,'c').vida,35);
+ assert.equal(blanco(n,'lejos').vida,40);
+ assert.equal(n.evento_visual.area.length,16);
+ assert.equal(n.evento_visual.cambios_vida.filter(v=>v.id==='b').length,1);
+ assert.throws(()=>c.actuar(b,'a','hab:h:golpe','lejos',rng),/fuera del alcance/);
+});
+
+test('un paso de 4×4 cuenta terreno difícil una vez y valida las esquinas del bloque',()=>{
+ const a=prisma('a',0,0,huella(4,4)),enemigos=[prisma('b',7,7)];
+ const b=empezar(a,enemigos,{'5,1':'dificil','7,3':'dificil'});
+ assert.equal(c.casillasAlcanzables(b,'a')['4,0'],2);
+ const n=c.desplazar(b,'a',punto(4,0));
+ assert.equal(blanco(n,'a').movimiento.gastado,2);
+ assert.equal(c.casillasAlcanzables(empezar(a,enemigos,{'7,3':'muro'}),'a')['4,0'],undefined);
+});
+
+test('el paso usa la forma activa, y las colisiones incluyen el cuerpo original reservado',()=>{
+ const ficha={configuracion:{huella:huella(4,4)},transformacion:{huella:huella(2,1)}};
+ const dist=c.distanciasMovimiento(punto(0,0),[],8,8,mapa({'5,3':'muro'}),1,false,ficha);
+ assert.deepEqual(dist,{'0,1':1});
+});
+
+test('los desplazamientos de una técnica escalan el paso y el impacto de aterrizaje',()=>{
+ const dim={columnas:12,filas:8},ficha={huella:huella(4,4)},origen=punto(0,0),meta=punto(6,2);
+ for(const tipo of ['dash','salto','teletransporte']){
+  const t={alcance:2,forma:'cuadrado',tamano:1,afecta:'enemigos',origen_area:'aterrizaje',
+   movimiento_lanzador:{tipo,casillas:1,alcance_golpe:1}};
+  const plan=c.planearAtaqueDeArea(ficha,origen,meta,t,dim,undefined,[]);
+  assert.deepEqual(plan.destino,punto(4,0));
+  assert.deepEqual(c.areaAtaqueMovil(ficha,origen,meta,t,dim,plan),c.casillasHuella(ficha,plan.destino));
+ }
+ const t={alcance:3,forma:'linea',tamano:2,afecta:'enemigos',origen_area:'recorrido',
+  movimiento_lanzador:{tipo:'carrera',casillas:2,alcance_golpe:0}};
+ const plan=c.planearAtaqueDeArea(ficha,origen,meta,t,dim,undefined,[punto(6,2)]);
+ assert.deepEqual(plan.trayecto,[punto(4,0),punto(8,0)]);
+ assert.deepEqual(plan.destino,punto(8,0));
+ assert.equal(c.areaAtaqueMovil(ficha,origen,meta,t,dim,plan).length,32);
+});
+
+test('un umbral lleva la ficha a la casilla completa seleccionada',()=>{
+ const t={alcance:1,forma:'individual',tamano:0,afecta:'yo'};
+ const habilidad={...golpe(t),efecto:'desplazamiento',portal:true};
+ const a=prisma('a',0,0,huella(4,4),[habilidad]),enemigos=[prisma('b',7,7)];
+ const b=empezar(a,enemigos);
+ const n=c.actuar(b,'a','hab:h:golpe','a',rng,false,punto(6,2));
+ assert.deepEqual(c.posicionesTablero(n).a,punto(4,0));
+ assert.throws(()=>c.actuar(empezar(a,enemigos,{'7,3':'muro'}),'a','hab:h:golpe','a',rng,false,punto(6,2)),/umbral/i);
 });

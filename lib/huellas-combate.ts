@@ -27,6 +27,21 @@ export function casillasHuella(m:FuenteHuella,p:PuntoHuella|undefined):PuntoHuel
  return r;
 }
 export const claveHuella=({x,y}:PuntoHuella)=>x+','+y;
+/** Cuadrícula de la ficha, anclada en su esquina superior izquierda. */
+export function bloqueDe(m:FuenteHuella,origen:PuntoHuella,p:PuntoHuella):PuntoHuella {
+ const {ancho,alto}=huellaDe(m);
+ return {x:Math.floor((p.x-origen.x)/ancho),y:Math.floor((p.y-origen.y)/alto)};
+}
+export function origenDelBloque(m:FuenteHuella,origen:PuntoHuella,bloque:PuntoHuella):PuntoHuella {
+ const {ancho,alto}=huellaDe(m);
+ return {x:origen.x+bloque.x*ancho,y:origen.y+bloque.y*alto};
+}
+export function distanciaAtaque(a:FuenteHuella,pa:PuntoHuella|undefined,b:FuenteHuella,pb:PuntoHuella|undefined):number {
+ if(!pa||!pb)return Infinity;
+ const {ancho,alto}=huellaDe(b),min=bloqueDe(a,pa,pb);
+ const max=bloqueDe(a,pa,{x:pb.x+ancho-1,y:pb.y+alto-1});
+ return Math.max(0,min.x,-max.x)+Math.max(0,min.y,-max.y);
+}
 export function cabeHuella(m:FuenteHuella,p:PuntoHuella|undefined,c:{columnas:number;filas:number},bloqueada:(p:PuntoHuella)=>boolean){
  return !!p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&casillasHuella(m,p).every(q=>q.x>=0&&q.y>=0&&q.x<c.columnas&&q.y<c.filas&&!bloqueada(q));
 }

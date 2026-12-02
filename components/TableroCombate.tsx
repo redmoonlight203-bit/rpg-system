@@ -1,6 +1,6 @@
 "use client";
 import FondoMapaProcedural from './FondoMapaProcedural';
-import {NOMBRE_PISO} from '../lib/pisos';
+import {NOMBRE_PISO,mapaDeCapa} from '../lib/pisos';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import IconoYugen from './IconoYugen';
 import {Footprints, Crosshair, Shield, Swords, Sparkles, Backpack, ChevronLeft, ChevronRight, FlaskConical, Maximize, ZoomIn, Search, Dices, HeartPulse, X} from 'lucide-react';
@@ -12,8 +12,8 @@ import {tieneClipsVFX,type AnimacionEtapa} from '../lib/vfx';
 import {precargarVFX} from '../lib/precarga-vfx';
 import FichaAnimada from './FichaAnimada';
 import {direccionVistaPatron,patronDelLanzador} from '../lib/patron-area';
-import {casillasHuella,type Huella} from '../lib/huellas-combate';
-import {distanciasFicha,rutaFicha,vecinosCasilla,claveCasilla} from './huellas-tablero';
+import {origenDelBloque,bloqueDe,cabeHuella,casillasHuella,huellaDe,type Huella} from '../lib/huellas-combate';
+import {distanciasFicha,rutaFicha,otrasHuellas,claveCasilla} from './huellas-tablero';
 import {intensidadHerida} from '../lib/movimiento-visual';
 import RetratoCombate from './RetratoCombate';
 import FotoEncuadrada from './FotoEncuadrada';
@@ -26,7 +26,7 @@ import './niebla-combate.css';
 import {CapaLuz,type VistaLuz} from './CapaLuz';
 import {describirEfecto,describirRegla} from '../lib/descripciones';
 import {HudOcular,MarcasOculares,PanelOcular,casillasDebiles,estiloOcular,lineaOcular} from './CapaOcular';
-import {grupoBarra,alcanceVisibleEntreFichas,alcanceDesdeFicha,areaDesdeFicha, type VistaOcular, type MapaCombate,objetivoDelArea, type Accion, type PresupuestoAcciones, presupuestoEstimado, accionUsableAhora, type Posicion, type EventoVisual, type CambioVida} from '../lib/combate';
+import {grupoBarra,alcanceVisibleEntreFichas,alcanceDesdeFicha,areaDesdeFicha,amenazaCuerpoACuerpo,planearAtaqueDeArea,areaAtaqueMovil, type VistaOcular, type MapaCombate,objetivoDelArea, type Accion, type PresupuestoAcciones, presupuestoEstimado, accionUsableAhora, type Posicion, type EventoVisual, type CambioVida} from '../lib/combate';
 import type {Efecto} from '../lib/creacion';
 import type {TiradaVisual} from './AnimacionDados';
 import {BarraVital} from './ui/Juego';
@@ -51,6 +51,8 @@ function useSegundoClic():[boolean,(v:boolean)=>void]{
  },[]);
  return [valor,v=>{guardarSegundoClic(v);setValor(v);if(typeof window!=='undefined')window.dispatchEvent?.(new Event(EVENTO_SEGUNDO_CLIC));}];
 }
+const anclaMovimiento=(f:FichaTablero,p:Posicion)=>origenDelBloque(f,f.posicion,bloqueDe(f,f.posicion,p));
+const direccionValida=(f:FichaTablero,p:Posicion)=>{const b=bloqueDe(f,f.posicion,p);return !!(b.x||b.y);};
 const editable=(t:EventTarget|null)=>typeof HTMLElement!=='undefined'&&t instanceof HTMLElement&&(t.isContentEditable||!!t.closest('input,select,textarea'));
 export type FichaTablero={vfx?:AnimacionEtapa;id:string;nombre:string;bando:string;vida?:number;max_vida?:number;caido?:boolean;imagen_url?:string;estados?:string[];
  /** Capa calculada por el motor y estados con icono (las fichas antiguas solo traen nombres). */
@@ -121,21 +123,52 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  useEffect(()=>{const v=habilidad?.vfx;precargarVFX([v?.lanzamiento,v?.recorrido,v?.impacto,...(habilidad?.transformacion?.etapas.flatMap(e=>[e.vfx?.entrada,e.vfx?.aura])||[])]);},[habilidad?.id,habilidad?.vfx,habilidad?.transformacion]);
  const origen=fichas.find(f=>f.id===lanzador),t=!moviendo?habilidad?.tablero:undefined;
  const patron=patronDelLanzador(t),apuntaPatron=patron&&t?.patron?.orientacion==='apuntar';
- const anclaPatron=origen?{x:origen.posicion.x+(reflejado?(origen.huella?.ancho??1)-1:0),y:origen.posicion.y}:undefined;
+ const portal=!!habilidad?.portal,desplazamiento=habilidad?.efecto==='desplazamiento'&&!portal;
+ const tamanoLanzador=huellaDe(origen??{});
+ const mapaOrigen=origen?mapaDeCapa(mapa,capaFicha(origen)):mapa,mapaArea=mapaDeCapa(mapa,pisoVista);
+ const alcanceMovil=t?.origen_area==='aterrizaje'||t?.origen_area==='recorrido';
  const blancas=useMemo(()=>{
-  if(patron&&origen){
-   if(!apuntaPatron)return new Set<string>();
+  if(!origen||!t)return new Set<string>();
+  const dim={columnas,filas};
+  if(patron){
    const seleccionables=new Set<string>();
-   const anclaX=origen.posicion.x+(reflejado?(origen.huella?.ancho??1)-1:0);
-   for(let y=0;y<filas;y++)for(let x=0;x<columnas;x++)if(anclaX!==x||origen.posicion.y!==y)seleccionables.add(x+','+y);
+   if(apuntaPatron)for(let y=0;y<filas;y++)for(let x=0;x<columnas;x++){
+    if(direccionValida(origen,{x,y}))seleccionables.add(x+','+y);
+   }
    return seleccionables;
   }
-  if(habilidad?.efecto==='desplazamiento'&&t&&origen)return new Set(Object.keys(distanciasFicha(origen,origen.posicion,fichas,columnas,filas,mapa,t.alcance)));
-  return new Set((t&&origen?alcanceDesdeFicha(origen,origen.posicion,t,{columnas,filas}).filter(p=>alcanceVisibleEntreFichas(origen,origen.posicion,{},p,t.alcance,mapa)):[]).map(p=>`${p.x},${p.y}`));},[habilidad,t,origen,fichas,columnas,filas,mapa,patron,apuntaPatron,reflejado]);
+  if(desplazamiento){
+   const anclas=Object.keys(distanciasFicha(origen,origen.posicion,fichas,columnas,filas,mapa,t.alcance));
+   return new Set(anclas.flatMap(k=>{const [x,y]=k.split(',').map(Number);return casillasHuella(origen,{x,y}).map(claveCasilla);}));
+  }
+  const ocupadas=portal?new Set(otrasHuellas(origen,fichas,mapa).map(claveCasilla)):undefined;
+  const reserva={huella:origen.huella_reserva??origen.huella};
+  const libre=(p:Posicion)=>cabeHuella(reserva,anclaMovimiento(origen,p),dim,q=>!!ocupadas?.has(claveCasilla(q))||mapaOrigen?.celdas[claveCasilla(q)]==='muro');
+  return new Set(alcanceDesdeFicha(origen,origen.posicion,t,dim)
+   .filter(p=>(!portal||libre(p))&&alcanceVisibleEntreFichas(origen,origen.posicion,{},p,t.alcance,mapaOrigen)).map(claveCasilla));
+ },[t,origen,fichas,columnas,filas,mapa,mapaOrigen,patron,apuntaPatron,desplazamiento,portal]);
+ const anclaPatron=origen?.posicion;
  const punto=apuntaPatron?direccionVistaPatron(anclaPatron,hover,centro):t?.origen_area==='lanzador'?origen?.posicion:centro||hover;
- const area=useMemo(()=>t&&origen&&punto?areaDesdeFicha(origen,origen.posicion,punto,t,{columnas,filas},mapa,reflejado):[],[t,origen?.posicion.x,origen?.posicion.y,origen?.huella?.ancho,origen?.huella?.alto,punto?.x,punto?.y,columnas,filas,mapa,reflejado]);
- const afectadas=useMemo(()=>new Set(area.map(p=>`${p.x},${p.y}`)),[area]);
- const victimas=useMemo(()=>origen&&t?fichas.filter(f=>!estaCaida(f)&&casillasHuella(f,f.posicion).some(p=>afectadas.has(`${p.x},${p.y}`))&&objetivoDelArea(origen,f,habilidad!)&&(!patron||alcanzaCapa(habilidad,capaFicha(f)).ok)):[],[fichas,origen,t,afectadas,habilidad,patron]);
+ const planArea=useMemo(()=>{
+  if(!origen||!punto||!alcanceMovil||!t?.movimiento_lanzador)return undefined;
+  try{
+   const otras=otrasHuellas(origen,fichas,mapa);
+   return planearAtaqueDeArea(origen,origen.posicion,punto,t,{columnas,filas},mapaOrigen,otras,{huella:origen.huella_reserva??origen.huella},reflejado);
+  }catch{return undefined;}
+ },[origen,punto?.x,punto?.y,alcanceMovil,t,columnas,filas,mapa,mapaOrigen,fichas,reflejado]);
+ const area=useMemo(()=>{
+  if(!t||!origen||!punto||desplazamiento||apuntaPatron&&!direccionValida(origen,punto))return [];
+  if(portal)return casillasHuella(origen,anclaMovimiento(origen,punto));
+  const dim={columnas,filas};
+  if(alcanceMovil)return planArea?areaAtaqueMovil(origen,origen.posicion,punto,t,dim,planArea,mapaArea,reflejado):[];
+  return areaDesdeFicha(origen,origen.posicion,punto,t,dim,mapaArea,reflejado);
+ },[t,origen?.posicion.x,origen?.posicion.y,origen?.huella?.ancho,origen?.huella?.alto,punto?.x,punto?.y,columnas,filas,mapaArea,reflejado,apuntaPatron,alcanceMovil,desplazamiento,portal,planArea]);
+ const afectadas=useMemo(()=>new Set(area.map(claveCasilla)),[area]);
+ const victimas=useMemo(()=>origen&&t?fichas.filter(f=>{
+  const posicion=f.id===origen.id&&planArea?planArea.destino:f.posicion;
+  return (!conPisos||enPisoVista(f))&&!estaCaida(f)&&casillasHuella(f,posicion).some(p=>afectadas.has(claveCasilla(p)))
+   &&objetivoDelArea(origen,f,habilidad!)&&(!patron||alcanzaCapa(habilidad,capaFicha(f)).ok);
+ }):[],[fichas,origen,t,afectadas,habilidad,patron,conPisos,pisoVista,planArea]);
  const pixelArt=tieneClipsVFX(evento?.vfx);
  const fichaObjetivo=fichas.find(f=>f.id===objetivo);
  // Con pisos apilados, en cada casilla manda la ficha del piso que se está mirando.
@@ -146,20 +179,21 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const casillas=useMemo(()=>Array.from({length:columnas*filas},(_,i)=>({x:i%columnas,y:Math.floor(i/columnas)})),[columnas,filas]);
  // Vista previa: ruta hasta la casilla bajo el cursor (o el destino elegido) y franja que quedaría al alcance cuerpo a cuerpo.
  const mueve=fichas.find(f=>f.id===lanzador)||fichas.find(f=>f.id===actual);
- const metaRuta=!moviendo?null:destino&&alcanzables[`${destino.x},${destino.y}`]?destino:cursor&&alcanzables[`${cursor.x},${cursor.y}`]?cursor:null;
- const ruta=useMemo(()=>mueve&&metaRuta?rutaFicha(mueve,mueve.posicion,metaRuta,fichas,columnas,filas,mapa,alcanzables):[],[mueve,metaRuta,columnas,filas,fichas,mapa,alcanzables]);
- const huellaDestino=useMemo(()=>new Set(mueve&&metaRuta?casillasHuella(mueve,metaRuta).map(claveCasilla):[]),[mueve,metaRuta]);
+ const anclaCursor=mueve&&cursor?anclaMovimiento(mueve,cursor):null;
+ const metaRuta=!moviendo?null:destino&&alcanzables[claveCasilla(destino)]?destino:anclaCursor&&alcanzables[claveCasilla(anclaCursor)]?anclaCursor:null;
+ const ruta=useMemo(()=>mueve&&metaRuta?rutaFicha(mueve,mueve.posicion,metaRuta,fichas,columnas,filas,mapa,alcanzables):[],[mueve,metaRuta?.x,metaRuta?.y,columnas,filas,fichas,mapa,alcanzables]);
+ const huellaDestino=useMemo(()=>new Set(mueve&&metaRuta?casillasHuella(mueve,metaRuta).map(claveCasilla):[]),[mueve,metaRuta?.x,metaRuta?.y]);
+ const tamanoPaso=huellaDe(mueve??{}),pasoGrande=tamanoPaso.ancho>1||tamanoPaso.alto>1;
  const amenaza=useMemo(()=>{
   const s=new Set<string>();if(!moviendo||!mueve)return s;
-  const anclas=[mueve.posicion,...Object.keys(alcanzables).map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};})];
-  const base=(metaRuta?[metaRuta]:anclas).flatMap(p=>casillasHuella(mueve,p)),huella=new Set(base.map(claveCasilla));
-  for(const p of base)for(const q of vecinosCasilla(p)){
+  const anclas=metaRuta?[metaRuta]:[mueve.posicion,...Object.keys(alcanzables).map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};})];
+  const mapaMovimiento=mapaDeCapa(mapa,capaFicha(mueve));
+  for(const p of anclas)for(const q of amenazaCuerpoACuerpo(mueve,p,{columnas,filas},mapaMovimiento)){
    const k=claveCasilla(q);
-   if(q.x<0||q.y<0||q.x>=columnas||q.y>=filas||huella.has(k)||alcanzables[k]||mapa?.celdas[k]==='muro'||porCasilla.get(k)?.bando===mueve.bando)continue;
-   s.add(k);
+   if(!alcanzables[claveCasilla(anclaMovimiento(mueve,q))]&&porCasilla.get(k)?.bando!==mueve.bando)s.add(k);
   }
   return s;
- },[moviendo,mueve,metaRuta,alcanzables,columnas,filas,mapa,porCasilla]);
+ },[moviendo,mueve,metaRuta?.x,metaRuta?.y,alcanzables,columnas,filas,mapa,porCasilla]);
  // Quien golpea embiste hacia el objetivo; se deduce del evento confirmado, sin reglas nuevas.
  const atacante=evento?.desde&&evento.hasta&&!evento.movimientos?.length&&(evento.desde.x!==evento.hasta.x||evento.desde.y!==evento.hasta.y)&&cambios.some(c=>c.delta<0)?porCasilla.get(`${evento.desde.x},${evento.desde.y}`):undefined;
  const enfocadaBruta=(cursor&&porCasilla.get(`${cursor.x},${cursor.y}`))||fichaObjetivo||fichas.find(f=>f.id===actual);
@@ -209,16 +243,28 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   if(f&&!penumbra.has(k))return false;
   if(celdasVisibles?.has(k)&&!penumbra.has(k))return false;
   const alcance=habilidad?.tablero?.alcance??1;
-  return casillasHuella(origen,origen.posicion).some(q=>Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y))<=alcance);
+  const b=bloqueDe(origen,origen.posicion,p);
+  return Math.max(Math.abs(b.x),Math.abs(b.y))<=alcance;
  };
  const gasto={ph:habilidad?.coste_ph,fatiga:habilidad?.coste_fatiga};
  const ejecutarSi=(clave:string,accion:()=>void)=>{if(segundoClic&&pendiente!==clave){setPendiente(clave);return;}setPendiente(null);accion();};
  const bajoCursor=cursor?porCasilla.get(`${cursor.x},${cursor.y}`):undefined;
  // Previsualización de lo que hará el clic sobre la casilla o la ficha bajo el cursor (o la pendiente en móvil).
  const vista:Previsualizacion|null=useMemo(()=>{
-  if(moviendo){const meta=metaRuta;if(!meta)return null;const k=`${meta.x},${meta.y}`;return {titulo:`Mover ${alcanzables[k]} casillas`,lineas:['Conservas tu acción.',...(amenaza.size?['Rojo: casillas que quedarían a tu alcance cuerpo a cuerpo.']:[])],pista:segundoClic?(pendiente==='mov:'+k?'Toca otra vez para moverte.':'Toca para ver la ruta; otra vez para moverte.'):'Clic para moverte.'};}
+  if(moviendo){
+   if(!metaRuta)return null;
+   const k=claveCasilla(metaRuta),coste=alcanzables[k],pasos=ruta.length-1;
+   const titulo=pasos>0?`Mover ${pasos} ${pasos===1?'paso':'pasos'}`:'Mover';
+   const lineas=[
+    ...(coste!==pasos?[`Consume ${coste} ${coste===1?'punto':'puntos'} de movimiento.`]:[]),
+    ...(pasoGrande?[`Cada paso usa tu huella de ${tamanoPaso.ancho} × ${tamanoPaso.alto}.`]:[]),
+    'Conservas tu acción.',...(amenaza.size?['Rojo: casillas que quedarían a tu alcance cuerpo a cuerpo.']:[]),
+   ];
+   return {titulo,lineas,pista:segundoClic?(pendiente==='mov:'+k?'Toca otra vez para moverte.':'Toca para ver la ruta; otra vez para moverte.'):'Clic para moverte.'};
+  }
   if(!habilidad||!origen||!onEjecutar)return null;
-  if(t&&habilidad.efecto==='desplazamiento')return {titulo:habilidad.nombre,lineas:[`Hasta ${t.alcance} casillas sin gastar movimiento.`],pista:'Elige una casilla libre resaltada.'};
+  if(t&&portal)return {titulo:habilidad.nombre,lineas:[`Hasta ${t.alcance} ${t.alcance===1?'casilla':'casillas'}`],pista:'Elige un bloque libre resaltado.'};
+  if(t&&desplazamiento)return {titulo:habilidad.nombre,lineas:[`Hasta ${t.alcance} ${t.alcance===1?'paso':'pasos'} sin gastar movimiento.`],pista:'Elige una casilla libre resaltada.'};
   if(t){if((t.origen_area==='lanzador'&&!apuntaPatron)||!punto)return null;const sobre=apuntaPatron?undefined:porCasilla.get(`${punto.x},${punto.y}`);return previsualizar({accion:habilidad.nombre,efecto:habilidad,victimas:victimas.map(f=>visible(f).nombre),casillas:area.length,capa:sobre?capas.get(sobre.id):undefined,coste:gasto,segundoClic,pendiente:pendiente==='cel:'+`${punto.x},${punto.y}`});}
   const f=bajoCursor||(pendiente?.startsWith('obj:')?fichas.find(x=>'obj:'+x.id===pendiente):undefined);
   if(!f||f.id===origen.id||esAccionPropia(habilidad.id||'',habilidad))return null;
@@ -226,20 +272,22 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   const base=previsualizar({accion:habilidad.nombre,efecto:habilidad,objetivo:visible(f),capa:capas.get(f.id),coste:gasto,segundoClic,pendiente:pendiente==='obj:'+f.id});
   const ojo=habilidad.efecto==='dano'?lineaOcular(ocular,f,origen.posicion):null;
   return ojo?{...base,lineas:[...base.lineas,ojo]}:base;
- },[ocular,moviendo,metaRuta?.x,metaRuta?.y,alcanzables,amenaza,habilidad,origen,onEjecutar,t,apuntaPatron,punto?.x,punto?.y,victimas,area,capas,segundoClic,pendiente,bajoCursor,fichas,gasto.ph,gasto.fatiga,perspectiva,vidaPropia]);
+ },[ocular,moviendo,metaRuta?.x,metaRuta?.y,alcanzables,amenaza,ruta.length,habilidad,origen,onEjecutar,t,apuntaPatron,desplazamiento,portal,pasoGrande,tamanoPaso.ancho,tamanoPaso.alto,punto?.x,punto?.y,victimas,area,capas,segundoClic,pendiente,bajoCursor,fichas,gasto.ph,gasto.fatiga,perspectiva,vidaPropia]);
  function pulsar(p:Posicion,f?:FichaTablero){
-  const k=`${p.x},${p.y}`,disponible=moviendo&&!!alcanzables[k];
+  const k=claveCasilla(p);
   if(moviendo){
-   if(!disponible||ocupado||(f&&f.id!==mueve?.id)){if(f)onObjetivo(f.id);return;}
-   setDestino(p);ejecutarSi('mov:'+k,()=>{onMover(p);setDestino(null);});return;
+   const meta=mueve&&anclaMovimiento(mueve,p),clave=meta&&claveCasilla(meta);
+   if(!meta||!clave||!alcanzables[clave]||ocupado||celdasVisibles&&!celdasVisibles.has(clave)||(f&&enPisoVista(f)&&f.id!==mueve?.id)){if(f)onObjetivo(f.id);return;}
+   setDestino(meta);ejecutarSi('mov:'+clave,()=>{onMover(meta);setDestino(null);});return;
   }
   if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(p));return;}
   if(t){
-   if((celdasVisibles&&!celdasVisibles.has(k))||!blancas.has(k)||!puedeApuntar)return;
-   const id=apuntaPatron?undefined:f?.id;
+   const seleccionado=desplazamiento&&origen?anclaMovimiento(origen,p):p;
+   if((celdasVisibles&&(!celdasVisibles.has(k)||!celdasVisibles.has(claveCasilla(seleccionado))))||!blancas.has(k)||!puedeApuntar)return;
+   const id=apuntaPatron||desplazamiento||portal?undefined:f?.id;
    if(apuntaPatron)setHover(p);
-   onApuntar?.(conPiso(p),id);
-   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&!alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok))))ejecutarSi('cel:'+k,()=>onEjecutar!({centro:conPiso(p),objetivo:id}));
+   onApuntar?.(conPiso(seleccionado),id);
+   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&!alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok))))ejecutarSi('cel:'+claveCasilla(seleccionado),()=>onEjecutar!({centro:conPiso(seleccionado),objetivo:id}));
    return;
   }
   if(!f)return;
@@ -253,7 +301,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!editable(e.target)){setPendiente(null);setDestino(null);}};
   window.addEventListener?.('keydown',tecla);return()=>window.removeEventListener?.('keydown',tecla);
  },[pendiente]);
- const ayuda=moviendo?(segundoClic?'Toca una casilla azul para ver la ruta; otra vez para moverte.':'Pasa el cursor para ver la ruta y haz clic para moverte.'):patron?(apuntaPatron?(segundoClic?'Toca para orientar el patrón; otra vez para lanzar.':'Mueve el cursor para orientar el dibujo y haz clic para golpear las casillas marcadas.'):'Patrón fijo: se dibuja desde tu ficha. Ejecútalo desde la barra.'):t?.origen_area==='lanzador'?`Rugido: nace de ${origen?.nombre||'tu personaje'} y afecta alrededor. Ejecútalo desde la barra.`:t?`Alcance blanco: ${t.alcance} casillas desde ${origen?.nombre||'el personaje'}. ${onEjecutar?(segundoClic?'Toca para apuntar; otra vez para lanzar.':'Clic para lanzar.'):''}`:habilidad&&onEjecutar?(segundoClic?`${habilidad.nombre}: toca un objetivo para previsualizar; otra vez para ejecutar.`:`${habilidad.nombre}: clic sobre un objetivo para ejecutar.`):'Elige una acción o inspecciona una ficha del mapa.';
+ const ayuda=moviendo?(segundoClic?'Toca una casilla azul para ver la ruta; otra vez para moverte.':'Pasa el cursor para ver la ruta y haz clic para moverte.'):patron?(apuntaPatron?(segundoClic?'Toca para orientar el patrón; otra vez para lanzar.':'Mueve el cursor para orientar el dibujo y haz clic para golpear las casillas marcadas.'):'Patrón fijo: se dibuja desde tu ficha. Ejecútalo desde la barra.'):t?.origen_area==='lanzador'?`Rugido: nace de ${origen?.nombre||'tu personaje'} y afecta alrededor. Ejecútalo desde la barra.`:t?`Alcance blanco: ${t.alcance} ${t.alcance===1?'casilla':'casillas'} desde ${origen?.nombre||'el personaje'}${tamanoLanzador.ancho*tamanoLanzador.alto>1?` (${tamanoLanzador.ancho} × ${tamanoLanzador.alto} por casilla)`:''}. ${onEjecutar?(segundoClic?'Toca para apuntar; otra vez para lanzar.':'Clic para lanzar.'):''}`:habilidad&&onEjecutar?(segundoClic?`${habilidad.nombre}: toca un objetivo para previsualizar; otra vez para ejecutar.`:`${habilidad.nombre}: clic sobre un objetivo para ejecutar.`):'Elige una acción o inspecciona una ficha del mapa.';
  return <section style={{'--herida':herida,'--cols':columnas,'--rows':filas,...estiloOcular(ocular)} as CSSProperties} className={`tactical-field campo area-${t?.color||'azul'}`} aria-label="Tablero de combate">
   {perspectiva&&<div className="tactical-danger-border" aria-hidden="true"/>}
   {golpePropio&&<span key={evento?.id} className="tactical-player-hit" aria-hidden="true"/>}
@@ -279,11 +327,11 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    {ocular&&turnoPropio&&ocular.visiones[0].apariencia.velo>0&&<div className="ocular-velo" aria-hidden="true"/>}
    <CapaNubes zonas={zonasVisibles} columnas={columnas} filas={filas}/>
    <CapaLuz luz={luz} columnas={columnas} filas={filas}/>
-   {casillas.map(p=>{const k=`${p.x},${p.y}`,f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&!!alcanzables[k],enRango=enVista&&blancas.has(k),enArea=enVista&&afectadas.has(k),elegida=!!destino&&destino.x===p.x&&destino.y===p.y,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+k:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
+   {casillas.map(p=>{const k=claveCasilla(p),anclaMov=moviendo&&mueve?anclaMovimiento(mueve,p):p,kMov=claveCasilla(anclaMov),f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&(!celdasVisibles||celdasVisibles.has(kMov))&&!!alcanzables[kMov],enRango=enVista&&blancas.has(k),enArea=enVista&&afectadas.has(k),elegida=!!destino&&claveCasilla(destino)===kMov,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+kMov:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
     const fichaVisible=f?visible(f):undefined;
     const caida=f&&estaCaida(f);
     const ciega=ciegaEn(p,f);
-    return <button type="button" key={k} data-casilla={k} disabled={!f&&!ciega&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${fichaVisible?.vida!==undefined?`, vida ${fichaVisible.vida}/${fichaVisible.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[k]} pasos`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${penumbra.has(k)?'luz-penumbra':''} ${ciega?'ataque-ciego':''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${caida?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(p);},450);}}
+    return <button type="button" key={k} data-casilla={k} disabled={!f&&!ciega&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${fichaVisible?.vida!==undefined?`, vida ${fichaVisible.vida}/${fichaVisible.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[kMov]} ${alcanzables[kMov]===1?'punto':'puntos'} de movimiento`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${penumbra.has(k)?'luz-penumbra':''} ${ciega?'ataque-ciego':''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${caida?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(anclaMov);},450);}}
      onPointerCancel={()=>{clearTimeout(presion.current.timer);presion.current.larga=false;}} onPointerUp={()=>clearTimeout(presion.current.timer)} onPointerLeave={()=>clearTimeout(presion.current.timer)} onContextMenu={e=>{if(presion.current.larga)e.preventDefault();}}
      onClick={()=>{if(presion.current.larga){presion.current.larga=false;return;}pulsar(p,f);}}>
     {f&&capa!=='suelo'&&<><span className="capa-sombra" aria-hidden="true"/>{ancla&&transiciones[f.id]&&<span key={transiciones[f.id]} className={`capa-transicion capa-transicion-${capa}`} aria-hidden="true"><i/><i/><i/></span>}</>}
@@ -295,10 +343,10 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
     {f&&ancla&&f.rumbo&&(niebla||onGirar)&&<span className="orientacion-ficha" aria-label={`Mira al ${NOMBRE_DIRECCION[f.rumbo]}`}><span aria-hidden="true" style={{transform:`rotate(${GIROS_MIRADA[f.rumbo]}deg)`}}>↑</span></span>}
     {f&&ancla&&!oculta&&<MarcasOculares objetivo={ocular?.objetivos[f.id]}/>}
     {f&&ancla?<FichaAnimada key={f.id} ficha={f} fichas={fichas} evento={evento} columnas={columnas} filas={filas} mapa={mapa}>{(()=>{const golpe=cambios.some(c=>c.id===f.id&&c.delta<0),cura=cambios.some(c=>c.id===f.id&&c.delta>0),embiste=atacante?.id===f.id,ref=embiste?evento?.hasta:evento?.desde,signo=embiste?1:-1,vida=`${Math.max(0,Math.min(100,100*(fichaVisible?.vida||0)/Math.max(1,fichaVisible?.max_vida||1)))}%`;
-     return <><span key={golpe||cura||embiste?evento?.id:'reposo'} className={`ficha-cuerpo ${golpe?'golpeada':''} ${cura?'curada':''} ${embiste?'embiste':''}`} style={{'--lx':ref?signo*Math.sign(ref.x-f.posicion.x):0,'--ly':ref?signo*Math.sign(ref.y-f.posicion.y):0} as React.CSSProperties}>{!caida&&<AuraTransformacion id={f.vfx?.aura} escala={f.vfx?.escala}/>}<RetratoCombate nombre={f.nombre} src={f.imagen_url} circular/></span><span className="tactical-token-name">{f.nombre}</span>{fichaVisible?.vida!==undefined&&<span className="tactical-health"><span className="estela" style={{width:vida}}/><span style={{width:vida}}/></span>}{!caida&&!!f.estados_detalle?.length&&<span className="ficha-estados" aria-hidden="true">{f.estados_detalle.slice(0,3).map(e=><span key={e.id} className={`estado-${e.categoria||'narrativo'}`}><IconoYugen id={e.icono} size={11}/></span>)}{f.estados_detalle.length>3&&<b>+{f.estados_detalle.length-3}</b>}</span>}</>;})()}{f.id===actual&&<span className="tactical-turn-marker">◆</span>}{!!f.estados?.length&&<span className="tactical-states" title={f.estados.join(', ')}>{f.estados.some(e=>e.includes('Derribado'))?'↘':`${f.estados.length} ✦`}</span>}{cambios.some(c=>c.id===f.id&&c.delta<0)&&<span key={evento?.id} className="tactical-hit-flash" aria-hidden="true"/>}<span className="tactical-token-danger" style={{opacity:intensidadHerida(fichaVisible?.vida,fichaVisible?.max_vida)}} aria-hidden="true"/></FichaAnimada>:disponible?<span className="tactical-move-step">{elegida?'✓':alcanzables[k]}</span>:esCentro?<Crosshair size={18}/>:f?null:<span className="tactical-coordinate">{mapa?.celdas[k]==='muro'?'■':mapa?.celdas[k]==='peligro'?'⚠':`${p.x+1}·${p.y+1}`}</span>}
+     return <><span key={golpe||cura||embiste?evento?.id:'reposo'} className={`ficha-cuerpo ${golpe?'golpeada':''} ${cura?'curada':''} ${embiste?'embiste':''}`} style={{'--lx':ref?signo*Math.sign(ref.x-f.posicion.x):0,'--ly':ref?signo*Math.sign(ref.y-f.posicion.y):0} as React.CSSProperties}>{!caida&&<AuraTransformacion id={f.vfx?.aura} escala={f.vfx?.escala}/>}<RetratoCombate nombre={f.nombre} src={f.imagen_url} circular/></span><span className="tactical-token-name">{f.nombre}</span>{fichaVisible?.vida!==undefined&&<span className="tactical-health"><span className="estela" style={{width:vida}}/><span style={{width:vida}}/></span>}{!caida&&!!f.estados_detalle?.length&&<span className="ficha-estados" aria-hidden="true">{f.estados_detalle.slice(0,3).map(e=><span key={e.id} className={`estado-${e.categoria||'narrativo'}`}><IconoYugen id={e.icono} size={11}/></span>)}{f.estados_detalle.length>3&&<b>+{f.estados_detalle.length-3}</b>}</span>}</>;})()}{f.id===actual&&<span className="tactical-turn-marker">◆</span>}{!!f.estados?.length&&<span className="tactical-states" title={f.estados.join(', ')}>{f.estados.some(e=>e.includes('Derribado'))?'↘':`${f.estados.length} ✦`}</span>}{cambios.some(c=>c.id===f.id&&c.delta<0)&&<span key={evento?.id} className="tactical-hit-flash" aria-hidden="true"/>}<span className="tactical-token-danger" style={{opacity:intensidadHerida(fichaVisible?.vida,fichaVisible?.max_vida)}} aria-hidden="true"/></FichaAnimada>:disponible?<span className="tactical-move-step">{elegida?'✓':alcanzables[kMov]}</span>:esCentro?<Crosshair size={18}/>:f?null:<span className="tactical-coordinate">{mapa?.celdas[k]==='muro'?'■':mapa?.celdas[k]==='peligro'?'⚠':`${p.x+1}·${p.y+1}`}</span>}
     </button>;
    })}
-  {ruta.length>1&&<svg className="campo-ruta" viewBox={`0 0 ${columnas*100} ${filas*100}`} preserveAspectRatio="none" aria-hidden="true"><polyline points={ruta.map(p=>`${p.x*100+50},${p.y*100+50}`).join(' ')}/>{(()=>{const a=ruta[ruta.length-2],b=ruta[ruta.length-1],g=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;return <polygon points="-4,-26 34,0 -4,26" transform={`translate(${b.x*100+50} ${b.y*100+50}) rotate(${g})`}/>;})()}</svg>}
+  {ruta.length>1&&<svg className="campo-ruta" viewBox={`0 0 ${columnas*100} ${filas*100}`} preserveAspectRatio="none" aria-hidden="true"><polyline points={ruta.map(p=>`${p.x*100+50*tamanoPaso.ancho},${p.y*100+50*tamanoPaso.alto}`).join(' ')}/>{(()=>{const a=ruta[ruta.length-2],b=ruta[ruta.length-1],g=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;return <polygon points="-4,-26 34,0 -4,26" transform={`translate(${b.x*100+50*tamanoPaso.ancho} ${b.y*100+50*tamanoPaso.alto}) rotate(${g})`}/>;})()}</svg>}
   <AnimacionesDelTablero evento={evento} eventos={eventosVisuales} tablero={tableroRef} columnas={columnas} filas={filas}/>
   </div></div>
   {vista&&<div className={`campo-preview ${vista.bloqueo?'is-bloqueada':''}`} role="status" aria-live="polite"><strong>{vista.titulo}</strong>{vista.lineas.map((l,i)=><span key={i}>{l}</span>)}{vista.bloqueo&&<em>{vista.bloqueo}</em>}<small>{vista.pista}</small></div>}
