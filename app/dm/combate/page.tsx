@@ -284,7 +284,7 @@ export default function CampoCombate() {
   const [vitales, setVitales] = useState<Record<string, number>>({});
   const [resumen, setResumen] = useState("");
   const [forzar, setForzar] = useState(false);
-  const [potenciando,setPotenciando]=useState<{encuentro:string;orden:OrdenAccionGM;tecnica:ReturnType<typeof acciones>[number]}|null>(null);
+  const [potenciando,setPotenciando]=useState<{encuentro:string;version:number;orden:OrdenAccionGM;tecnica:ReturnType<typeof acciones>[number]}|null>(null);
   /** Legendaria fuera de turno: el actor temporal y la acción que el GM eligió (el objetivo sale de `destino`). */
   const [legendaria, setLegendaria] = useState<{actor:string;accion:string}|null>(null);
   const [legendariaObjetivo, setLegendariaObjetivo] = useState("");
@@ -402,7 +402,7 @@ export default function CampoCombate() {
     const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo),orden.centro);
     if(bloqueo){setError(bloqueo);return;}
     if(!actor.rafaga&&tecnica?.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
-      setPotenciando({encuentro:id,orden:{...orden,centro:requiereFichaApuntada(efecto)?undefined:orden.centro},tecnica});return;
+      setPotenciando({encuentro:id,version,orden,tecnica});return;
     }
     await aplicarAccion(actor,tecnica,orden);
   }
@@ -1037,7 +1037,9 @@ export default function CampoCombate() {
         onCancelar={()=>setPotenciando(null)} onConfirmar={elecciones=>{
           if(bloqueoPotenciado||!actorPotenciado||!accionPotenciada)return;
           setPotenciando(null);
-          void aplicarAccion(actorPotenciado,accionPotenciada,potenciacion.orden,elecciones);
+          const orden=potenciacion.orden;
+          const centro=potenciacion.version!==version&&requiereFichaApuntada(accionPotenciada.efecto)?undefined:orden.centro;
+          void aplicarAccion(actorPotenciado,accionPotenciada,{...orden,centro},elecciones);
         }}/>}
       {oferta&&(decideGM
        ?<MenuReaccion oferta={oferta} ocupado={ocupado||segura.pendiente} onDecidir={si=>void ejecutar(()=>guardar(responderReaccion(c,oferta.defensor,si)))}/>

@@ -195,3 +195,15 @@ test('una ficha 4×4 previsualiza el ataque completo y permite mover desde cualq
  celda(3,7).props.onClick();
  assert.equal(JSON.stringify(movidos),JSON.stringify([{x:0,y:4}]));
 });
+
+test('un ataque de ficha grande permite apuntar a una celda vacía si el bloque tiene un objetivo',()=>{
+ const h=tablero(),hechas=[];
+ const a={...ficha('a',0),posicion:{x:0,y:0},huella:{ancho:4,alto:4}};
+ const b={...ficha('b',7),posicion:{x:7,y:3}};
+ const p={...base(),fichas:[a,b],habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}},onEjecutar:s=>hechas.push(s),puedeEjecutar:true};
+ const celda=nodos(h.render(p)).find(n=>n.props?.['data-casilla']==='6,2');
+ assert.match(celda.props['aria-label'],/apunta a b/);
+ assert.equal(celda.props.disabled,false);
+ celda.props.onClick();
+ assert.equal(JSON.stringify(hechas),JSON.stringify([{centro:{x:6,y:2},objetivo:'b'}]));
+});
