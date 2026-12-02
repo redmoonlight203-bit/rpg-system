@@ -29,7 +29,7 @@ export function previsualizar(a:Accion,elecciones:EleccionPotenciador[]){
  return {formula:describirPotenciado(a.efecto.nombre||a.nombre,r.efecto,r.coste),componentes:r.efecto.componentes||[],coste:r.coste};
 }
 
-export default function MenuPotenciador({accion,ocupado=false,onConfirmar,onCancelar}:{accion:Accion;ocupado?:boolean;onConfirmar:(e:EleccionPotenciador[])=>void;onCancelar:()=>void}){
+export default function MenuPotenciador({accion,ocupado=false,bloqueo,onConfirmar,onCancelar}:{accion:Accion;ocupado?:boolean;bloqueo?:string;onConfirmar:(e:EleccionPotenciador[])=>void;onCancelar:()=>void}){
  const opciones=useMemo(()=>accion.potenciadores||[],[accion.potenciadores]);
  const [activos,setActivos]=useState<Record<string,number>>({});
  const carta=useRef<HTMLElement>(null),confirmar=useRef<HTMLButtonElement>(null);
@@ -37,7 +37,8 @@ export default function MenuPotenciador({accion,ocupado=false,onConfirmar,onCanc
  const elecciones=useMemo(()=>opciones.filter(o=>`${o.rasgo}:${o.potenciador}` in activos).map(o=>({rasgo:o.rasgo,potenciador:o.potenciador,unidades:o.recurso?activos[`${o.rasgo}:${o.potenciador}`]:undefined})),[activos,opciones]);
  let vista:ReturnType<typeof previsualizar>|null=null,error="";
  try{vista=previsualizar(accion,elecciones);}catch(e){error=e instanceof Error?e.message:"Combinación no válida.";}
- const saldoInsuficiente=elecciones.some(el=>{const o=opciones.find(x=>x.rasgo===el.rasgo&&x.potenciador===el.potenciador);return !!o?.recurso&&(el.unidades||0)>o.recurso.saldo;});
+ const opcionPerdida=Object.keys(activos).length>elecciones.length;
+ const saldoInsuficiente=vista?.coste.recursos.some(g=>g.cantidad>(opciones.find(o=>o.recurso?.id===g.id)?.recurso?.saldo??0))||false;
  const alternar=(o:PotenciadorDisponible)=>{const k=`${o.rasgo}:${o.potenciador}`;setActivos(v=>{const n={...v};if(k in n)delete n[k];else{for(const x of opciones)if(x.rasgo===o.rasgo)delete n[`${x.rasgo}:${x.potenciador}`];n[k]=o.recurso?Math.min(o.recurso.max,Math.max(o.recurso.min,Math.min(2,o.recurso.saldo)||o.recurso.min)):1;}return n;});};
  return <div className="mp-velo" onKeyDown={e=>{if(e.key==="Escape"&&!ocupado){e.preventDefault();onCancelar();return;}atraparFoco(e,carta.current);}}>
   <section ref={carta} className="mp-carta" role="dialog" aria-modal="true" aria-labelledby="mp-titulo">
@@ -60,11 +61,13 @@ export default function MenuPotenciador({accion,ocupado=false,onConfirmar,onCanc
      <ul className="mp-componentes">{vista.componentes.map(c=><li key={c.id} data-elemento={c.elemento}><b>{c.cantidad}d{c.caras}</b> {NOMBRE[c.elemento]||c.elemento}<small>{EFECTO_ELEMENTAL[c.elemento]}</small></li>)}</ul>
     </>}
     {error&&<p role="alert" className="mp-error">{error}</p>}
-    {saldoInsuficiente&&<p role="alert" className="mp-error">No tienes recurso suficiente.</p>}
+    {saldoInsuficiente&&<p role="alert" className="mp-error">Ya no tienes suficientes cargas para esta selección.</p>}
+    {opcionPerdida&&<p role="alert" className="mp-error">Cambió la lista de potenciadores. Cancela para volver a elegir, o lanza sin potenciar.</p>}
+    {bloqueo&&<p role="alert" className="mp-error">{bloqueo}</p>}
    </div>
    <div className="mp-acciones">
-    <button type="button" className="mp-boton mp-boton--no" disabled={ocupado} onClick={()=>onConfirmar([])}>Sin potenciar</button>
-    <button ref={confirmar} type="button" className="mp-boton mp-boton--si" disabled={ocupado||!!error||saldoInsuficiente} onClick={()=>onConfirmar(elecciones)}>{elecciones.length?"Lanzar potenciada":"Lanzar"}</button>
+    <button type="button" className="mp-boton mp-boton--no" disabled={ocupado||!!bloqueo} onClick={()=>onConfirmar([])}>Sin potenciar</button>
+    <button ref={confirmar} type="button" className="mp-boton mp-boton--si" disabled={ocupado||!!bloqueo||!!error||saldoInsuficiente||opcionPerdida} onClick={()=>onConfirmar(elecciones)}>{elecciones.length?"Lanzar potenciada":"Lanzar"}</button>
    </div>
   </section>
  </div>;

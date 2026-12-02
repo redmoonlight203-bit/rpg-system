@@ -192,13 +192,18 @@ test('la ficha completa de Cuatro ensaya sus fases y sus dos invocaciones en la 
  const doll=()=>de(c,'doll');
  assert.equal(doll().configuracion.imagen_url,b.imagen);
  assert.equal(ts.progresoCreaciones(doll())[0].nivel,10);
- assert.match(ts.accionesInvocacion(c,doll()).find(a=>a.id===`invocar:${clonId}`).bloqueada,/fase superior/);
+ assert.deepEqual([...ts.accionesInvocacion(c,doll())],[]);
+ assert.deepEqual([...ts.fuentesInvocacion(doll())],[]);
  for(const etapa of ['despertado','cristalizado','marchitado']){
   if(etapa!=='despertado')c=A.turno(c,dado);
   const accion=ts.acciones(doll()).find(a=>a.forma_destino===etapa);
   assert.ok(accion,etapa);
   c=A.usar(c,accion.id,'doll',dado);
-  if(etapa==='cristalizado')assert.equal(ts.accionesInvocacion(c,doll()).find(a=>a.id===`invocar:${clonId}`).bloqueada,undefined);
+  if(etapa==='despertado')assert.deepEqual([...ts.accionesInvocacion(c,doll())],[]);
+  if(etapa==='cristalizado'){
+   assert.ok(ts.accionesInvocacion(c,doll()).some(a=>a.id===`invocar:${clonId}`&&!a.bloqueada));
+   assert.ok(!ts.fuentesInvocacion(doll()).some(h=>h.id==='cerbero'));
+  }
  }
  assert.equal(ts.accionesInvocacion(c,doll()).find(a=>a.id==='invocar:cerbero').bloqueada,undefined);
  assert.equal(doll().configuracion.progresion.avance.rei.ganados,undefined);

@@ -26,7 +26,7 @@ import './niebla-combate.css';
 import {CapaLuz,type VistaLuz} from './CapaLuz';
 import {describirEfecto,describirRegla} from '../lib/descripciones';
 import {HudOcular,MarcasOculares,PanelOcular,casillasDebiles,estiloOcular,lineaOcular} from './CapaOcular';
-import {grupoBarra,alcanceVisibleEntreFichas,alcanceDesdeFicha,areaDesdeFicha,amenazaCuerpoACuerpo,planearAtaqueDeArea,areaAtaqueMovil, type VistaOcular, type MapaCombate,objetivoDelArea, type Accion, type PresupuestoAcciones, presupuestoEstimado, accionUsableAhora, type Posicion, type EventoVisual, type CambioVida} from '../lib/combate';
+import {grupoBarra,alcanceVisibleEntreFichas,alcanceDesdeFicha,areaDesdeFicha,amenazaCuerpoACuerpo,planearAtaqueDeArea,areaAtaqueMovil,ataqueEnVuelo,BONO_DANO_PICADO,bloqueoPisosAccion,bloqueoAreaApuntada,bloqueoObjetivoApuntado,requiereFichaApuntada,bloqueoAccion,type VistaOcular,type MapaCombate,objetivoDelArea,type Accion,type PresupuestoAcciones,presupuestoEstimado,type Posicion,type EventoVisual,type CambioVida} from '../lib/combate';
 import type {Efecto} from '../lib/creacion';
 import type {TiradaVisual} from './AnimacionDados';
 import {BarraVital} from './ui/Juego';
@@ -57,11 +57,11 @@ const editable=(t:EventTarget|null)=>typeof HTMLElement!=='undefined'&&t instanc
 export type FichaTablero={vfx?:AnimacionEtapa;id:string;nombre:string;bando:string;vida?:number;max_vida?:number;caido?:boolean;imagen_url?:string;estados?:string[];
  /** Capa calculada por el motor y estados con icono (las fichas antiguas solo traen nombres). */
  capa?:Capa;estados_detalle?:EstadoBarra[];posicion:Posicion;huella?:Huella;huella_reserva?:Huella;rumbo?:DireccionOcular};
-export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,vidaPropia,onEjecutar,puedeEjecutar=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[],luz,onAtaqueCiego}:{luz?:VistaLuz|null;
+export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,moviendo,alcanzables={},ocupado,onObjetivo,onMover,habilidad,lanzador,centro,onApuntar,puedeApuntar=false,evento,eventosVisuales,mapa,perspectiva,vidaPropia,onEjecutar,puedeEjecutar=false,bloqueoHabilidad,bloqueosObjetivo,seleccionaCasillas=false,ocular,turnoPropio=false,reflejado=false,niebla,rumbo,onGirar,zonas=[],luz,onAtaqueCiego}:{luz?:VistaLuz|null;
   /** Con iluminación: atacar una casilla que no se distingue (oscura o en penumbra) con la acción elegida. */
   onAtaqueCiego?:(p:Posicion)=>void;zonas?:ZonaTablero[];niebla?:CampoVisual;rumbo?:DireccionOcular;onGirar?:(direccion:DireccionOcular)=>void;reflejado?:boolean;ocular?:VistaOcular|null;turnoPropio?:boolean;fichas:FichaTablero[];columnas?:number;filas?:number;actual?:string|null;objetivo:string;moviendo:boolean;alcanzables?:Record<string,number>;ocupado:boolean;onObjetivo:(id:string)=>void;onMover:(p:Posicion)=>void;habilidad?:Efecto;lanzador?:string;centro?:Posicion|null;onApuntar?:(p:Posicion,id?:string)=>void;puedeApuntar?:boolean;evento?:EventoVisual;eventosVisuales?:readonly EventoVisual[];mapa?:MapaCombate;perspectiva?:string;vidaPropia?:readonly string[];
   /** Si existe, un clic sobre un objetivo válido ejecuta la acción (con «segundo clic» activo, el primero solo previsualiza). */
-  onEjecutar?:(sel:{objetivo?:string;centro?:Posicion})=>void;puedeEjecutar?:boolean}){
+  onEjecutar?:(sel:{objetivo?:string;centro?:Posicion})=>void;puedeEjecutar?:boolean;bloqueoHabilidad?:string;bloqueosObjetivo?:Record<string,string>;seleccionaCasillas?:boolean}){
  const celdasVisibles=useMemo(()=>niebla?new Set(niebla.casillas):null,[niebla]);
  const subsueloVisible=useMemo(()=>new Set(niebla?.subsuelo||[]),[niebla]);
  const penumbra=useMemo(()=>new Set(niebla?.penumbra||[]),[niebla]);
@@ -108,7 +108,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const pisoVista:Capa=elegido&&elegido.turno===actual?elegido.piso:pisoTurno==='plano'?'suelo':pisoTurno;
  const setPisoVista=(piso:Capa)=>setElegido({turno:actual,piso});
  const enPisoVista=(f:FichaTablero)=>!conPisos||(capaFicha(f)==='plano'?'suelo':capaFicha(f))===pisoVista;
- const conPiso=(p:Posicion):Posicion=>conPisos&&pisoVista!=='suelo'?{...p,capa:pisoVista} as Posicion:p;
+ const conPiso=(p:Posicion,capa=pisoVista):Posicion=>conPisos?{...p,capa}:p;
  const [cambios,setCambios]=useState<CambioVida[]>([]);
  useEffect(()=>{
   if(!evento?.id||!evento.creado_en||Date.now()-(evento.recibido_en||evento.creado_en)>10000){setCambios([]);return;}
@@ -123,9 +123,18 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  useEffect(()=>{const v=habilidad?.vfx;precargarVFX([v?.lanzamiento,v?.recorrido,v?.impacto,...(habilidad?.transformacion?.etapas.flatMap(e=>[e.vfx?.entrada,e.vfx?.aura])||[])]);},[habilidad?.id,habilidad?.vfx,habilidad?.transformacion]);
  const origen=fichas.find(f=>f.id===lanzador),t=!moviendo?habilidad?.tablero:undefined;
  const patron=patronDelLanzador(t),apuntaPatron=patron&&t?.patron?.orientacion==='apuntar';
+ const capaOrigen=origen?capaFicha(origen):'suelo',mapaOrigen=mapaDeCapa(mapa,capaOrigen);
+ const individual=!!t&&!seleccionaCasillas&&requiereFichaApuntada(habilidad);
+ const motivoFicha=(f:FichaTablero)=>{
+  if(!habilidad||!origen)return;
+  if(estaCaida(f)&&habilidad.efecto!=='curacion')return 'El objetivo está fuera de combate.';
+  return bloqueosObjetivo?.[f.id]||bloqueoObjetivoApuntado(habilidad,{...origen,capa:capaOrigen},{...f,capa:capaFicha(f)},mapa);
+ };
+ const fichaValida=(f:FichaTablero)=>!!origen&&(!celdasVisibles||casillasHuella(f,f.posicion).some(p=>celdasVisibles.has(claveCasilla(p))))&&!motivoFicha(f);
+ const motivoAreaEn=(p:Posicion)=>habilidad&&origen?bloqueoAreaApuntada(habilidad,{...origen,capa:capaOrigen},fichas.map(f=>({...f,capa:capaFicha(f)})),p,{columnas,filas},mapa,bloqueosObjetivo,reflejado):undefined;
+ const motivoArea=conPisos&&habilidad&&t&&t.origen_area!=='lanzador'?bloqueoPisosAccion(capaOrigen,pisoVista,habilidad):undefined;
  const portal=!!habilidad?.portal,desplazamiento=habilidad?.efecto==='desplazamiento'&&!portal;
  const tamanoLanzador=huellaDe(origen??{});
- const mapaOrigen=origen?mapaDeCapa(mapa,capaFicha(origen)):mapa,mapaArea=mapaDeCapa(mapa,pisoVista);
  const alcanceMovil=t?.origen_area==='aterrizaje'||t?.origen_area==='recorrido';
  const blancas=useMemo(()=>{
   if(!origen||!t)return new Set<string>();
@@ -147,8 +156,17 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   return new Set(alcanceDesdeFicha(origen,origen.posicion,t,dim)
    .filter(p=>(!portal||libre(p))&&alcanceVisibleEntreFichas(origen,origen.posicion,{},p,t.alcance,mapaOrigen)).map(claveCasilla));
  },[t,origen,fichas,columnas,filas,mapa,mapaOrigen,patron,apuntaPatron,desplazamiento,portal]);
+ // Una ficha grande apunta por bloques. También se puede elegir una celda libre de un bloque con un objetivo válido.
+ const objetivosPorBloque=new Map<string,FichaTablero>();
+ if(individual&&origen&&tamanoLanzador.ancho*tamanoLanzador.alto>1){
+  for(const f of fichas.filter(f=>enPisoVista(f)&&fichaValida(f)))for(const p of casillasHuella(f,f.posicion)){
+   if(blancas.has(claveCasilla(p)))objetivosPorBloque.set(claveCasilla(bloqueDe(origen,origen.posicion,p)),f);
+  }
+ }
+ const objetivoEnCelda=(p:Posicion,f?:FichaTablero)=>f||(origen&&objetivosPorBloque.get(claveCasilla(bloqueDe(origen,origen.posicion,p))));
  const anclaPatron=origen?.posicion;
- const punto=apuntaPatron?direccionVistaPatron(anclaPatron,hover,centro):t?.origen_area==='lanzador'?origen?.posicion:centro||hover;
+ const punto:Posicion|null|undefined=apuntaPatron?direccionVistaPatron(anclaPatron,hover,centro):t?.origen_area==='lanzador'?origen?.posicion:centro||hover;
+ const capaArea=punto?.capa??(t?.origen_area==='lanzador'?capaOrigen:pisoVista),mapaArea=mapaDeCapa(mapa,capaArea);
  const planArea=useMemo(()=>{
   if(!origen||!punto||!alcanceMovil||!t?.movimiento_lanzador)return undefined;
   try{
@@ -166,9 +184,9 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  const afectadas=useMemo(()=>new Set(area.map(claveCasilla)),[area]);
  const victimas=useMemo(()=>origen&&t?fichas.filter(f=>{
   const posicion=f.id===origen.id&&planArea?planArea.destino:f.posicion;
-  return (!conPisos||enPisoVista(f))&&!estaCaida(f)&&casillasHuella(f,posicion).some(p=>afectadas.has(claveCasilla(p)))
-   &&objetivoDelArea(origen,f,habilidad!)&&(!patron||alcanzaCapa(habilidad,capaFicha(f)).ok);
- }):[],[fichas,origen,t,afectadas,habilidad,patron,conPisos,pisoVista,planArea]);
+  return (!conPisos||capaFicha(f)===capaArea)&&(!estaCaida(f)||habilidad?.efecto==='curacion')&&casillasHuella(f,posicion).some(p=>afectadas.has(claveCasilla(p)))
+   &&objetivoDelArea(origen,f,habilidad!)&&alcanzaCapa(habilidad,capaFicha(f)).ok;
+ }):[],[fichas,origen,t,afectadas,habilidad,conPisos,capaArea,planArea]);
  const pixelArt=tieneClipsVFX(evento?.vfx);
  const fichaObjetivo=fichas.find(f=>f.id===objetivo);
  // Con pisos apilados, en cada casilla manda la ficha del piso que se está mirando.
@@ -238,7 +256,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  // Ataque a ciegas: acciones de un objetivo contra casillas oscuras o en penumbra dentro de su alcance.
  const individualCiega=!!habilidad&&!moviendo&&habilidad.efecto==='dano'&&(!habilidad.tablero||habilidad.tablero.forma==='individual')&&!patron;
  const ciegaEn=(p:Posicion,f?:FichaTablero)=>{
-  if(!onAtaqueCiego||!individualCiega||!origen||ocupado||!puedeEjecutar)return false;
+  if(!onAtaqueCiego||!individualCiega||!origen||ocupado||!puedeEjecutar||motivoArea)return false;
   const k=`${p.x},${p.y}`;
   if(f&&!penumbra.has(k))return false;
   if(celdasVisibles?.has(k)&&!penumbra.has(k))return false;
@@ -247,6 +265,8 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   return Math.max(Math.abs(b.x),Math.abs(b.y))<=alcance;
  };
  const gasto={ph:habilidad?.coste_ph,fatiga:habilidad?.coste_fatiga};
+ const vuelo=ataqueEnVuelo(capaOrigen,habilidad);
+ const notaVuelo=vuelo==='picado'?`Picado: +${BONO_DANO_PICADO} de daño y aterrizas al resolver el ataque.`:vuelo==='distancia'&&!habilidad?.salvacion?'Ventaja para impactar desde el aire. Sigues en vuelo.':undefined;
  const ejecutarSi=(clave:string,accion:()=>void)=>{if(segundoClic&&pendiente!==clave){setPendiente(clave);return;}setPendiente(null);accion();};
  const bajoCursor=cursor?porCasilla.get(`${cursor.x},${cursor.y}`):undefined;
  // Previsualización de lo que hará el clic sobre la casilla o la ficha bajo el cursor (o la pendiente en móvil).
@@ -265,14 +285,23 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   if(!habilidad||!origen||!onEjecutar)return null;
   if(t&&portal)return {titulo:habilidad.nombre,lineas:[`Hasta ${t.alcance} ${t.alcance===1?'casilla':'casillas'}`],pista:'Elige un bloque libre resaltado.'};
   if(t&&desplazamiento)return {titulo:habilidad.nombre,lineas:[`Hasta ${t.alcance} ${t.alcance===1?'paso':'pasos'} sin gastar movimiento.`],pista:'Elige una casilla libre resaltada.'};
-  if(t){if((t.origen_area==='lanzador'&&!apuntaPatron)||!punto)return null;const sobre=apuntaPatron?undefined:porCasilla.get(`${punto.x},${punto.y}`);return previsualizar({accion:habilidad.nombre,efecto:habilidad,victimas:victimas.map(f=>visible(f).nombre),casillas:area.length,capa:sobre?capas.get(sobre.id):undefined,coste:gasto,segundoClic,pendiente:pendiente==='cel:'+`${punto.x},${punto.y}`});}
+  if(t){
+   const sobre=individual&&cursor?objetivoEnCelda(cursor,bajoCursor):punto&&!apuntaPatron?porCasilla.get(claveCasilla(punto)):undefined;
+   if((t.origen_area==='lanzador'&&!apuntaPatron)||!punto&&!(individual&&sobre))return null;
+   const bloqueo=bloqueoHabilidad||(individual&&sobre?motivoFicha(sobre):motivoArea)
+    ||(individual&&!sobre?'Elige una ficha para esta técnica.':!individual&&punto?motivoAreaEn(conPiso(punto,punto.capa??pisoVista)):undefined);
+   const p=sobre&&individual?cursor||sobre.posicion:punto;
+   const base=previsualizar({accion:habilidad.nombre,efecto:habilidad,objetivo:individual&&sobre?visible(sobre):undefined,victimas:punto?victimas.map(f=>visible(f).nombre):undefined,casillas:area.length,capa:sobre?capas.get(sobre.id):undefined,coste:gasto,segundoClic,pendiente:!!p&&pendiente==='cel:'+`${p.x},${p.y}`});
+   return {...base,bloqueo:bloqueo||base.bloqueo,pista:bloqueo?'No se puede ejecutar.':base.pista,lineas:notaVuelo?[...base.lineas,notaVuelo]:base.lineas};
+  }
   const f=bajoCursor||(pendiente?.startsWith('obj:')?fichas.find(x=>'obj:'+x.id===pendiente):undefined);
   if(!f||f.id===origen.id||esAccionPropia(habilidad.id||'',habilidad))return null;
   if(!objetivoValido(habilidad,origen,f))return {titulo:habilidad.nombre,lineas:[`${visible(f).nombre} no es un objetivo para esta acción.`],pista:'Clic para seleccionar.'};
   const base=previsualizar({accion:habilidad.nombre,efecto:habilidad,objetivo:visible(f),capa:capas.get(f.id),coste:gasto,segundoClic,pendiente:pendiente==='obj:'+f.id});
   const ojo=habilidad.efecto==='dano'?lineaOcular(ocular,f,origen.posicion):null;
-  return ojo?{...base,lineas:[...base.lineas,ojo]}:base;
- },[ocular,moviendo,metaRuta?.x,metaRuta?.y,alcanzables,amenaza,ruta.length,habilidad,origen,onEjecutar,t,apuntaPatron,desplazamiento,portal,pasoGrande,tamanoPaso.ancho,tamanoPaso.alto,punto?.x,punto?.y,victimas,area,capas,segundoClic,pendiente,bajoCursor,fichas,gasto.ph,gasto.fatiga,perspectiva,vidaPropia]);
+  const bloqueo=bloqueoHabilidad||motivoFicha(f)||base.bloqueo;
+  return {...base,bloqueo,pista:bloqueo?'No se puede ejecutar.':base.pista,lineas:[...base.lineas,...[ojo,notaVuelo].filter((x):x is string=>!!x)]};
+ },[ocular,moviendo,metaRuta?.x,metaRuta?.y,alcanzables,amenaza,ruta.length,habilidad,origen,onEjecutar,t,apuntaPatron,desplazamiento,portal,pasoGrande,tamanoPaso.ancho,tamanoPaso.alto,punto?.x,punto?.y,victimas,area,capas,segundoClic,pendiente,bajoCursor,fichas,gasto.ph,gasto.fatiga,perspectiva,vidaPropia,bloqueoHabilidad,bloqueosObjetivo,cursor,individual,motivoArea,notaVuelo,mapa,capaOrigen]);
  function pulsar(p:Posicion,f?:FichaTablero){
   const k=claveCasilla(p);
   if(moviendo){
@@ -280,19 +309,30 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    if(!meta||!clave||!alcanzables[clave]||ocupado||celdasVisibles&&!celdasVisibles.has(clave)||(f&&enPisoVista(f)&&f.id!==mueve?.id)){if(f)onObjetivo(f.id);return;}
    setDestino(meta);ejecutarSi('mov:'+clave,()=>{onMover(meta);setDestino(null);});return;
   }
-  if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(p));return;}
+  if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(conPiso(p)));return;}
   if(t){
+   if(f)onObjetivo(f.id);
+   if(!puedeApuntar||bloqueoHabilidad||celdasVisibles&&!celdasVisibles.has(k))return;
+   if(individual){
+    const objetivo=objetivoEnCelda(p,f);
+    if(!objetivo||!fichaValida(objetivo)||!blancas.has(k))return;
+    const centro=conPiso(p,capaFicha(objetivo));
+    onApuntar?.(centro,objetivo.id);
+    if(directo)ejecutarSi('cel:'+k,()=>onEjecutar!({centro,objetivo:objetivo.id}));
+    return;
+   }
    const seleccionado=desplazamiento&&origen?anclaMovimiento(origen,p):p;
-   if((celdasVisibles&&(!celdasVisibles.has(k)||!celdasVisibles.has(claveCasilla(seleccionado))))||!blancas.has(k)||!puedeApuntar)return;
-   const id=apuntaPatron||desplazamiento||portal?undefined:f?.id;
+   if(!blancas.has(k)||motivoArea||celdasVisibles&&!celdasVisibles.has(claveCasilla(seleccionado)))return;
+   const id=apuntaPatron||desplazamiento||portal||f&&!enPisoVista(f)?undefined:f?.id;
+   if(motivoAreaEn(conPiso(seleccionado)))return;
    if(apuntaPatron)setHover(p);
    onApuntar?.(conPiso(seleccionado),id);
-   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&!alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok))))ejecutarSi('cel:'+claveCasilla(seleccionado),()=>onEjecutar!({centro:conPiso(seleccionado),objetivo:id}));
+   if(directo&&(apuntaPatron||(t.origen_area!=='lanzador'&&!(f&&id&&!alcanzaCapa(habilidad,capaFicha(f)).ok))))ejecutarSi('cel:'+claveCasilla(seleccionado),()=>onEjecutar!({centro:conPiso(seleccionado),objetivo:id}));
    return;
   }
   if(!f)return;
   onObjetivo(f.id);
-  if(directo&&habilidad&&origen&&f.id!==origen.id&&!esAccionPropia(habilidad.id||'',habilidad)&&objetivoValido(habilidad,origen,f)&&alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok)
+  if(directo&&!bloqueoHabilidad&&habilidad&&origen&&f.id!==origen.id&&!esAccionPropia(habilidad.id||'',habilidad)&&objetivoValido(habilidad,origen,f)&&!motivoFicha(f)&&alcanzaCapa(habilidad,capas.get(f.id)||'suelo').ok)
    ejecutarSi('obj:'+f.id,()=>onEjecutar!({objetivo:f.id}));
  }
  // Esc cancela la jugada pendiente del tablero.
@@ -301,7 +341,10 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
   const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!editable(e.target)){setPendiente(null);setDestino(null);}};
   window.addEventListener?.('keydown',tecla);return()=>window.removeEventListener?.('keydown',tecla);
  },[pendiente]);
- const ayuda=moviendo?(segundoClic?'Toca una casilla azul para ver la ruta; otra vez para moverte.':'Pasa el cursor para ver la ruta y haz clic para moverte.'):patron?(apuntaPatron?(segundoClic?'Toca para orientar el patrón; otra vez para lanzar.':'Mueve el cursor para orientar el dibujo y haz clic para golpear las casillas marcadas.'):'Patrón fijo: se dibuja desde tu ficha. Ejecútalo desde la barra.'):t?.origen_area==='lanzador'?`Rugido: nace de ${origen?.nombre||'tu personaje'} y afecta alrededor. Ejecútalo desde la barra.`:t?`Alcance blanco: ${t.alcance} ${t.alcance===1?'casilla':'casillas'} desde ${origen?.nombre||'el personaje'}${tamanoLanzador.ancho*tamanoLanzador.alto>1?` (${tamanoLanzador.ancho} × ${tamanoLanzador.alto} por casilla)`:''}. ${onEjecutar?(segundoClic?'Toca para apuntar; otra vez para lanzar.':'Clic para lanzar.'):''}`:habilidad&&onEjecutar?(segundoClic?`${habilidad.nombre}: toca un objetivo para previsualizar; otra vez para ejecutar.`:`${habilidad.nombre}: clic sobre un objetivo para ejecutar.`):'Elige una acción o inspecciona una ficha del mapa.';
+ const alcanceTexto=t?`${t.alcance} ${t.alcance===1?'casilla':'casillas'}${tamanoLanzador.ancho*tamanoLanzador.alto>1?` (${tamanoLanzador.ancho} × ${tamanoLanzador.alto} por casilla)`:''}`:'';
+ const ayuda=moviendo?(segundoClic?'Toca una casilla azul para ver la ruta; otra vez para moverte.':'Pasa el cursor para ver la ruta y haz clic para moverte.'):
+  bloqueoHabilidad|| (individual&&onEjecutar?(fichas.some(fichaValida)?`Alcance: ${alcanceTexto}. ${segundoClic?'Toca un objetivo resaltado dos veces.':'Haz clic en un objetivo resaltado.'}`:'Sin objetivos válidos al alcance.'):
+  motivoArea|| (patron?(apuntaPatron?'Orienta el patrón desde tu ficha.':'Ejecuta el patrón desde la barra.'):t?.origen_area==='lanzador'?'Ejecuta el área desde la barra.':t?`Alcance: ${alcanceTexto}. Elige una casilla resaltada.`:habilidad&&onEjecutar?'Elige un objetivo.':'Elige una acción o inspecciona una ficha del mapa.'));
  return <section style={{'--herida':herida,'--cols':columnas,'--rows':filas,...estiloOcular(ocular)} as CSSProperties} className={`tactical-field campo area-${t?.color||'azul'}`} aria-label="Tablero de combate">
   {perspectiva&&<div className="tactical-danger-border" aria-hidden="true"/>}
   {golpePropio&&<span key={evento?.id} className="tactical-player-hit" aria-hidden="true"/>}
@@ -327,11 +370,11 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    {ocular&&turnoPropio&&ocular.visiones[0].apariencia.velo>0&&<div className="ocular-velo" aria-hidden="true"/>}
    <CapaNubes zonas={zonasVisibles} columnas={columnas} filas={filas}/>
    <CapaLuz luz={luz} columnas={columnas} filas={filas}/>
-   {casillas.map(p=>{const k=claveCasilla(p),anclaMov=moviendo&&mueve?anclaMovimiento(mueve,p):p,kMov=claveCasilla(anclaMov),f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&(!celdasVisibles||celdasVisibles.has(kMov))&&!!alcanzables[kMov],enRango=enVista&&blancas.has(k),enArea=enVista&&afectadas.has(k),elegida=!!destino&&claveCasilla(destino)===kMov,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+kMov:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
+   {casillas.map(p=>{const k=claveCasilla(p),anclaMov=moviendo&&mueve?anclaMovimiento(mueve,p):p,kMov=claveCasilla(anclaMov),f=porCasilla.get(k),zona=zonaEn.get(k),enVista=!celdasVisibles||celdasVisibles.has(k),vistaAnterior=exploradas[k],cubierta=!enVista&&!f,disponible=enVista&&moviendo&&(!celdasVisibles||celdasVisibles.has(kMov))&&!!alcanzables[kMov],fAccion=individual?objetivoEnCelda(p,f):undefined,enRango=enVista&&!bloqueoHabilidad&&blancas.has(k)&&(individual?!!fAccion&&fichaValida(fAccion):!motivoArea),enArea=enVista&&afectadas.has(k),elegida=!!destino&&claveCasilla(destino)===kMov,esCentro=centro?.x===p.x&&centro?.y===p.y,capa=f?capas.get(f.id)||'suelo':'suelo',oculta=capa==='subsuelo'&&!!bandoPropio&&f?.bando!==bandoPropio&&!ocular?.objetivos[f?.id||'']?.revela_oculto&&!subsueloVisible.has(f?.id||''),enEspera=pendiente===(moviendo?'mov:'+kMov:t?'cel:'+k:f?'obj:'+f.id:''),sombraObjetivo=!moviendo&&!!f&&f.id===objetivo&&capa==='aire',ancla=!!f&&f.posicion.x===p.x&&f.posicion.y===p.y,huellaAncha=!!f&&((f.huella?.ancho??1)>1||(f.huella?.alto??1)>1);
     const fichaVisible=f?visible(f):undefined;
     const caida=f&&estaCaida(f);
     const ciega=ciegaEn(p,f);
-    return <button type="button" key={k} data-casilla={k} disabled={!f&&!ciega&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${fichaVisible?.vida!==undefined?`, vida ${fichaVisible.vida}/${fichaVisible.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', dentro del alcance':', fuera de alcance':''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[kMov]} ${alcanzables[kMov]===1?'punto':'puntos'} de movimiento`:enRango?', dentro del alcance':''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${penumbra.has(k)?'luz-penumbra':''} ${ciega?'ataque-ciego':''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${caida?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(anclaMov);},450);}}
+    return <button type="button" key={k} data-casilla={k} disabled={!f&&!ciega&&(ocupado||(!disponible&&!(t&&enRango&&puedeApuntar)))} aria-pressed={disponible?elegida:t?esCentro:f?objetivo===f.id:elegida} title={cubierta?(vistaAnterior?"Terreno explorado":"Sin explorar"):individual&&f?(bloqueoHabilidad||motivoFicha(f)|| (enRango?'Objetivo válido':undefined)):mapa?.celdas[k]} aria-label={cubierta?`Casilla ${p.x+1}, ${p.y+1} · ${vistaAnterior?"Explorada":"Desconocida"}`:f?oculta?`Marca en el suelo de algo bajo tierra, casilla ${p.x+1}, ${p.y+1}`:`${f.nombre}, ${f.bando==='jugador'?'aliado':'enemigo'}${capa!=='suelo'?`, en ${CAPAS[capa].nombre.toLowerCase()}`:''}${huellaAncha?`, huella ${f.huella?.ancho??1} por ${f.huella?.alto??1}, casilla ${p.x+1}, ${p.y+1}`:''}${fichaVisible?.vida!==undefined?`, vida ${fichaVisible.vida}/${fichaVisible.max_vida}`:''}${f.id===actual?', turno actual':''}${t?enRango?', objetivo disponible':', '+(bloqueoHabilidad||(individual?motivoFicha(f):motivoArea)||'no disponible'):''}`:`Casilla ${p.x+1}, ${p.y+1}${zona?`, dentro de ${zona.nombre}`:''}${debiles.has(k)?`, punto débil de ${debiles.get(k)}`:''}${disponible?`, ${alcanzables[kMov]} ${alcanzables[kMov]===1?'punto':'puntos'} de movimiento`:enRango?(fAccion?`, apunta a ${fAccion.nombre}`:', dentro del alcance'):''}`} className={`tactical-cell terrain-${(cubierta?vistaAnterior:mapa?.celdas[k])||'libre'} ${cubierta?(vistaAnterior?'niebla-explorada':'niebla-desconocida'):''} ${penumbra.has(k)?'luz-penumbra':''} ${ciega?'ataque-ciego':''} ${zona?`zona-celda zona-${zona.color}`:''} ${evento?.hasta?.x===p.x&&evento?.hasta?.y===p.y?'animation-'+(evento.animacion||'impacto'):''} ${enRango&&!apuntaPatron?'spell-range':''} ${individual&&enRango?'objetivo-disponible':''} ${enArea?'spell-area':''} ${esCentro?'spell-center':''} ${f?.id===lanzador&&t?'spell-origin':''} ${disponible?'reachable':''} ${amenaza.has(k)?'threat':''} ${cursor?.x===p.x&&cursor?.y===p.y?'cursor':''} ${ancla&&f?.id===bajoCursor?.id?'footprint-hover':''} ${elegida&&disponible?'destination':''} ${f&&!enPisoVista(f)?'otro-piso ':''}${f?`occupied ${f.bando==='jugador'?'ally':'enemy'} ${f.id===actual?'current':''} ${!t&&objetivo===f.id?'target':''} ${caida?'down':''} capa-${capa} ${oculta?'capa-oculta':''}`:''} ${enEspera?'pending':''} ${sombraObjetivo?'shadow-target':''} ${huellaAncha&&ancla?'footprint-anchor':''} ${huellaAncha?'footprint-occupied':''} ${huellaDestino.size>1&&huellaDestino.has(k)?'footprint-destination':''}`} onMouseEnter={()=>{if(individual)setCursor(p);if(apuntaPatron)setHover(p);else if(!centro)setHover(t&&enRango?p:null);}} onFocus={()=>{setCursor(p);if(!apuntaPatron&&t&&enRango&&!centro)setHover(p);}} onPointerDown={e=>{if(e.pointerType!=='touch')return;clearTimeout(presion.current.timer);presion.current.larga=false;presion.current.timer=setTimeout(()=>{presion.current.larga=true;setCursor(p);if(t&&enRango&&!centro)setHover(p);if(moviendo&&disponible)setDestino(anclaMov);},450);}}
      onPointerCancel={()=>{clearTimeout(presion.current.timer);presion.current.larga=false;}} onPointerUp={()=>clearTimeout(presion.current.timer)} onPointerLeave={()=>clearTimeout(presion.current.timer)} onContextMenu={e=>{if(presion.current.larga)e.preventDefault();}}
      onClick={()=>{if(presion.current.larga){presion.current.larga=false;return;}pulsar(p,f);}}>
     {f&&capa!=='suelo'&&<><span className="capa-sombra" aria-hidden="true"/>{ancla&&transiciones[f.id]&&<span key={transiciones[f.id]} className={`capa-transicion capa-transicion-${capa}`} aria-hidden="true"><i/><i/><i/></span>}</>}
@@ -424,8 +467,8 @@ function textoPresupuesto(actor:ActorBarra,cupo?:PresupuestoAcciones){
  if(cupo?.legendaria)partes.push(`${cupo.legendaria} ${cupo.legendaria===1?'legendaria':'legendarias'}`);
  return partes.join(' · ');
 }
-export function BarraCombate({legendariaFuera=false,restante,actor,acciones,seleccion,onSeleccion,onResolver,onPasar,onInventario,objetivo,puede,ocupado,moviendo,onMovimiento,movimiento,forzar,onForzar,dados=[],tiradaId,nombreTirada,resultado,extras,onLevantarse,inventario,consumibles=[],onConsumible,onSiguiente}:{
- legendariaFuera?:boolean;restante?:PresupuestoAcciones;actor:ActorBarra;acciones:Accion[];seleccion:string;onSeleccion:(id:string)=>void;
+export function BarraCombate({legendariaFuera=false,restante,actor,acciones,avisoAccion,seleccion,onSeleccion,onResolver,onPasar,onInventario,objetivo,puede,ocupado,moviendo,onMovimiento,movimiento,forzar,onForzar,dados=[],tiradaId,nombreTirada,resultado,extras,onLevantarse,inventario,consumibles=[],onConsumible,onSiguiente}:{
+ legendariaFuera?:boolean;restante?:PresupuestoAcciones;actor:ActorBarra;acciones:Accion[];avisoAccion?:string;seleccion:string;onSeleccion:(id:string)=>void;
  onResolver:(accionId?:string)=>void;onPasar:()=>void;onInventario:()=>void;objetivo?:string;puede:boolean;ocupado:boolean;moviendo:boolean;onMovimiento:()=>void;movimiento:number;forzar:boolean;onForzar:(v:boolean)=>void;
  dados?:TiradaVisual[];tiradaId?:string;nombreTirada?:string;resultado?:string;extras?:React.ReactNode;onLevantarse?:()=>void;inventario?:{nombre:string;detalle:string;titulo?:string;oculto?:boolean};
  consumibles?:ConsumibleBarra[];onConsumible?:(id:string)=>void;onSiguiente?:()=>void;
@@ -451,35 +494,35 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
  },[seleccion,pendiente]);
 
  const phReal=Number.isFinite(actor.ph)?Math.max(0,Math.min(actor.ph,actor.stats?(Number.isFinite(actor.stats.ph)?actor.stats.ph:0):actor.ph)):0;
- const motivoDe=(a?:Accion)=>a?.bloqueada||((a?.efecto.coste_fatiga||0)>0&&(actor.agotado||actor.stats&&actor.fatiga+(a?.efecto.coste_fatiga||0)>(actor.stats.fatiga||0))&&(!forzar||!!a?.regla)?'Fatiga insuficiente.':a?.enfriamiento?`Espera ${a.enfriamiento} ${a.enfriamiento===1?'turno':'turnos'}.`:a&&phReal<a.efecto.coste_ph?`Necesitas ${a.efecto.coste_ph} PH. Tienes ${phReal}.`:'');
- const libre=puede&&!ocupado&&!actor.accion_usada;
  const cupo=restante||actor.presupuesto||(actor.stats?presupuestoEstimado(actor.stats,actor.accion_usada):undefined);
- const usable=(a:Accion)=>(puede||legendariaFuera&&a.presupuesto==='legendaria')&&!ocupado&&accionUsableAhora(a.presupuesto,actor,cupo);
+ const motivoDe=(a:Accion)=>bloqueoAccion(a,{...actor,ph:phReal},puede,cupo,forzar,legendariaFuera);
+ const motivoBasico=ocupado?'Resolviendo la acción.':!puede?'Espera a tu turno.':actor.rafaga?.restantes?'Termina la ráfaga.':actor.accion_usada||cupo?.principal===0?'Sin acciones principales.':undefined;
+ const libre=!motivoBasico;
  const rafaga=actor.rafaga&&actor.rafaga.restantes>0?actor.rafaga:undefined;
  const grupos=[...new Set(acciones.map(a=>grupoBarra(a.efecto)).filter((g):g is string=>!!g))];
  const filtro=categoria.startsWith('grupo:')&&!grupos.includes(categoria.slice(6))?'todas':categoria;
  const normalizar=(valor:string)=>valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const consulta=normalizar(busqueda);
- type Ranura={id:string;tipo:'accion'|'guardia'|'consumible';propia:boolean;deshabilitada:boolean};
- const guardia:Ranura={id:'guardia',tipo:'guardia',propia:true,deshabilitada:!libre};
+ type Ranura={id:string;tipo:'accion'|'guardia'|'consumible';propia:boolean;deshabilitada:boolean;motivo?:string};
+ const guardia:Ranura={id:'guardia',tipo:'guardia',propia:true,deshabilitada:!libre,motivo:motivoBasico};
  const fichas=[
   ...acciones.filter(a=>{
    const grupo=grupoBarra(a.efecto);
    const familia=a.efecto.vision?'tecnicas':a.efecto.efecto==='dano'?'ataques':
     ['curacion','recuperar_ph','reducir_fatiga','estado'].includes(a.efecto.efecto)?'apoyo':'tecnicas';
    return (filtro==='todas'||filtro===familia||filtro==='grupo:'+grupo)&&normalizar(a.nombre).includes(consulta);
-  }).map(a=>({
-   nombre:a.nombre,
-   ranura:{id:a.id,tipo:'accion',propia:esAccionDeBarra(a),
-    deshabilitada:rafaga?(!puede||ocupado||a.id!==rafaga.accion):!usable(a)||a.enfriamiento>0||!!a.bloqueada||phReal<(a.efecto.coste_ph||0)} as Ranura,
+  }).map(a=>{
+   const motivo=ocupado?'Resolviendo la acción.':motivoDe(a);
+   return {nombre:a.nombre,
+   ranura:{id:a.id,tipo:'accion',propia:esAccionDeBarra(a),deshabilitada:!!motivo,motivo} as Ranura,
    arte:a.efecto.imagen||imagenCreacion(a.ilustracion?.forja_id || /^(?:regla:)?(?:hab|pasiva|equipo):([^:]+)/.exec(a.id)?.[1], a.ilustracion?.imagen_url),
    icono:a.efecto.efecto==='dano'?<Swords/>:a.efecto.efecto==='curacion'?<HeartPulse/>:<Sparkles/>,
    cantidad:undefined,enfriamiento:a.enfriamiento,
    coste:rafaga?.accion===a.id?`Disparo ${rafaga.total-rafaga.restantes+1}/${rafaga.total}`:costeRanura(a),
-  })),
+  };}),
   ...(filtro==='todas'||filtro==='objetos'?consumibles.filter(c=>normalizar(c.nombre).includes(consulta)).map(c=>({
    nombre:c.nombre,
-   ranura:{id:c.id,tipo:'consumible',propia:true,deshabilitada:!libre||!onConsumible||!!c.enfriamiento||!!c.bloqueada||c.cantidad<1} as Ranura,
+   ranura:{id:c.id,tipo:'consumible',propia:true,deshabilitada:!libre||!onConsumible||!!c.enfriamiento||!!c.bloqueada||c.cantidad<1,motivo:motivoBasico||c.bloqueada||(c.enfriamiento?`En recarga: ${c.enfriamiento} turnos.`:undefined)} as Ranura,
    arte:c.imagen_url,icono:<FlaskConical/>,cantidad:c.cantidad,enfriamiento:c.enfriamiento,
    coste:c.bloqueada?'No disponible':'Consumible',
   })):[]),
@@ -500,8 +543,7 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
   };
   if(r.tipo==='consumible'){ejecutarSi(()=>onConsumible?.(r.id));return;}
   if(seleccion!==r.id||moviendo)onSeleccion(r.id);
-  const accion=acciones.find(a=>a.id===r.id);
-  if(r.propia&&!motivoDe(accion))ejecutarSi(()=>onResolver(r.id));
+  if(r.propia)ejecutarSi(()=>onResolver(r.id));
   else setPendiente(null);
  }
  function cambiarPagina(valor:number){
@@ -511,7 +553,7 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
  }
  const teclas=useRef<(e:KeyboardEvent)=>void>(()=>{});
  useEffect(()=>{teclas.current=e=>{
-  if(e.defaultPrevented||dialogoDados.current?.open||e.ctrlKey||e.metaKey||e.altKey||editable(e.target)||(e.target instanceof HTMLElement&&e.target.closest('dialog')))return;
+  if(e.defaultPrevented||dialogoDados.current?.open||e.ctrlKey||e.metaKey||e.altKey||editable(e.target)||(e.target instanceof HTMLElement&&e.target.closest('dialog,[role=dialog]')))return;
   if(e.key==='Escape'){
    setPendiente(null);
    setEnfoque(null);
@@ -539,24 +581,24 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
  });
  useEffect(()=>{if(!resumen)return;const t=setTimeout(()=>setResumen(null),8000);return()=>clearTimeout(t);},[resumen]);
 
- const clave=enfoque||(moviendo?'mover':seleccion?(seleccion==='guardia'?'guardia:guardia':'accion:'+seleccion):'');
+ const enfoqueVisible=enfoque&&(!enfoque.startsWith('accion:')||acciones.some(a=>'accion:'+a.id===enfoque));
+ const clave=(enfoqueVisible&&enfoque)||(moviendo?'mover':seleccion?(seleccion==='guardia'?'guardia:guardia':'accion:'+seleccion):'');
  const [tipoInfo,...partesId]=clave.split(':');
  const idInfo=partesId.join(':');
  const accionInfo=tipoInfo==='accion'?acciones.find(a=>a.id===idInfo):undefined;
  const consumibleInfo=tipoInfo==='consumible'?consumibles.find(c=>c.id===idInfo):undefined;
  const ayuda=useMemo(()=>accionInfo?.regla_detalle?describirRegla(accionInfo.regla_detalle):accionInfo?describirEfecto(accionInfo.efecto,accionInfo.nombre):null,[accionInfo]);
- const motivo=motivoDe(accionInfo)||consumibleInfo?.bloqueada||(consumibleInfo?.enfriamiento?`Espera ${consumibleInfo.enfriamiento} turnos.`:'');
+ const motivo=accionInfo?(ocupado?'Resolviendo la acción.':motivoDe(accionInfo)):tipoInfo==='guardia'?motivoBasico:consumibleInfo?(motivoBasico||consumibleInfo.bloqueada||(consumibleInfo.enfriamiento?`En recarga: ${consumibleInfo.enfriamiento} turnos.`:undefined)):undefined;
  const propiaInfo=tipoInfo==='guardia'||tipoInfo==='consumible'||(!!accionInfo&&esAccionDeBarra(accionInfo));
  const enEspera=!!pendiente&&pendiente===clave;
  const titulo=tipoInfo==='mover'?'Mover':tipoInfo==='guardia'?(actor.guardia?.nombre||'Guardia'):consumibleInfo?.nombre||accionInfo?.nombre||'Detalle de la acción';
  const texto=tipoInfo==='mover'?`Te quedan ${movimiento} casillas. Moverte conserva tu acción.`:tipoInfo==='guardia'?(actor.guardia?.frase||'Obtienes +2 ARM hasta tu siguiente turno.'):consumibleInfo?`${consumibleInfo.detalle||'Objeto consumible.'} Quedan ${consumibleInfo.cantidad}. ${objetivo?`Se usa sobre ${objetivo}.`:'Se usa sobre ti.'}`:ayuda?.resumen||'Pasa el cursor o enfoca una habilidad para ver sus efectos.';
  const pista=motivo||(
-  !puede?(legendariaFuera?'Puedes usar acciones legendarias fuera de tu turno.':'Espera tu turno.'):
+  !puede&&!propiaInfo&&!accionInfo?(legendariaFuera?'Puedes usar acciones legendarias fuera de tu turno.':'Espera a tu turno.'):
   tipoInfo==='mover'?'Elige una casilla azul para moverte.':
   rafaga?`Ráfaga: ${rafaga.restantes} ${rafaga.restantes===1?'disparo restante':'disparos restantes'}.`:
-  accionInfo&&!usable(accionInfo)?'Esta acción no está disponible ahora.':
   propiaInfo?(enEspera?'Pulsa otra vez para ejecutar.':segundoClic?'Pulsa dos veces para ejecutar.':'Pulsa para ejecutar.'):
-  accionInfo?(objetivo?`Objetivo seleccionado: ${objetivo}.`:'Elige un objetivo o una casilla en el mapa.'):'');
+  accionInfo?(objetivo?`Elige en el mapa dónde ejecutar. Selección actual: ${objetivo}.`:'Elige un objetivo o una casilla resaltada en el mapa.'):'');
  const estadoTurno=!puede?(legendariaFuera&&cupo?.legendaria?`${cupo.legendaria} ${cupo.legendaria===1?'legendaria disponible':'legendarias disponibles'}`:'Fuera de turno'):
   rafaga?`Ráfaga · ${rafaga.restantes} ${rafaga.restantes===1?'disparo':'disparos'}`:textoPresupuesto(actor,cupo);
  const inspeccionar=(clave:string)=>({onMouseEnter:()=>setEnfoque(clave),onFocus:()=>setEnfoque(clave)});
@@ -593,14 +635,14 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
      {visibles.map(({ranura:r,nombre,arte,icono,cantidad,enfriamiento,coste},i)=>{
       const elegida=r.tipo==='accion'&&!moviendo&&seleccion===r.id;
       const id=r.tipo+':'+r.id,n=i<9?i+1:undefined;
-      return <button key={id} type="button" aria-disabled={r.deshabilitada} aria-pressed={r.tipo==='accion'?elegida:undefined} aria-keyshortcuts={n?String(n):undefined}
+      return <button key={id} type="button" aria-disabled={r.deshabilitada} aria-pressed={r.tipo==='accion'?elegida:undefined} aria-keyshortcuts={n?String(n):undefined} title={r.motivo||`${nombre} · ${r.propia?'Lista':'Disponible para apuntar'} · ${coste}`}
        className={`${elegida?'chosen':''} ${pendiente===id?'pending':''} ${r.tipo==='consumible'?'tactical-consumable':''}`}
        onClick={()=>activar(r)} {...inspeccionar(id)}>
        {n&&<span className="tactical-key" aria-hidden="true">{n}</span>}
        {cantidad!==undefined&&<span className="tactical-count">×{cantidad}</span>}
        {!!enfriamiento&&<span className="tactical-cooldown" aria-label={`Enfriamiento de ${enfriamiento} turnos`}>{enfriamiento}</span>}
        <ArteRanura src={arte} respaldo={icono}/>
-       <strong>{nombre}</strong><small>{coste}</small>
+       <strong>{nombre}</strong><small className={r.deshabilitada?'slot-bloqueada':'slot-disponible'}>{r.deshabilitada?(enfriamiento?`Recarga ${enfriamiento}`:'No disponible'):r.propia?'Lista':'Apuntar'}</small>
       </button>;
      })}
      {!visibles.length&&<p className="tactical-empty">No hay acciones que coincidan.</p>}
@@ -614,11 +656,12 @@ export function BarraCombate({legendariaFuera=false,restante,actor,acciones,sele
    </div>
    <aside className="tactical-description" aria-label="Detalle de la acción">
     <div className="tactical-inspection" key={clave} tabIndex={0} aria-label={titulo}>
-     <strong>{titulo}</strong><p>{texto}</p>
+     <strong>{titulo}</strong><p>{texto}</p>{accionInfo&&<small>{costeRanura(accionInfo)}</small>}
      {!!ayuda?.detalles.length&&<ul>{ayuda.detalles.map((d,i)=><li key={i}>{d}</li>)}</ul>}
     </div>
     <div className="tactical-inspection-footer">
-     {pista&&<p className={enEspera?'is-pendiente':''}><Crosshair size={14} aria-hidden="true"/>{pista}</p>}
+     {avisoAccion&&<p role="alert" className="is-bloqueada">{avisoAccion}</p>}
+     {pista&&<p role="status" className={motivo?'is-bloqueada':enEspera?'is-pendiente':''}><Crosshair size={14} aria-hidden="true"/>{pista}</p>}
      {!!accionInfo?.efecto.coste_fatiga&&<label><input type="checkbox" checked={forzar} onChange={e=>onForzar(e.target.checked)}/> Forzar al agotarte · 1d4 de daño</label>}
     </div>
     <button type="button" className="tactical-roll-button" disabled={!primerDado} aria-haspopup="dialog" onClick={()=>{dialogoDados.current?.showModal();setVerDados(true);}}>

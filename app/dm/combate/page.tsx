@@ -69,7 +69,7 @@ import {
   type Combatiente,
   type Bando,
   type Fuente,
-  accionUsableAhora,
+  bloqueoAccion,bloqueoObjetivoCombate,requiereFichaApuntada,
   huellaReserva,
   evolucionarEnCombate, prepararEtapaHistorica, politicaHistorica,
 } from "../../../lib/combate";
@@ -284,7 +284,7 @@ export default function CampoCombate() {
   const [vitales, setVitales] = useState<Record<string, number>>({});
   const [resumen, setResumen] = useState("");
   const [forzar, setForzar] = useState(false);
-  const [potenciando,setPotenciando]=useState<{encuentro:string;version:number;orden:OrdenAccionGM}|null>(null);
+  const [potenciando,setPotenciando]=useState<{encuentro:string;version:number;orden:OrdenAccionGM;tecnica:ReturnType<typeof acciones>[number]}|null>(null);
   /** Legendaria fuera de turno: el actor temporal y la acción que el GM eligió (el objetivo sale de `destino`). */
   const [legendaria, setLegendaria] = useState<{actor:string;accion:string}|null>(null);
   const [legendariaObjetivo, setLegendariaObjetivo] = useState("");
@@ -376,8 +376,6 @@ export default function CampoCombate() {
   async function resolver(objetivoId?: string, opciones?: {accion?: string; centro?: Posicion}) {
     if (!actor) return;
     const id=opciones?.accion || elegidaActual;
-    const invocacion=listaTurno.find(a=>a.id===id)?.invocacion;
-    if(invocacion&&actor){setInvocar({habilidad:invocacion,actorId:actor.id});return;}
     await actuar(actor, listaTurno, id, objetivoId, opciones?.centro);
   }
   /** Legendaria fuera de turno: solo la dispara el botón «Usar legendaria», con su propio objetivo. */
@@ -387,21 +385,28 @@ export default function CampoCombate() {
     await actuar(sel.m, sel.acciones, legendaria.accion, legendariaObjetivo || undefined, undefined, true);
   }
   async function actuar(actor: Combatiente, lista: ReturnType<typeof acciones>, elegida: string, objetivoId?: string, centroExplicito?: Posicion, esLegendaria=false) {
-    if (!elegida||bloqueado||accionPotenciada) return;
+    if (!elegida||bloqueado||potenciacion) return;
+    const tecnica=lista.find(a=>a.id===elegida);
+    const motivo=tecnica&&bloqueoAccion(tecnica,actorParaAcciones(actor),c.actual===actor.id,presupuestoRestante(c,actor),forzar,esLegendaria);
+    if(motivo){setError(motivo);return;}
     // Invocar abre su ventana: diseño o confirmación y, al aceptar, se paga.
     if (elegida.startsWith(PREFIJO_INVOCAR)) {
       const h = fuentesInvocacion(actor).find((x) => PREFIJO_INVOCAR + x.id === elegida);
       if (h) setInvocar({habilidad: h, actorId: actor.id});
       return;
     }
-    const tecnica=lista.find(a=>a.id===elegida);
     const efecto=tecnica?.efecto;
     const propio=elegida==='guardia'||['crear_arma','transformacion'].includes(efecto?.efecto||'')||efecto?.tablero?.origen_area==='lanzador'||efecto?.vision?.modo==='abrir';
-    const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId||(propio?actor.id:esLegendaria||centroExplicito?'':destino),
+    const orden:OrdenAccionGM={actor:actor.id,accion:elegida,objetivo:objetivoId??(propio?actor.id:esLegendaria||centroExplicito?'':destino),
       centro:centroExplicito||(objetivoId?posicionesTablero(c)[objetivoId]:esLegendaria?undefined:centro)||undefined,forzar,legendaria:esLegendaria};
-    if(!actor.rafaga&&tecnica?.potenciadores?.length){setPotenciando({encuentro:id,version,orden});return;}
+    const bloqueo=tecnica&&bloqueoObjetivoCombate(c,actor,tecnica,c.miembros.find(m=>m.id===orden.objetivo),orden.centro);
+    if(bloqueo){setError(bloqueo);return;}
+    if(!actor.rafaga&&tecnica?.potenciadores?.some(p=>!p.recurso||p.recurso.saldo>=p.recurso.min)){
+      setPotenciando({encuentro:id,version,orden,tecnica});return;
+    }
     await aplicarAccion(actor,tecnica,orden);
   }
+  const actorParaAcciones=(m:Combatiente)=>({...m,stats:estadisticas(m),ph:phDisponibles(m)});
   async function aplicarAccion(actor:Combatiente,tecnica:ReturnType<typeof acciones>[number]|undefined,orden:OrdenAccionGM,potenciadores?:EleccionPotenciador[]){
     await ejecutar(async () => {
      try {
@@ -734,25 +739,29 @@ export default function CampoCombate() {
     lista = useMemo(()=>actor ? accionesEnCombate(c,actor) : [],[actor,c]),
     restante = actor && c.fase === "en_curso" ? presupuestoRestante(c, actor) : null,
     // Quien no tiene el turno, sigue en pie y conserva legendarias, con sus acciones legendarias.
-    legendarias = c.fase === "en_curso" ? c.miembros.filter((m) => m.id !== c.actual && situacionCombatiente(m) === "activo" && presupuestoRestante(c, m).legendaria > 0).map((m) => ({m, restantes: presupuestoRestante(c, m).legendaria, acciones: acciones(m).filter((a) => a.presupuesto === "legendaria")})).filter((x) => x.acciones.length) : [],
+    legendarias = c.fase === "en_curso" ? c.miembros.filter((m) => m.id !== c.actual && situacionCombatiente(m) === "activo" && presupuestoRestante(c, m).legendaria > 0).map((m) => ({m, restantes: presupuestoRestante(c, m).legendaria, acciones: accionesEnCombate(c,m).filter((a) => a.presupuesto === "legendaria")})).filter((x) => x.acciones.length) : [],
     legendariaActual = legendaria && legendarias.find((x) => x.m.id === legendaria.actor && x.acciones.some((a) => a.id === legendaria.accion)),
     elegida =
-      lista.some((a) => a.id === accion) || accion === "guardia" || accion === ""
-        ? accion
-        : lista[0]?.id || "ataque",
+      lista.some((a) => a.id === accion) || accion === "guardia" ? accion : "",
     accionElegida = lista.find((a) => a.id === elegida),
     efecto = accionElegida?.efecto,
-    // La barra y el tablero se habilitan según el presupuesto de la acción elegida (la guardia gasta la principal).
-    puedeAccion = !!actor && accionUsableAhora(accionElegida?.presupuesto, actor, restante),
+    bloqueoElegida=actor&&accionElegida?bloqueoAccion(accionElegida,actorParaAcciones(actor),c.actual===actor.id,restante,forzar):undefined,
+    puedeAccion=!!actor&&!!accionElegida&&!bloqueoElegida,
     destino = c.miembros.some((m) => m.id === objetivo)
       ? objetivo
       : "";
   const elegidaActual = elegida;
   const listaTurno = lista;
-  const potenciacion=potenciando?.encuentro===id&&potenciando.version===version&&c.fase==='en_curso'?potenciando.orden:null;
-  const actorPotenciado=potenciacion?.legendaria?legendariaActual?.m:actor;
-  const accionPotenciada=potenciacion&&actorPotenciado?.id===potenciacion.actor
-    ?(potenciacion.legendaria?legendariaActual?.acciones:lista)?.find(a=>a.id===potenciacion.accion):undefined;
+  const potenciacion=potenciando?.encuentro===id?potenciando:null;
+  const ordenPotenciada=potenciacion?.orden;
+  const actorPotenciado=ordenPotenciada?.legendaria?c.miembros.find(m=>m.id===ordenPotenciada.actor):actor;
+  const accionPotenciada=ordenPotenciada&&actorPotenciado?.id===ordenPotenciada.actor
+    ?(ordenPotenciada.legendaria?accionesEnCombate(c,actorPotenciado):lista).find(a=>a.id===ordenPotenciada.accion):undefined;
+  const bloqueoPotenciado=ordenPotenciada&&(c.fase!=='en_curso'||!actorPotenciado||actorPotenciado.vida<=0||!accionPotenciada
+    ?'El combate cambió y esta técnica ya no está disponible.'
+    :c.reaccion_pendiente?'Hay una reacción pendiente.'
+    :bloqueoAccion(accionPotenciada,actorParaAcciones(actorPotenciado),c.actual===actorPotenciado.id,presupuestoRestante(c,actorPotenciado),ordenPotenciada.forzar,ordenPotenciada.legendaria)
+      ||bloqueoObjetivoCombate(c,actorPotenciado,accionPotenciada,c.miembros.find(m=>m.id===ordenPotenciada.objetivo),ordenPotenciada.centro));
   // Consumibles de la mochila del actor en la barra (fijados por quien dirige el turno, solo en este navegador).
   const presupuestos=useMemo(()=>presupuestoEncuentro(c.miembros,catalogo),[c.miembros,catalogo]);
   const [fijados,setFijados]=useState<string[]>([]);
@@ -791,23 +800,21 @@ export default function CampoCombate() {
   const portador=c.fase==='preparacion'?observador:actor;
   const alcanzablesTablero=useMemo(()=>actor&&c.fase==='en_curso'?casillasAlcanzables(c,actor.id):{},[c,actor]);
   useEffect(()=>{setModoMovimiento(false);setCentro(null);setLegendaria(null);setLegendariaObjetivo('');},[c.actual]);
-  const opciones = [...lista, { id: "guardia", nombre: "Guardia", efecto: null, enfriamiento: 0, regla: undefined }];
   useEffect(() => {
     const atajo = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || ocupado || biblioteca || pendiente || accionPotenciada || !actor || c.fase !== "en_curso") return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || ocupado || biblioteca || pendiente || potenciacion || !actor || c.fase !== "en_curso") return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input,select,textarea,button,summary"))) return;
       const index = "qwer".indexOf(event.key.toLowerCase());
-      const a = index >= 0 ? opciones[index] : undefined;
-      if (!a || actor.cooldowns[a.id] || !accionUsableAhora(lista.find((x) => x.id === a.id)?.presupuesto, actor, restante)) return;
-      const e = a.efecto;
-      if (e && (phDisponibles(actor) < e.coste_ph || (!forzar && (e.coste_fatiga || 0) > 0 && (actor.agotado || actor.fatiga + (e.coste_fatiga || 0) > (estadisticas(actor).fatiga || 0))))) return;
+      if(index<0)return;
+      const a=lista[index],guardia=index===lista.length&&!actor.accion_usada&&restante?.principal!==0&&!actor.rafaga?.restantes;
+      if(a?bloqueoAccion(a,actorParaAcciones(actor),true,restante,forzar):!guardia)return;
       event.preventDefault();
-      setAccion(a.id);setCentro(null);setModoMovimiento(false);
+      setAccion(a?.id||'guardia');setCentro(null);setModoMovimiento(false);
     };
     window.addEventListener("keydown", atajo);
     return () => window.removeEventListener("keydown", atajo);
-  }, [actor, lista, opciones, ocupado, biblioteca, pendiente, accionPotenciada, c.fase, forzar, restante]);
+  }, [actor, lista, ocupado, biblioteca, pendiente, potenciacion, c.fase, forzar, restante]);
   function tarjeta(m: Combatiente) {
     const s = estadisticas(m);
     return (
@@ -1026,10 +1033,13 @@ export default function CampoCombate() {
   }
   return (
     <main className="battle-theme">
-      {potenciacion&&actorPotenciado&&accionPotenciada&&<MenuPotenciador accion={accionPotenciada} ocupado={bloqueado}
+      {potenciacion&&<MenuPotenciador accion={accionPotenciada||potenciacion.tecnica} ocupado={bloqueado} bloqueo={bloqueoPotenciado}
         onCancelar={()=>setPotenciando(null)} onConfirmar={elecciones=>{
+          if(bloqueoPotenciado||!actorPotenciado||!accionPotenciada)return;
           setPotenciando(null);
-          void aplicarAccion(actorPotenciado,accionPotenciada,potenciacion,elecciones);
+          const orden=potenciacion.orden;
+          const centro=potenciacion.version!==version&&requiereFichaApuntada(accionPotenciada.efecto)?undefined:orden.centro;
+          void aplicarAccion(actorPotenciado,accionPotenciada,{...orden,centro},elecciones);
         }}/>}
       {oferta&&(decideGM
        ?<MenuReaccion oferta={oferta} ocupado={ocupado||segura.pendiente} onDecidir={si=>void ejecutar(()=>guardar(responderReaccion(c,oferta.defensor,si)))}/>
@@ -1397,12 +1407,12 @@ export default function CampoCombate() {
             puede={portador.vida>0&&!c.reaccion_pendiente} ocupado={bloqueado}
             onAccion={a=>void ejecutar(()=>guardar(({encender:encenderAntorcha,soltar:soltarAntorcha,recoger:recogerAntorcha})[a](c,portador.id)))}/>}{!!c.dimensiones?.length&&<div role="group" aria-label="Tablero que ves" className="flex flex-wrap gap-2 my-2 text-sm">{[{id:'',nombre:'Campo principal'},...c.dimensiones.map(d=>({id:d.id,nombre:d.nombre}))].map(t=><button key={t.id||'principal'} type="button" className={`px-3 py-1 rounded border ${tableroVista===t.id?'border-violet-400 bg-violet-900/40':'border-neutral-700'}`} aria-pressed={tableroVista===t.id} onClick={()=>setTableroElegido({turno:c.actual,id:t.id})}>{t.nombre}{t.id&&` · ${c.miembros.filter(m=>m.en_dimension===t.id).length} dentro`}</button>)}</div>}
           <TableroCombate luz={luzTablero} niebla={dimensionVista?undefined:campoMirada} perspectiva={observador?.id} rumbo={orientable?rumboDe(orientable):undefined}
-            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo,{centro:sel.centro});}}/></>}
+            onGirar={orientable&&orientable.vida>0&&!c.reaccion_pendiente?direccion=>void ejecutar(()=>guardar(girarMirada(c,orientable.id,direccion))):undefined} ocular={(observador||actor)&&c.fase==='en_curso'?vistaOcular(c,(observador||actor)!.id):null} turnoPropio={c.fase==='en_curso'&&!!actor&&c.actual===actor.id} mapa={mapaMirada} key={id+':'+(observador?.id||'gm')} habilidad={!observador&&c.fase==='en_curso'?efecto:undefined} lanzador={actor?.id} centro={centro} bloqueoHabilidad={bloqueoElegida} bloqueosObjetivo={accionElegida?.bloqueos_objetivo} puedeApuntar={puedeAccion&&c.fase==='en_curso'} onApuntar={(p,id)=>{setCentro(p);setObjetivo(id||'');}} evento={observador?undefined:c.evento_visual} fichas={(campoMirada&&!dimensionVista?fichasTablero.filter(f=>campoMirada.fichas.includes(f.id)):fichasTablero).filter(f=>enTableroVista.has(f.id))} {...(dimensionVista?{columnas:dimensionVista.mapa.columnas,filas:dimensionVista.mapa.filas}:dimensionesTablero(c))} actual={c.actual} objetivo={destino} moviendo={!observador&&modoMovimiento&&c.fase==='en_curso'} alcanzables={alcanzablesTablero} ocupado={bloqueado} onObjetivo={setObjetivo} onMover={p=>{if(actor)void ejecutar(()=>guardar(desplazar(c,actor.id,p)));}} puedeEjecutar={!observador&&!!actor&&actor.vida>0&&puedeAccion&&c.fase==='en_curso'} onEjecutar={sel=>{if(sel.objetivo)setObjetivo(sel.objetivo);if(sel.centro)setCentro(sel.centro);void resolver(sel.objetivo??'',{centro:sel.centro});}}/></>}
           {c.fase==='en_curso'&&actor&&<BarraCombate
-            actor={{...actor,estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),
+            actor={{...actor,capa:capaCombatiente(actor),estados:actor.estados.map(e=>e.nombre),estados_detalle:estadosVisibles(actor),recursos:recursosVisibles(actor,true),
               guardia:{nombre:conceptosDe(actor).guardia.nombre,frase:describirConcepto(conceptosDe(actor).guardia)},
               ph:phDisponibles(actor),derribado:actor.estados.some(e=>e.tipo==='derribado'),stats:estadisticas(actor),max_vida:maxVida(actor),imagen_url:fotoDe(actor)}}
-            acciones={lista.map(a=>({...a,enfriamiento:a.regla?Math.max(0,(actor.motor?.proximos[a.regla]||0)-actor.turnos):actor.cooldowns[a.id]||0}))}
+            acciones={lista} avisoAccion={error}
             restante={restante||undefined} seleccion={elegida} puede={actor.vida>0} ocupado={bloqueado}
             onLevantarse={()=>void ejecutar(()=>guardar(levantarse(c,actor.id)))}
             onSeleccion={id=>{setAccion(id);setCentro(null);setModoMovimiento(false);}}

@@ -111,7 +111,7 @@ test('un área que toca solo el borde de una huella cuenta un único objetivo',(
 test('patrón: al mover el cursor sobrepasa la dirección anterior y el clic confirma la V mostrada',()=>{
  const h=tablero(),hechas=[],apuntes=[],vision={x:9,y:1};
  const patron={orientacion:'apuntar',casillas:[{x:0,y:0},{x:1,y:-1},{x:1,y:1},{x:2,y:-2},{x:2,y:2}]};
- const p={...base(),fichas:[{...ficha('a',4),posicion:{x:4,y:4}},ficha('b',3)],columnas:12,filas:9,
+ const p={...base(),fichas:[{...ficha('a',4),posicion:{x:4,y:4}},{...ficha('b',6),posicion:{x:6,y:4}}],columnas:12,filas:9,
   centro:vision,puedeEjecutar:true,onApuntar:(centro,id)=>apuntes.push({centro,id}),onEjecutar:x=>hechas.push(x),
   habilidad:{id:'v',nombre:'V',efecto:'dano',tablero:{forma:'personalizada',tamano:0,alcance:0,patron,origen_area:'lanzador',afecta:'enemigos',afecta_lanzador:false}}};
  const botones=v=>nodos(v).filter(n=>n.type==='button'&&n.props.className?.startsWith('tactical-cell'));
@@ -161,6 +161,21 @@ test('el tablero del jugador omite la vida ajena incluso con datos de un servido
  assert.match(revelado.props['aria-label'],/vida 6\/12/);
 });
 
+test('solo un objetivo alcanzable puede abrir el flujo al ejecutar un ataque individual',()=>{
+ const h=tablero(),ejecutadas=[],p={...base(),habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}},onEjecutar:x=>ejecutadas.push(x),puedeEjecutar:true};
+ let rival=enemigoDe(h.render(p));
+ assert.match(rival.props['aria-label'],/Fuera de alcance/);
+ rival.props.onClick();assert.equal(ejecutadas.length,0);
+ const cerca={...p,fichas:[ficha('a',1),ficha('b',2)]};
+ rival=enemigoDe(h.render({...cerca,bloqueoHabilidad:'Fatiga insuficiente.'}));
+ assert.match(rival.props['aria-label'],/Fatiga insuficiente/);
+ rival.props.onClick();assert.equal(ejecutadas.length,0);
+ rival=enemigoDe(h.render(cerca));
+ assert.match(rival.props.className,/objetivo-disponible/);
+ rival.props.onClick();assert.equal(ejecutadas.length,1);
+ assert.equal(ejecutadas[0].objetivo,'b');
+});
+
 test('una ficha 4×4 previsualiza el ataque completo y permite mover desde cualquier celda del destino',()=>{
  const h=tablero(),movidos=[],fichas=[{...ficha('a',0),posicion:{x:0,y:0},huella:{ancho:4,alto:4}},
   {...ficha('b',7),posicion:{x:7,y:3}}];
@@ -179,4 +194,16 @@ test('una ficha 4×4 previsualiza el ataque completo y permite mover desde cualq
  assert.ok(vistaMovimiento.some(n=>n.props?.children==='Consume 2 puntos de movimiento.'));
  celda(3,7).props.onClick();
  assert.equal(JSON.stringify(movidos),JSON.stringify([{x:0,y:4}]));
+});
+
+test('un ataque de ficha grande permite apuntar a una celda vacía si el bloque tiene un objetivo',()=>{
+ const h=tablero(),hechas=[];
+ const a={...ficha('a',0),posicion:{x:0,y:0},huella:{ancho:4,alto:4}};
+ const b={...ficha('b',7),posicion:{x:7,y:3}};
+ const p={...base(),fichas:[a,b],habilidad:{...ataque,tablero:{alcance:1,forma:'individual',tamano:0,afecta:'enemigos'}},onEjecutar:s=>hechas.push(s),puedeEjecutar:true};
+ const celda=nodos(h.render(p)).find(n=>n.props?.['data-casilla']==='6,2');
+ assert.match(celda.props['aria-label'],/apunta a b/);
+ assert.equal(celda.props.disabled,false);
+ celda.props.onClick();
+ assert.equal(JSON.stringify(hechas),JSON.stringify([{centro:{x:6,y:2},objetivo:'b'}]));
 });
