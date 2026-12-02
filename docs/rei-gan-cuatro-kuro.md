@@ -34,7 +34,7 @@ Cada Kuro recibe su propia copia del Rei-Gan al cumplir el linaje. El GM elige e
 
 ## Alcance del laboratorio
 
-Las fases aplican sus bonos de ARM individualmente. El despertar cobra 1 PH en niveles 5–6, la cristalización gasta HP y Fatiga y retrocede al 20 %, y la marchitación acumula merma de HP máximo mientras dura el encuentro. El dominio sigue al portador y usa área 16 × 16 y salvación CD 18. Liberar el dominio devuelve el control y la visión prestada. Las acciones temporales se eliminan al cerrar o terminar el encuentro y se recortan a la capacidad de la fase al descender.
+Las fases aplican sus bonos de ARM individualmente. El despertar cobra 1 PH en niveles 5–6, la cristalización gasta HP y Fatiga y retrocede al 20 %, y la marchitación acumula merma de HP máximo mientras dura el encuentro. El dominio sigue al portador y usa área 16 × 16 y salvación CD 18. Solo afecta a rivales del mismo tablero, y cada criatura tira una sola vez por encuentro: reabrir Marchitado no repite la salvación. El trance de la mirada tampoco asusta a los aliados ni cruza dimensiones. Liberar el dominio devuelve el control y la visión prestada. Las acciones temporales se eliminan al cerrar o terminar el encuentro y se recortan a la capacidad de la fase al descender.
 
 El coste de las llamas, las estadísticas de invocación, la CD 13 de réplica y el reemplazo de la copia más antigua son decisiones de este montaje. La merma máxima y el Sueño eterno se resuelven dentro del encuentro. La persistencia de secuelas, las dos reacciones excepcionales de Marchitado y los premios narrativos de XP quedan pendientes de definición y validación. Se incluyeron iconos y animaciones de esas reacciones. La Red de clavos tiene recurso visual y queda disponible como variante artística.
 

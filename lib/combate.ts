@@ -161,6 +161,8 @@ export type Combatiente = {
   desgaste_etapas?:Record<string,{turnos:number;maximo_base:number;merma:number;ultimo_turno:number}>;
   merma_vida?:number;
   dominio_activo?:{etapa:string;vistos:string[];controlados:string[]};
+  /** Salvaciones del dominio ya resueltas en el encuentro: reabrir la fase no concede otra tirada. */
+  dominio_memoria?:{superaron:string[];cayeron:string[]};
   miradas_ronda?:{ronda:number;vistos:string[]};
   /** Evolución o etapa permanente alcanzada durante este encuentro (se guarda al finalizar si el encuentro es real). */
   evolucion?: EvolucionEnCombate;
@@ -3002,7 +3004,7 @@ function motor(m:Combatiente):EstadoMotor {return m.motor ||= {modificadores:[],
 const esMagica=(e:Efecto)=>e.naturaleza==='magica'||(!e.naturaleza||e.naturaleza==='automatica')&&e.coste_ph>0;
 const selloMagico=(m:Combatiente)=>tiene(m,'colapso_energetico')||m.estados.some(e=>(e.bonos.bloqueo_magico||0)>0);
 function contactoEntre(c:Combate,a:Combatiente,t:Combatiente,p=posicionesTablero(c)){
- if(a.id===t.id||!p[a.id]||!p[t.id]||tiene(a,'ciego')||tiene(t,'ciego')||bajoTierra(a)||bajoTierra(t))return false;
+ if(a.id===t.id||!mismoTablero(a,t)||!p[a.id]||!p[t.id]||tiene(a,'ciego')||tiene(t,'ciego')||bajoTierra(a)||bajoTierra(t))return false;
  return casillasHuella(a,p[a.id]).some(u=>casillasHuella(t,p[t.id]).some(v=>
    enCono(u,v,rumboDe(a))&&enCono(v,u,rumboDe(t))&&lineaVisible(u,v,c.mapa)));
 }
@@ -4092,7 +4094,7 @@ function sincronizarDominios(n:Combate,rng:RNG){
   if(!activa)continue;
   const dentro=new Set(d&&p?casillasDominio(p,d,tablero):[]);
   for(const t of n.miembros){
-   if(casillasHuella(t,posiciones[t.id]).some(q=>dentro.has(claveHuella(q)))&&combatienteActivo(t))continue;
+   if(mismoTablero(m,t)&&casillasHuella(t,posiciones[t.id]).some(q=>dentro.has(claveHuella(q)))&&combatienteActivo(t))continue;
    t.estados=t.estados.filter(e=>e.tipo!==DOMINIO_OCULAR.id||e.fuente!==m.id);
   }
   if(!d||!p)delete m.dominio_activo;
@@ -4107,13 +4109,20 @@ function sincronizarDominios(n:Combate,rng:RNG){
   m.dominio_activo=activa;
   if(primera)encolarActivacion(n,d.animacion,m);
   const dentro=new Set(casillasDominio(p,d,tablero));
+  const memoria=m.dominio_memoria||={superaron:[],cayeron:[]};
   for(const t of n.miembros){
-   if(t.id===m.id||!combatienteActivo(t)||activa.vistos.includes(t.id)||
+   // Solo rivales del mismo tablero: el dominio no somete a los aliados ni cruza dimensiones.
+   if(t.id===m.id||t.bando===m.bando||!mismoTablero(m,t)||!combatienteActivo(t)||activa.vistos.includes(t.id)||
       !casillasHuella(t,posiciones[t.id]).some(q=>dentro.has(claveHuella(q))))continue;
    activa.vistos.push(t.id);
    if(estaDominado(t)||t.dominio_activo||dominioDe(t)||(!!definicionEnCombate(m)?.familia&&nivelDeTransformacion(t,definicionEnCombate(m)!.familia!)>=5)||
       puedeAplicar(n,t,DOMINIO_OCULAR.id,DOMINIO_OCULAR)==='no')continue;
-   if(salvacion(n,t,d.cd,d.atributo,rng))continue;
+   // Una salvación por criatura y encuentro: bajar y volver a Marchitado no repite la tirada.
+   if(memoria.superaron.includes(t.id))continue;
+   if(!memoria.cayeron.includes(t.id)){
+    if(salvacion(n,t,d.cd,d.atributo,rng)){memoria.superaron.push(t.id);continue;}
+    memoria.cayeron.push(t.id);
+   }
    if(aplicarDefinicion(n,t,DOMINIO_OCULAR,m.id)){
     activa.controlados.push(t.id);
     log(n,`${m.nombre} domina a ${t.nombre}.`);
@@ -4133,7 +4142,7 @@ function sincronizarMiradas(n:Combate,rng:RNG){
   const registro=m.miradas_ronda?.ronda===n.ronda?m.miradas_ronda:{ronda:n.ronda,vistos:[]};
   m.miradas_ronda=registro;
   for(const t of n.miembros){
-   if(!combatienteActivo(t)||registro.vistos.includes(t.id)||!contactoEntre(n,m,t,pos)||
+   if(t.bando===m.bando||!combatienteActivo(t)||registro.vistos.includes(t.id)||!contactoEntre(n,m,t,pos)||
       distanciaEntreFichas(m,pos[m.id],t,pos[t.id])>efecto.alcance)continue;
    registro.vistos.push(t.id);
    if(d.familia&&nivelDeTransformacion(t,d.familia)>=5)continue;
