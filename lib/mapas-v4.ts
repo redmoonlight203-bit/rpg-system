@@ -12,21 +12,40 @@ import type { MapaCombate, Terreno } from './combate';
 import { azarEstable, validarMapa } from './mapas-topologia';
 
 export const VERSION_V4 = '4.0.0' as const;
-export type BiomaV4 = 'pradera' | 'mazmorra' | 'ciudad' | 'vacio' | 'cielo' | 'caverna';
-export const BIOMAS_V4: BiomaV4[] = ['pradera', 'mazmorra', 'ciudad', 'vacio'];
-export const NOMBRE_BIOMA: Record<BiomaV4, string> = { pradera: 'Pradera', mazmorra: 'Mazmorra', ciudad: 'Ciudad', vacio: 'Vacío dimensional', cielo: 'Cielo', caverna: 'Caverna' };
+export type CiudadRegional = 'ciudad_nevada' | 'ciudad_desertica' | 'puerto' | 'ciudad_subterranea' | 'ciudad_infernal';
+export type BiomaV4 = 'pradera' | 'nieve' | 'desierto' | 'mar' | 'mazmorra' | 'infierno' | 'ciudad' | CiudadRegional | 'vacio' | 'cielo' | 'caverna';
+export const BIOMAS_V4: BiomaV4[] = [
+    'pradera', 'nieve', 'desierto', 'mar', 'mazmorra', 'infierno',
+    'ciudad', 'ciudad_nevada', 'ciudad_desertica', 'puerto', 'ciudad_subterranea', 'ciudad_infernal', 'vacio',
+];
+export const BIOMAS_DIMENSION_V4: BiomaV4[] = ['vacio', ...BIOMAS_V4.filter(bioma => bioma !== 'vacio')];
+export const NOMBRE_BIOMA: Record<BiomaV4, string> = {
+    pradera: 'Pradera', nieve: 'Nieve', desierto: 'Desierto', mar: 'Mar y costa', mazmorra: 'Mazmorra', infierno: 'Infierno',
+    ciudad: 'Ciudad templada', ciudad_nevada: 'Ciudad nevada', ciudad_desertica: 'Ciudad del desierto',
+    puerto: 'Ciudad portuaria', ciudad_subterranea: 'Ciudad subterránea', ciudad_infernal: 'Ciudad infernal',
+    vacio: 'Vacío dimensional', cielo: 'Cielo', caverna: 'Caverna',
+};
+export function esBiomaV4(valor: unknown): valor is BiomaV4 {
+    return typeof valor === 'string' && Object.hasOwn(NOMBRE_BIOMA, valor);
+}
 
-export type SueloV4 = 'hierba' | 'hierba_alta' | 'tierra' | 'camino' | 'arena' | 'agua' | 'agua_profunda' | 'adoquin' | 'losa' | 'madera' | 'roca' | 'bloque' | 'abismo' | 'nube' | 'cielo';
-export const SUELOS_V4: SueloV4[] = ['hierba', 'hierba_alta', 'tierra', 'camino', 'arena', 'agua', 'agua_profunda', 'adoquin', 'losa', 'madera', 'roca', 'bloque', 'abismo', 'nube', 'cielo'];
+export type SueloV4 = 'hierba' | 'hierba_alta' | 'tierra' | 'camino' | 'arena' | 'agua' | 'agua_profunda' | 'adoquin' | 'losa' | 'madera' | 'roca' | 'bloque' | 'abismo' | 'nube' | 'cielo'
+    | 'nieve' | 'hielo' | 'duna' | 'arenisca' | 'muelle' | 'mosaico' | 'ceniza' | 'basalto' | 'lava';
 /** Comportamiento táctico propio del suelo (sin piezas encima). */
 export const SUELO_INFO: Record<SueloV4, { nombre: string; rol?: Terreno }> = {
     hierba: { nombre: 'Hierba' }, hierba_alta: { nombre: 'Hierba alta' }, tierra: { nombre: 'Tierra' }, camino: { nombre: 'Camino' },
     arena: { nombre: 'Arena' }, agua: { nombre: 'Agua poco profunda', rol: 'dificil' }, agua_profunda: { nombre: 'Agua profunda', rol: 'dificil' },
     adoquin: { nombre: 'Adoquines' }, losa: { nombre: 'Losas' }, madera: { nombre: 'Tarima' }, roca: { nombre: 'Roca maciza', rol: 'muro' },
     bloque: { nombre: 'Bloque flotante' }, abismo: { nombre: 'Abismo', rol: 'muro' }, nube: { nombre: 'Nube densa' }, cielo: { nombre: 'Cielo abierto' },
+    nieve: { nombre: 'Nieve' }, hielo: { nombre: 'Hielo', rol: 'dificil' },
+    duna: { nombre: 'Duna', rol: 'dificil' }, arenisca: { nombre: 'Losas de arenisca' },
+    muelle: { nombre: 'Entablado de muelle' }, mosaico: { nombre: 'Mosaico tallado' },
+    ceniza: { nombre: 'Ceniza volcánica' }, basalto: { nombre: 'Basalto' }, lava: { nombre: 'Lava', rol: 'peligro' },
 };
+export const SUELOS_V4 = Object.keys(SUELO_INFO) as SueloV4[];
 
-export type PiezaV4 = 'arbol' | 'pino' | 'arbusto' | 'roca' | 'penasco' | 'flores' | 'muro' | 'columna' | 'barril' | 'caja' | 'estatua' | 'fuente' | 'pozo' | 'valla' | 'antorcha' | 'escombros' | 'pinchos' | 'puesto' | 'tejado' | 'farol' | 'cristal' | 'cofre' | 'cubo';
+export type PiezaV4 = 'arbol' | 'pino' | 'arbusto' | 'roca' | 'penasco' | 'flores' | 'muro' | 'columna' | 'barril' | 'caja' | 'estatua' | 'fuente' | 'pozo' | 'valla' | 'antorcha' | 'escombros' | 'pinchos' | 'puesto' | 'tejado' | 'farol' | 'cristal' | 'cofre' | 'cubo'
+    | 'pino_nevado' | 'palmera' | 'cactus' | 'coral' | 'estalagmita' | 'obelisco' | 'runa' | 'espolon' | 'noray' | 'bote';
 export type InfoPieza = { nombre: string; rol?: Terreno; ancho: number; alto: number; capa: 'objetos' | 'techos'; conecta?: boolean };
 export const PIEZAS_V4: Record<PiezaV4, InfoPieza> = {
     arbol: { nombre: 'Árbol', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
@@ -52,6 +71,16 @@ export const PIEZAS_V4: Record<PiezaV4, InfoPieza> = {
     cristal: { nombre: 'Cristal', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
     cofre: { nombre: 'Cofre', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
     cubo: { nombre: 'Cubo de piedra', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    pino_nevado: { nombre: 'Pino nevado', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    palmera: { nombre: 'Palmera', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    cactus: { nombre: 'Cactus', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    coral: { nombre: 'Coral', ancho: 1, alto: 1, capa: 'objetos' },
+    estalagmita: { nombre: 'Estalagmita', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    obelisco: { nombre: 'Obelisco tallado', rol: 'muro', ancho: 1, alto: 1, capa: 'objetos' },
+    runa: { nombre: 'Sello grabado', ancho: 1, alto: 1, capa: 'objetos' },
+    espolon: { nombre: 'Espolón de obsidiana', rol: 'cobertura', ancho: 1, alto: 1, capa: 'objetos' },
+    noray: { nombre: 'Noray con amarras', ancho: 1, alto: 1, capa: 'objetos' },
+    bote: { nombre: 'Bote de remos', ancho: 1, alto: 2, capa: 'objetos' },
 };
 export const PIEZAS_LISTA = Object.keys(PIEZAS_V4) as PiezaV4[];
 
@@ -125,7 +154,7 @@ class Lienzo {
     poner(pieza: PiezaV4, x: number, y: number, opciones: { forzar?: boolean; variante?: number; comprobar?: boolean } = {}) {
         const info = PIEZAS_V4[pieza], p: PiezaColocada = { id: `p${this.n++}`, pieza, x, y, ancho: info.ancho, alto: info.alto, ...(opciones.variante !== undefined ? { variante: opciones.variante } : {}) };
         if (info.capa === 'objetos' && !opciones.forzar && !this.libre(x, y, info.ancho, info.alto)) return undefined;
-        if (!this.dentro(x + info.ancho - 1, y + info.alto - 1)) return undefined;
+        if (!this.dentro(x, y) || !this.dentro(x + info.ancho - 1, y + info.alto - 1) || huellaPieza(p).some(k => this.protegidas.has(k) || info.capa === 'objetos' && this.ocupadas.has(k))) return undefined;
         this.piezas.push(p);
         if (info.capa === 'objetos') for (const k of huellaPieza(p)) this.ocupadas.set(k, p);
         if ((opciones.comprobar ?? info.rol === 'muro') && !this.conectado()) { this.quitar(p); return undefined; }
@@ -163,8 +192,9 @@ function pradera(l: Lienzo, semilla: string, densidad: number) {
     const horizontal = l.azar() < .5;
     const a = horizontal ? { x: 0, y: l.entero(2, l.h - 3) } : { x: l.entero(2, l.w - 3), y: 0 }, b = horizontal ? { x: l.w - 1, y: l.entero(2, l.h - 3) } : { x: l.entero(2, l.w - 3), y: l.h - 1 };
     l.sendero(a, b, 'camino', .3, (x, y) => { const s = l.suelo(x, y); l.pintar(x, y, s === 'agua_profunda' ? 'agua' : s === 'agua' ? 'agua' : 'camino'); l.reservadas.add(clave(x, y)); });
-    if (l.azar() < .5) { // ramal
-        const desde = l.elegir(Object.keys(l.suelos).filter(k => l.suelos[k] === 'camino')).split(',').map(Number);
+    const caminos = Object.keys(l.suelos).filter(k => l.suelos[k] === 'camino');
+    if (l.azar() < .5 && caminos.length) { // ramal
+        const desde = l.elegir(caminos).split(',').map(Number);
         const fin = horizontal ? { x: l.entero(2, l.w - 3), y: l.azar() < .5 ? 0 : l.h - 1 } : { x: l.azar() < .5 ? 0 : l.w - 1, y: l.entero(2, l.h - 3) };
         l.sendero({ x: desde[0], y: desde[1] }, fin, 'camino', .3, (x, y) => { if (!l.suelo(x, y).startsWith('agua')) l.pintar(x, y, 'tierra'); l.reservadas.add(clave(x, y)); });
     }
@@ -225,12 +255,20 @@ function mazmorra(l: Lienzo, densidad: number) {
         const esquinas = [[s.x, s.y], [s.x + s.w - 1, s.y], [s.x, s.y + s.h - 1], [s.x + s.w - 1, s.y + s.h - 1]];
         for (const [x, y] of esquinas) if (l.azar() < .25 + densidad * .4) l.poner(l.elegir(['barril', 'caja', 'barril', 'escombros']), x, y, { variante: l.entero(0, 2) });
         if (l.azar() < .25) { const [x, y] = l.elegir(esquinas); l.poner('cofre', x, y); }
-        for (let x = s.x; x < s.x + s.w; x++) if (l.suelo(x, s.y - 1) === 'roca' && (x - s.x) % 3 === 1) l.piezas.push({ id: `p${l.n++}`, pieza: 'antorcha', x, y: s.y - 1, ancho: 1, alto: 1 });
+        for (let x = s.x; x < s.x + s.w; x++) if (l.suelo(x, s.y - 1) === 'roca' && (x - s.x) % 3 === 1) l.poner('antorcha', x, s.y - 1, { forzar: true });
     }
     // 3. Peligros y escombros dispersos en pasillos.
     for (const k of pasillo) { const [x, y] = k.split(',').map(Number); const r = l.azar(); if (r < densidad * .08) l.poner('pinchos', x, y, { forzar: true }); else if (r < densidad * .22) l.poner('escombros', x, y, { forzar: true }); }
     // 4. Algún charco.
     if (salas.length && l.azar() < .5) { const s = l.elegir(salas); const c = centro(s); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (!l.ocupadas.has(clave(c.x + dx, c.y + dy)) && l.suelo(c.x + dx, c.y + dy) === 'losa') l.pintar(c.x + dx, c.y + dy, 'agua'); }
+    // La cámara principal tiene pavimento tallado; las otras acumulan formaciones minerales.
+    const principal = salas.reduce((a, b) => a.w * a.h >= b.w * b.h ? a : b);
+    const altar = centro(principal);
+    for (let y = principal.y; y < principal.y + principal.h; y++)
+        if (l.suelo(altar.x, y) === 'losa') l.pintar(altar.x, y, 'mosaico');
+    if (l.suelo(altar.x, altar.y) === 'mosaico') l.poner('runa', altar.x, altar.y);
+    for (const s of salas) if (s !== principal && l.azar() < .35 + densidad * .4)
+        l.poner('estalagmita', s.x + s.w - 1, s.y + s.h - 1);
 }
 
 function ciudad(l: Lienzo, densidad: number) {
@@ -276,24 +314,207 @@ function ciudad(l: Lienzo, densidad: number) {
     if (plaza && l.azar() < .7) for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) { const px = plaza.x + dx, py = plaza.y + dy, pieza = l.elegir<PiezaV4>(['puesto', 'farol', 'arbol']); if (l.azar() < .5 && huellaPieza({ x: px, y: py, ancho: PIEZAS_V4[pieza].ancho, alto: 1 }).every(k => !l.ocupadas.has(k))) l.poner(pieza, px, py, { forzar: true, comprobar: true, variante: l.entero(0, 2) }); }
 }
 
-function casa(l: Lienzo, x: number, y: number, w: number, h: number, tejado: number, esCalle: (x: number, y: number) => boolean) {
+function casa(l: Lienzo, x: number, y: number, w: number, h: number, tejado: number, esCalle: (x: number, y: number) => boolean, piso: SueloV4 = 'madera') {
+    if (!l.libre(x, y, w, h)) return false;
+    const suelosAntes = { ...l.suelos };
     const borde: Punto[] = [];
     // Patio de tierra alrededor de la casa.
     for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (l.dentro(xx, yy) && l.suelo(xx, yy) === 'hierba' && l.azar() < .75) l.pintar(xx, yy, 'tierra');
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
-        if (yy === y || yy === y + h - 1 || xx === x || xx === x + w - 1) borde.push({ x: xx, y: yy }); else l.pintar(xx, yy, 'madera');
+        if (yy === y || yy === y + h - 1 || xx === x || xx === x + w - 1) borde.push({ x: xx, y: yy }); else l.pintar(xx, yy, piso);
     }
     // Puerta: casilla del borde (no esquina) que da a la calle o, si no, a cualquier exterior libre.
     const esquina = (p: Punto) => (p.x === x || p.x === x + w - 1) && (p.y === y || p.y === y + h - 1);
-    const afuera = (p: Punto) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).filter(q => l.dentro(q.x, q.y) && (q.x < x || q.x >= x + w || q.y < y || q.y >= y + h));
+    const afuera = (p: Punto) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).filter(q => l.dentro(q.x, q.y) && (q.x < x || q.x >= x + w || q.y < y || q.y >= y + h) && SUELO_INFO[l.suelo(q.x, q.y)].rol !== 'muro');
     const candidatas = borde.filter(p => !esquina(p) && afuera(p).length);
     const puerta = candidatas.find(p => afuera(p).some(q => esCalle(q.x, q.y))) || l.elegir(candidatas);
-    if (puerta) l.pintar(puerta.x, puerta.y, 'madera');
+    if (puerta) l.pintar(puerta.x, puerta.y, piso);
     const muros: PiezaColocada[] = [];
     for (const p of borde) if (p !== puerta) { const m = l.poner('muro', p.x, p.y, { forzar: true, comprobar: false }); if (m) muros.push(m); }
-    if (!l.conectado()) { for (const m of muros) l.quitar(m); for (const p of borde) l.pintar(p.x, p.y, 'hierba'); for (let yy = y + 1; yy < y + h - 1; yy++) for (let xx = x + 1; xx < x + w - 1; xx++) l.pintar(xx, yy, 'hierba'); return; }
+    if (!puerta || !l.conectado()) {
+        for (const m of muros) l.quitar(m);
+        l.suelos = suelosAntes;
+        return false;
+    }
     if (w * h >= 20 && l.azar() < .5) l.poner(l.elegir(['barril', 'caja', 'cofre']), x + 1, y + 1, { variante: l.entero(0, 2) });
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) l.piezas.push({ id: `p${l.n++}`, pieza: 'tejado', x: xx, y: yy, ancho: 1, alto: 1, variante: tejado });
+    return true;
+}
+
+function nieve(l: Lienzo, semilla: string, densidad: number) {
+    const relieve = ruido(`${semilla}:ventisca`, 3);
+    const cx = l.entero(2, l.w - 3), cy = l.entero(2, l.h - 3);
+    const ancho = Math.max(1.8, l.w * .17), alto = Math.max(1.6, l.h * .13);
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        const d = Math.hypot((x - cx) / ancho, (y - cy) / alto) + (relieve(x, y) - .5) * .5;
+        if (d < 1) l.pintar(x, y, 'hielo');
+    }
+    const sendero = Math.abs(cy - 1) > Math.abs(cy - (l.h - 2)) ? 1 : l.h - 2;
+    const entrada = { x: 0, y: sendero }, curva = { x: Math.floor(l.w * .43), y: sendero === 1 ? 0 : l.h - 1 };
+    const salida = { x: l.w - 1, y: sendero };
+    const marcar = (x: number, y: number) => {
+        l.pintar(x, y, 'camino');
+        l.reservadas.add(clave(x, y));
+    };
+    l.sendero(entrada, curva, 'camino', 0, marcar);
+    l.sendero(curva, salida, 'camino', 0, marcar);
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        if (l.suelo(x, y) !== 'nieve') continue;
+        const n = relieve(x, y);
+        if (n > .45 && l.azar() < (.12 + densidad * .48) * n) l.poner('pino_nevado', x, y, { variante: l.entero(0, 2) });
+        else if (n < .4 && l.azar() < .16) l.poner('roca', x, y);
+    }
+}
+
+function desierto(l: Lienzo, semilla: string, densidad: number) {
+    const relieve = ruido(`${semilla}:dunas`, 2.8);
+    const cx = l.entero(2, l.w - 3), cy = l.entero(2, l.h - 3), radio = 1.35 + Math.min(l.w, l.h) / 19;
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        const d = Math.hypot((x - cx) * .8, y - cy);
+        if (d < radio * .55) l.pintar(x, y, 'agua_profunda');
+        else if (d < radio) l.pintar(x, y, 'agua');
+        else if (d < radio + .7) l.pintar(x, y, 'tierra');
+        else if (relieve(x, y) > .48) l.pintar(x, y, 'duna');
+    }
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        const s = l.suelo(x, y);
+        if (s === 'tierra' && l.azar() < .28 + densidad * .24) l.poner('palmera', x, y, { variante: l.entero(0, 2) });
+        else if (s === 'duna' && l.azar() < .08 + densidad * .13) l.poner('cactus', x, y, { variante: l.entero(0, 2) });
+    }
+}
+
+/** La playa se dibuja frente al mar, con un bajío que sigue el perfil de la costa. */
+function costa(l: Lienzo, semilla: string, borde: number, curvatura: number) {
+    const oleaje = ruido(`${semilla}:costa`, Math.max(3, l.w / 3));
+    const orilla = Array.from({ length: l.w }, (_, x) => borde + Math.round((oleaje(x, 0) - .5) * curvatura));
+    for (let x = 0; x < l.w; x++) for (let y = orilla[x] - 1; y < l.h; y++) {
+        const delta = y - orilla[x];
+        l.pintar(x, y, delta <= 0 ? 'arena' : delta <= 2 ? 'agua' : 'agua_profunda');
+    }
+    return orilla;
+}
+
+function muelle(l: Lienzo, x: number, inicio: number, fin: number) {
+    for (let y = inicio; y <= fin; y++) for (let dx = 0; dx < 2; dx++) {
+        l.pintar(x + dx, y, 'muelle');
+        l.reservadas.add(clave(x + dx, y));
+    }
+    l.poner('noray', x, fin, { forzar: true });
+    l.poner('noray', x + 1, fin, { forzar: true, variante: 1 });
+    for (const lado of [x + 2, x - 1]) {
+        if (l.suelo(lado, fin - 1).startsWith('agua') && l.suelo(lado, fin).startsWith('agua') && l.poner('bote', lado, fin - 1)) break;
+    }
+}
+
+function mar(l: Lienzo, semilla: string, densidad: number) {
+    const orilla = costa(l, semilla, Math.floor(l.h * .36), Math.max(2, l.h * .3));
+    const xMuelle = l.entero(1, l.w - 3);
+    muelle(l, xMuelle, Math.min(orilla[xMuelle], orilla[xMuelle + 1]), Math.min(l.h - 1, Math.max(orilla[xMuelle], orilla[xMuelle + 1]) + 3));
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        const s = l.suelo(x, y);
+        if (s === 'agua' && l.azar() < .14 + densidad * .23) l.poner('coral', x, y, { variante: l.entero(0, 2) });
+        else if (s === 'hierba' && y >= orilla[x] - 3 && l.azar() < .08 + densidad * .22) l.poner('palmera', x, y, { variante: l.entero(0, 2) });
+    }
+}
+
+function infierno(l: Lienzo, semilla: string, densidad: number) {
+    const relieve = ruido(`${semilla}:caldera`, 3.4);
+    const puente = l.entero(2, l.w - 4);
+    for (let x = 0; x < l.w; x++) {
+        const cauce = Math.floor(l.h * .45 + (relieve(x, 0) - .5) * l.h * .4);
+        for (let y = 0; y < l.h; y++) {
+            if (y === cauce || y === cauce + 1 || (y === cauce + 2 && relieve(x, y) > .58)) {
+                l.pintar(x, y, x === puente || x === puente + 1 ? 'basalto' : 'lava');
+                l.reservadas.add(clave(x, y));
+            } else if (relieve(x, y) > .54 || Math.abs(y - cauce) <= 2) {
+                l.pintar(x, y, 'basalto');
+            }
+        }
+    }
+    for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        if (l.suelo(x, y) === 'lava' || l.azar() >= .1 + densidad * .2) continue;
+        l.poner(l.azar() < .8 ? 'espolon' : 'cristal', x, y, { variante: l.entero(0, 2) });
+    }
+}
+
+const TRAZADO_CIUDAD: Record<CiudadRegional, {
+    calle: SueloV4; casa: SueloV4; plaza: SueloV4; monumento: PiezaV4; jardin: PiezaV4; luz: PiezaV4;
+}> = {
+    ciudad_nevada: { calle: 'adoquin', casa: 'madera', plaza: 'losa', monumento: 'estatua', jardin: 'pino_nevado', luz: 'farol' },
+    ciudad_desertica: { calle: 'arenisca', casa: 'arenisca', plaza: 'mosaico', monumento: 'pozo', jardin: 'palmera', luz: 'farol' },
+    puerto: { calle: 'adoquin', casa: 'madera', plaza: 'muelle', monumento: 'puesto', jardin: 'caja', luz: 'farol' },
+    ciudad_subterranea: { calle: 'losa', casa: 'losa', plaza: 'mosaico', monumento: 'obelisco', jardin: 'estalagmita', luz: 'cristal' },
+    ciudad_infernal: { calle: 'basalto', casa: 'losa', plaza: 'mosaico', monumento: 'obelisco', jardin: 'espolon', luz: 'antorcha' },
+};
+
+function ciudadRegional(l: Lienzo, semilla: string, densidad: number, bioma: CiudadRegional) {
+    const tema = TRAZADO_CIUDAD[bioma];
+    const puerto = bioma === 'puerto', subterranea = bioma === 'ciudad_subterranea', infernal = bioma === 'ciudad_infernal';
+    const alto = puerto ? Math.max(5, Math.floor(l.h * .68)) : infernal || subterranea ? l.h - 1 : l.h;
+    const eje = (lado: number) => l.entero(Math.max(3, Math.floor(lado / 2) - 2), Math.min(lado - 5, Math.floor(lado / 2)));
+    const cx = eje(l.w), cy = eje(alto);
+    const pintarCalle = (x: number, y: number, suelo = tema.calle) => {
+        l.pintar(x, y, suelo);
+        l.reservadas.add(clave(x, y));
+    };
+    const esCalle = (x: number, y: number) => l.reservadas.has(clave(x, y));
+    if (puerto) {
+        const orilla = costa(l, semilla, alto, 1.5);
+        for (let x = 0; x < l.w; x++) pintarCalle(x, alto - 1, 'muelle');
+        muelle(l, cx, alto - 1, Math.min(l.h - 1, Math.max(orilla[cx], orilla[cx + 1]) + 2));
+        if (l.w >= 14) {
+            const otro = cx < l.w / 2 ? l.w - 4 : 2;
+            muelle(l, otro, alto - 1, l.h - 2);
+        }
+    }
+    if (infernal) for (let x = 0; x < l.w; x++)
+        l.pintar(x, l.h - 1, x === cx || x === cx + 1 ? 'basalto' : 'lava');
+    if (subterranea) for (let x = 0; x < l.w; x++)
+        l.pintar(x, l.h - 1, x === cx || x === cx + 1 ? 'losa' : 'roca');
+
+    for (let x = 0; x < l.w; x++) for (let dy = 0; dy < 2; dy++) pintarCalle(x, cy + dy);
+    for (let y = 0; y < alto; y++) for (let dx = 0; dx < 2; dx++) pintarCalle(cx + dx, y, puerto && y === alto - 1 ? 'muelle' : tema.calle);
+    for (let y = cy; y <= cy + 1; y++) for (let x = cx; x <= cx + 1; x++) pintarCalle(x, y, tema.plaza);
+    l.poner(tema.monumento, cx, cy, { forzar: true, variante: l.entero(0, 2) });
+
+    // Edificios separados por callejones y orientados hacia la plaza o el paseo marítimo.
+    const limite = puerto ? alto - 2 : alto - 1;
+    for (const [x0, x1] of [[0, cx - 1], [cx + 2, l.w - 1]]) for (const [y0, y1] of [[0, cy - 1], [cy + 2, limite]]) {
+        if (y1 < y0) continue;
+        const haciaAbajo = y1 < cy;
+        for (let x = x0; x <= x1;) {
+            const w = Math.min(x1 - x + 1, l.entero(3, 5)), h = Math.min(y1 - y0 + 1, l.entero(3, 5));
+            const y = haciaAbajo ? y1 - h + 1 : y0;
+            if (w < 3 || h < 3 || !casa(l, x, y, w, h, l.entero(0, 2), esCalle, tema.casa)) {
+                l.poner(tema.jardin, x + Math.floor(w / 2), y);
+            }
+            if (y1 - y0 >= h + 3 && l.azar() < .45 + densidad * .5) {
+                const fondo = haciaAbajo ? y0 : y1 - h + 1;
+                if (!casa(l, x, fondo, w, h, l.entero(0, 2), esCalle, tema.casa)) l.poner(tema.jardin, x, fondo);
+            }
+            x += w + 1;
+        }
+    }
+    for (const [x, y] of [[cx, cy - 1], [cx + 1, cy + 2], [cx - 2, cy + 1], [cx + 3, cy]]) {
+        if (!l.ocupadas.has(clave(x, y)) && esCalle(x, y)) l.poner(tema.luz, x, y, { forzar: true, variante: 1 });
+    }
+    if (puerto) for (let x = 1; x < l.w - 1; x += 3)
+        if (!l.ocupadas.has(clave(x, alto - 1)) && l.azar() < .45 + densidad * .45) l.poner('caja', x, alto - 1, { forzar: true });
+
+    const terreno = ruido(`${semilla}:alrededores`, 2.6);
+    const techadas = new Set(l.piezas.filter(p => p.pieza === 'tejado').flatMap(huellaPieza));
+    for (let y = 0; y < alto; y++) for (let x = 0; x < l.w; x++) {
+        if (!l.libre(x, y) || techadas.has(clave(x, y))) continue;
+        const s = l.suelo(x, y), n = terreno(x, y);
+        if (subterranea && x !== cx && x !== cx + 1 && (y === 0 || x === 0 || x === l.w - 1) && n > .5) {
+            l.pintar(x, y, 'roca');
+            if (!l.conectado()) l.pintar(x, y, s);
+        } else if (infernal && s === 'ceniza' && n > .7) {
+            l.pintar(x, y, n > .84 ? 'lava' : 'basalto');
+        } else if (!puerto && n > .6 && l.azar() < .09 + densidad * .2) {
+            l.poner(tema.jardin, x, y, { variante: l.entero(0, 2) });
+        }
+    }
 }
 
 function vacio(l: Lienzo, densidad: number) {
@@ -353,11 +574,15 @@ function caverna(l: Lienzo, semilla: string, densidad: number) {
     for (const k of vistos) { const [x, y] = k.split(',').map(Number); if (l.azar() < densidad * .06) l.poner('roca', x, y, { variante: l.entero(0, 2) }); }
 }
 
-const BASE_BIOMA: Record<BiomaV4, SueloV4> = { pradera: 'hierba', mazmorra: 'roca', ciudad: 'adoquin', vacio: 'abismo', cielo: 'cielo', caverna: 'roca' };
+const BASE_BIOMA: Record<BiomaV4, SueloV4> = {
+    pradera: 'hierba', nieve: 'nieve', desierto: 'arena', mar: 'hierba', mazmorra: 'roca', infierno: 'ceniza',
+    ciudad: 'adoquin', ciudad_nevada: 'nieve', ciudad_desertica: 'arena', puerto: 'arena',
+    ciudad_subterranea: 'basalto', ciudad_infernal: 'ceniza', vacio: 'abismo', cielo: 'cielo', caverna: 'roca',
+};
 
 /** Escena v4 completa para un tamaño dado. Determinista por semilla + bioma. */
 export function generarEscenaV4(w: number, h: number, op: OpcionesV4, previa?: EscenaV4): EscenaV4 {
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 8 || h < 8 || w > 24 || h > 24 || !(op.bioma in BASE_BIOMA) || !Number.isFinite(op.densidad) || op.densidad < 0 || op.densidad > 1 || op.semilla.length > 120)
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 8 || h < 8 || w > 24 || h > 24 || !esBiomaV4(op.bioma) || !Number.isFinite(op.densidad) || op.densidad < 0 || op.densidad > 1 || op.semilla.length > 120)
         throw Error('Configuración de generación inválida.');
     const protegidas = new Set(op.protegidas || []);
     const l = new Lienzo(w, h, BASE_BIOMA[op.bioma], azarEstable(`v4:${op.bioma}:${op.semilla}`), protegidas);
@@ -367,40 +592,52 @@ export function generarEscenaV4(w: number, h: number, op: OpcionesV4, previa?: E
         for (const p of previa.piezas) if (huellaPieza(p).some(k => protegidas.has(k))) { const c = { ...p, id: `p${l.n++}` }; l.piezas.push(c); if (PIEZAS_V4[c.pieza].capa === 'objetos') for (const k of huellaPieza(c)) { l.ocupadas.set(k, c); protegidas.add(k); } }
     }
     if (op.bioma === 'pradera') pradera(l, op.semilla, op.densidad);
+    else if (op.bioma === 'nieve') nieve(l, op.semilla, op.densidad);
+    else if (op.bioma === 'desierto') desierto(l, op.semilla, op.densidad);
+    else if (op.bioma === 'mar') mar(l, op.semilla, op.densidad);
     else if (op.bioma === 'mazmorra') mazmorra(l, op.densidad);
+    else if (op.bioma === 'infierno') infierno(l, op.semilla, op.densidad);
     else if (op.bioma === 'ciudad') ciudad(l, op.densidad);
     else if (op.bioma === 'vacio') vacio(l, op.densidad);
     else if (op.bioma === 'cielo') cielo(l, op.semilla, op.densidad);
-    else caverna(l, op.semilla, op.densidad);
+    else if (op.bioma === 'caverna') caverna(l, op.semilla, op.densidad);
+    else ciudadRegional(l, op.semilla, op.densidad, op.bioma);
     const escena: EscenaV4 = { ...l.escena(), bioma: op.bioma, ...(previa?.tactico ? { tactico: Object.fromEntries(Object.entries(previa.tactico).filter(([k]) => protegidas.has(k))) } : {}) };
     // Red de seguridad: si algo quedó aislado (p. ej. por protecciones), se abre lo que bloquea.
-    reparar(escena, w, h);
+    reparar(escena, w, h, protegidas);
     return escena;
 }
 
 /** Retira piezas bloqueantes y, si hace falta, descarta zonas aisladas hasta que todo lo transitable quede conectado. */
-export function reparar(e: EscenaV4, w: number, h: number) {
+function reparar(e: EscenaV4, w: number, h: number, protegidas: Set<string>) {
     const celdas = () => derivarCeldas(e, w, h);
     const ok = () => validarMapa({ id: '', version: 1, nombre: '', columnas: w, filas: h, celdas: celdas() }).length === 0;
     if (ok()) return;
-    for (const p of [...e.piezas].reverse()) { if (PIEZAS_V4[p.pieza].rol !== 'muro') continue; e.piezas = e.piezas.filter(o => o !== p); if (ok()) return; }
+    const piezaProtegida = (p: PiezaColocada) => huellaPieza(p).some(k => protegidas.has(k));
+    for (const p of [...e.piezas].reverse()) {
+        if (PIEZAS_V4[p.pieza].rol !== 'muro' || piezaProtegida(p)) continue;
+        e.piezas = e.piezas.filter(o => o !== p);
+        if (ok()) return;
+    }
     // Se conserva el mayor componente transitable; el resto vuelve a ser suelo base (o deja de bloquear).
     const c = celdas(), libre = (k: string) => c[k] !== 'muro', vistos = new Set<string>();
     let mayor: string[] = [];
+    let componenteProtegido: string[] | undefined;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const k0 = clave(x, y); if (!libre(k0) || vistos.has(k0)) continue;
         const comp = [k0]; vistos.add(k0);
         for (let i = 0; i < comp.length; i++) { const [cx, cy] = comp[i].split(',').map(Number); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = clave(nx, ny); if (nx >= 0 && ny >= 0 && nx < w && ny < h && libre(k) && !vistos.has(k)) { vistos.add(k); comp.push(k); } } }
         if (comp.length > mayor.length) mayor = comp;
+        if (comp.some(k => protegidas.has(k)) && !componenteProtegido) componenteProtegido = comp;
     }
-    const conservar = new Set(mayor), baseBloquea = SUELO_INFO[e.sueloBase].rol === 'muro';
+    const conservar = new Set(componenteProtegido || mayor), baseBloquea = SUELO_INFO[e.sueloBase].rol === 'muro';
     if (baseBloquea) {
-        for (const k of vistos) if (!conservar.has(k)) delete e.suelos[k];
-        e.piezas = e.piezas.filter(p => huellaPieza(p).every(k => !vistos.has(k) || conservar.has(k)));
+        for (const k of vistos) if (!conservar.has(k) && !protegidas.has(k)) delete e.suelos[k];
+        e.piezas = e.piezas.filter(p => piezaProtegida(p) || huellaPieza(p).every(k => !vistos.has(k) || conservar.has(k)));
     } else {
-        for (const [k, s] of Object.entries(e.suelos)) if (SUELO_INFO[s].rol === 'muro') delete e.suelos[k];
-        if (e.tactico) for (const [k, t] of Object.entries(e.tactico)) if (t === 'muro') delete e.tactico[k];
+        for (const [k, s] of Object.entries(e.suelos)) if (SUELO_INFO[s].rol === 'muro' && !protegidas.has(k)) delete e.suelos[k];
     }
+    if (!ok()) throw Error('Las casillas protegidas impiden conectar el mapa. Cambia la semilla o libera un paso.');
 }
 
 /** Mapa de combate completo con su procedencia v4. */
@@ -469,7 +706,7 @@ export function rellenarV4(m: MapaCombate, x: number, y: number, suelo: SueloV4)
 /** Validación estructural de una escena guardada o importada. */
 export function validarEscenaV4(e: unknown, w: number, h: number): string | undefined {
     const s = e as EscenaV4;
-    if (!s || typeof s !== 'object' || !(s.bioma in BASE_BIOMA) || !SUELOS_V4.includes(s.sueloBase) || !s.suelos || typeof s.suelos !== 'object' || !Array.isArray(s.piezas)) return 'Escena inválida.';
+    if (!s || typeof s !== 'object' || !esBiomaV4(s.bioma) || !SUELOS_V4.includes(s.sueloBase) || !s.suelos || typeof s.suelos !== 'object' || !Array.isArray(s.piezas)) return 'Escena inválida.';
     const valida = (k: string) => { if (!/^\d+,\d+$/.test(k)) return false; const [x, y] = k.split(',').map(Number); return x < w && y < h; };
     if (Object.entries(s.suelos).some(([k, v]) => !valida(k) || !SUELOS_V4.includes(v))) return 'Suelos inválidos.';
     if (s.piezas.length > 1728) return 'Demasiadas piezas.';

@@ -10,6 +10,7 @@ import ForjaEscenarios from '../../../components/ForjaEscenarios';
 import FormReglasDimension from '../../../components/dimensiones/FormReglasDimension';
 import ListaObjetos, { type FilaDimension } from '../../../components/dimensiones/ListaObjetos';
 import { describirReglas, validarCambioJugador } from '../../../lib/dimensiones';
+import { BIOMAS_DIMENSION_V4 } from '../../../lib/mapas-v4';
 import { FondoEscena } from '../../../components/dimensiones/FondoEscena';
 import '../../../components/dimensiones/dimensiones.css';
 
@@ -75,7 +76,7 @@ export default function MisDimensiones() {
                 </div>
                 <div>
                     {elegida.permisos.mapa
-                        ? <ForjaEscenarios key={elegida.id} mapa={elegida.mapa} ocupado={ocupado} conPisos={false} tamanoFijo biomas={['vacio', 'pradera', 'mazmorra', 'ciudad']} titulo="Decorar tu dimensión" textoAplicar="Guardar decoración"
+                        ? <ForjaEscenarios key={elegida.id} mapa={elegida.mapa} ocupado={ocupado} conPisos={false} tamanoFijo biomas={BIOMAS_DIMENSION_V4} titulo="Decorar tu dimensión" textoAplicar="Guardar decoración"
                             onAplicar={async m => { const d = { ...elegida, mapa: { ...m, pisos: undefined } }; await guardar(d); }} />
                         : <FondoEscena mapa={elegida.mapa} grande />}
                 </div>
