@@ -1536,7 +1536,7 @@ export function bloqueoPisosAccion(desde:CapaTablero,hacia:CapaTablero,e:Efecto,
   return bloqueoEntrePisos(desde,hacia,e.tablero?.alcance??1,oculto);
 }
 type FichaApuntable=FuenteHuella&{id:string;bando:string;posicion:Posicion;capa:CapaTablero};
-export const requiereFichaApuntada=(e:Efecto|undefined)=>!!e?.tablero&&e.tablero.forma==='individual'&&e.tablero.origen_area!=='lanzador'&&!e.tablero.movimiento_lanzador&&!e.zona&&!e.portal&&!e.dimension&&!e.manifestacion&&e.efecto!=='desplazamiento';
+export const requiereFichaApuntada=(e:Efecto|undefined)=>!!e?.tablero&&e.tablero.forma==='individual'&&e.tablero.origen_area!=='lanzador'&&!e.tablero.movimiento_lanzador&&!e.zona&&!e.portal&&!e.dimension&&!e.manifestacion&&e.vision?.modo!=='abrir'&&!['desplazamiento','transformacion'].includes(e.efecto);
 /** Motivo de bloqueo al apuntar a una ficha cuando la técnica va a un objetivo. */
 export function bloqueoObjetivoApuntado(e:Efecto,a:FichaApuntable,t: FichaApuntable&{caido?:boolean;vida?:number},mapa?:MapaCombate){
  const tactica=e.tablero;
@@ -3380,11 +3380,11 @@ export function usarObjeto(c:Combate,actorId:string,objetoId:string,efectoId:str
 export const PREFIJO_INVOCAR='invocar:';
 function cumpleFase(m:Combatiente,r:Efecto['requisito_forma']):boolean{
  if(!r)return true;
- if(!m.transformacion)return false;
- const etapa=definicionEnCombate(m)?.etapas.find(e=>e.id===m.transformacion?.etapa_id);
- if(etapa)return ((etapa.stats[r.atributo]||0)+(etapa.bonos?.[r.atributo]||0))>=r.minimo;
- const valor=m.stats[r.atributo]||0;
- return valor!==m.transformacion.stats_originales[r.atributo]&&valor>=r.minimo;
+ const formas=[...habilidadesDe(m),...Object.values(piezas(m))].flatMap(f=>(f.efectos||[]).flatMap(e=>e.transformacion?[e.transformacion]:[]));
+ const defineAtributo=(e:DefinicionTransformacion['etapas'][number])=>Object.hasOwn(e.stats,r.atributo)||Object.hasOwn(e.bonos||{},r.atributo);
+ if(!formas.some(d=>d.etapas.some(defineAtributo)))return (estadisticas(m)[r.atributo]||0)>=r.minimo;
+ const etapa=formas.find(d=>d.id===m.transformacion?.definicion_id)?.etapas.find(e=>e.id===m.transformacion?.etapa_id);
+ return !!etapa&&defineAtributo(etapa)&&((etapa.stats[r.atributo]||0)+(etapa.bonos?.[r.atributo]||0))>=r.minimo;
 }
 /** Habilidades del combatiente que traen una criatura. */
 export function fuentesInvocacion(m:Combatiente):Fuente[]{
@@ -4787,15 +4787,20 @@ export function atacarCasilla(c:Combate,actorId:string,accionId:string,punto:Pos
  const bloque=bloqueDe(a,origen,punto),alcance=act.efecto.tablero?.alcance??1;
  if(Math.max(Math.abs(bloque.x),Math.abs(bloque.y))>alcance)throw Error('La casilla está fuera del alcance de la acción.');
  const t=act.efecto.tablero;
- const area=t?areaDesdeFicha(a,origen,punto,t,dims,mapaDe(c,a)):casillasHuella(a,origenDelBloque(a,origen,bloque));
+ const desde=pisoDe(c,a),hacia=desde&&(punto.capa||desde);
+ if(desde&&hacia){const bloqueo=bloqueoPisosAccion(desde,hacia,act.efecto);if(bloqueo)throw Error(bloqueo);}
+ const picado=ataqueEnVuelo(capaCombatiente(a),act.efecto)==='picado';
+ if(picado&&!destinoDelPicado(c,a,origen,pos))throw Error('Necesitas una casilla libre cerca para aterrizar después del ataque.');
+ const area=t?areaDesdeFicha(a,origen,punto,t,dims,a.en_dimension?mapaDe(c,a):mapaDeCapa(c.mapa,hacia)):casillasHuella(a,origenDelBloque(a,origen,bloque));
  const celdas=new Set(area.map(claveHuella));
- const ocupante=c.miembros.find(m=>m.id!==a.id&&m.vida>0&&mismoTablero(m,a)&&!m.neutral&&!bajoTierra(m)
+ const ocupante=c.miembros.find(m=>m.id!==a.id&&m.vida>0&&mismoTablero(m,a)&&(!hacia||pisoDe(c,m)===hacia)&&!(act.efecto.suelo&&capaCombatiente(m)==='aire')&&!m.neutral&&!bajoTierra(m)
   &&(!t||objetivoDelArea(a,m,act.efecto))&&casillasHuella(m,pos[m.id]).some(q=>celdas.has(claveHuella(q))));
  if(ocupante&&alcanceVisibleEntreFichas(a,origen,{},punto,alcance,mapaDe(c,a)))return actuarConReacciones(c,actorId,accionId,ocupante.id,rng,false,punto);
  return registrar(c,()=>{
   const n=copia(c),m=n.miembros.find(x=>x.id===actorId)!;
   m.accion_usada=true;
   log(n,`${m.nombre} ataca a ciegas la casilla ${punto.x+1}, ${punto.y+1}: golpe al vacío.`);
+  if(picado)terminarPicado(n,m,rng);
   trasActuarEnLuz(n,m.id,act.efecto,'accion');
   areasPendientes.set(n,area);
   n.evento_visual={id:crypto.randomUUID(),emisor:m.id,nombre:m.nombre,dados:[],resultado:'Fallo',desde:origen,hasta:punto,area};

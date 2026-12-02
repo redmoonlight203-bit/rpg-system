@@ -247,7 +247,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
  // Ataque a ciegas: acciones de un objetivo contra casillas oscuras o en penumbra dentro de su alcance.
  const individualCiega=!!habilidad&&!moviendo&&habilidad.efecto==='dano'&&(!habilidad.tablero||habilidad.tablero.forma==='individual')&&!patron;
  const ciegaEn=(p:Posicion,f?:FichaTablero)=>{
-  if(!onAtaqueCiego||!individualCiega||!origen||ocupado||!puedeEjecutar)return false;
+  if(!onAtaqueCiego||!individualCiega||!origen||ocupado||!puedeEjecutar||motivoArea)return false;
   const k=`${p.x},${p.y}`;
   if(f&&!penumbra.has(k))return false;
   if(celdasVisibles?.has(k)&&!penumbra.has(k))return false;
@@ -300,7 +300,7 @@ export function TableroCombate({fichas,columnas=12,filas=8,actual,objetivo,movie
    if(!meta||!clave||!alcanzables[clave]||ocupado||celdasVisibles&&!celdasVisibles.has(clave)||(f&&enPisoVista(f)&&f.id!==mueve?.id)){if(f)onObjetivo(f.id);return;}
    setDestino(meta);ejecutarSi('mov:'+clave,()=>{onMover(meta);setDestino(null);});return;
   }
-  if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(p));return;}
+  if(ciegaEn(p,f)){ejecutarSi('ciego:'+k,()=>onAtaqueCiego!(conPiso(p)));return;}
   if(t){
    if(f)onObjetivo(f.id);
    if(!puedeApuntar||bloqueoHabilidad||celdasVisibles&&!celdasVisibles.has(k))return;

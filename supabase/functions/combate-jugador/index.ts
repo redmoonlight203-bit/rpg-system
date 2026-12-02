@@ -113,7 +113,9 @@ Deno.serve(async req=>{
     // Ataque a ciegas: la casilla puede estar a oscuras; el motor decide si hay alguien.
     if(dirigido||!c.politica?.luz)throw Error('Ataque a ciegas no disponible.');
     if(typeof body.accion_id!=='string'||body.accion_id.length>300||!body.centro||!Number.isInteger(body.centro.x)||!Number.isInteger(body.centro.y))throw Error('Acción o casilla inválidas.');
-    next=atacarCasilla(c,m.id,body.accion_id,{x:body.centro.x,y:body.centro.y},rng);resultado=next.resultado;
+    const {x,y,capa}=body.centro;
+    if(capa!==undefined&&!['aire','suelo','agua','subsuelo','plano'].includes(capa))throw Error('Piso inválido.');
+    next=atacarCasilla(c,m.id,body.accion_id,{x,y,capa},rng);resultado=next.resultado;
    }
    else if(body.operacion==='invocar'){if(dirigido||typeof body.habilidad_id!=='string'||body.habilidad_id.length>120)throw Error('Invocación inválida.');next=solicitarInvocacion(c,m.id,body.habilidad_id,body.propuesta);}
    else if(body.operacion==='cancelar_invocacion')next=cancelarInvocacion(c,m.id);
