@@ -10,7 +10,7 @@ import { useDialogo } from '../../../components/Dialogo';
 import ForjaEscenarios from '../../../components/ForjaEscenarios';
 import FormReglasDimension from '../../../components/dimensiones/FormReglasDimension';
 import ListaObjetos, { type FilaDimension } from '../../../components/dimensiones/ListaObjetos';
-import { generarMapaV4 } from '../../../lib/mapas-v4';
+import { BIOMAS_DIMENSION_V4, generarMapaV4 } from '../../../lib/mapas-v4';
 import { REGLAS_BASE, describirReglas, validarDimension, type FichaParticipante } from '../../../lib/dimensiones';
 import type { MapaCombate } from '../../../lib/combate';
 import '../../../components/dimensiones/dimensiones.css';
@@ -111,7 +111,7 @@ export default function Dimensiones() {
                 </div>
                 <div>
                     <h3>Escenario</h3>
-                    <ForjaEscenarios key={borrador.id || 'nueva'} mapa={borrador.mapa} ocupado={ocupado} conPisos={false} biomas={['vacio', 'pradera', 'mazmorra', 'ciudad']} titulo="Decorar la dimensión" textoAplicar="Usar este escenario" onAplicar={async m => { setBorrador(b => b && { ...b, mapa: { ...m, pisos: undefined } }); setAviso('Escenario listo: guarda la dimensión para conservarlo.'); }} />
+                    <ForjaEscenarios key={borrador.id || 'nueva'} mapa={borrador.mapa} ocupado={ocupado} conPisos={false} biomas={BIOMAS_DIMENSION_V4} titulo="Decorar la dimensión" textoAplicar="Usar este escenario" onAplicar={async m => { setBorrador(b => b && { ...b, mapa: { ...m, pisos: undefined } }); setAviso('Escenario listo: guarda la dimensión para conservarlo.'); }} />
                 </div>
             </div>
             <footer className="dim-pie">

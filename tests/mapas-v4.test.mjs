@@ -39,6 +39,59 @@ test('v4: cada bioma usa sus propios elementos',()=>{
  assert.equal(m('cielo').piezas.length,0);
 });
 
+test('v4: regiones y ciudades nuevas son reproducibles y conservan sus rasgos al importar',()=>{
+ const dimensiones=[[8,8],[8,24],[24,8],[12,20],[20,12],[24,24]];
+ const rasgos={
+  nieve:['hielo'],
+  desierto:['agua_profunda','tierra'],
+  mar:['agua','agua_profunda','muelle'],
+  infierno:['lava','basalto'],
+  ciudad_nevada:['nieve','adoquin','madera'],
+  ciudad_desertica:['arena','arenisca','mosaico'],
+  puerto:['agua','muelle','adoquin'],
+  ciudad_subterranea:['roca','losa','mosaico'],
+  ciudad_infernal:['lava','basalto','mosaico'],
+ };
+ for(const [bioma,suelos] of Object.entries(rasgos)){
+  const mapas=new Set();
+  for(let i=0;i<24;i++){
+   const [w,h]=dimensiones[i%dimensiones.length],op={semilla:`region-${i}`,bioma,densidad:(i%5)/4};
+   const m=v4.generarMapaV4(base(w,h),op),e=m.procedural.escena;
+   const json=JSON.stringify(m);
+   assert.equal(json,JSON.stringify(v4.generarMapaV4(base(w,h),op)));
+   assert.equal(validarMapa(m).length,0,`${bioma} ${w}×${h} ${i}`);
+   for(const suelo of suelos) assert.ok([e.sueloBase,...Object.values(e.suelos)].includes(suelo),`${bioma} tiene ${suelo}`);
+   if(bioma.startsWith('ciudad_')||bioma==='puerto') assert.ok(e.piezas.some(p=>p.pieza==='tejado'),`${bioma} tiene edificios`);
+   assert.equal(JSON.stringify(leerArchivoMapa(json)),json);
+   mapas.add(JSON.stringify(e));
+  }
+  assert.ok(mapas.size>=21,`${bioma} cambia con la semilla (${mapas.size} diseños)`);
+ }
+});
+
+test('v4: pisos y edición distinguen agua, hielo, muelles y lava',()=>{
+ for(const bioma of ['mar','puerto','nieve','infierno','ciudad_infernal']){
+  const m=v4.generarMapaV4(base(16,16),{semilla:'pisos-regionales',bioma,densidad:.6});
+  const e=m.procedural.escena,agua=v4.celdasAgua(m);
+  if(bioma==='mar'||bioma==='puerto'){
+   const bote=e.piezas.find(p=>p.pieza==='bote');
+   assert.ok(bote,`${bioma} tiene un bote junto al muelle`);
+   for(const k of v4.huellaPieza(bote)) assert.equal(agua[k],undefined);
+  }
+  for(const [k,s] of Object.entries(e.suelos)){
+   if(s.startsWith('agua')) assert.equal(agua[k],undefined);
+   if(s==='muelle'||s==='hielo'||s==='lava') assert.equal(agua[k],'muro');
+   if(s==='lava') assert.equal(m.celdas[k],'peligro');
+   if(s==='hielo') assert.equal(m.celdas[k],'dificil');
+  }
+  const pintado=v4.editarV4(m,0,0,{tipo:'suelo',suelo:'lava'});
+  assert.equal(pintado.celdas['0,0'],'peligro');
+  const protegido=v4.editarV4(pintado,0,0,{tipo:'proteger'});
+  const nuevo=v4.generarMapaV4(protegido,{semilla:'regeneracion',bioma:'ciudad_desertica',densidad:.7,protegidas:protegido.procedural.protegidas});
+  assert.equal(nuevo.procedural.escena.suelos['0,0'],'lava');
+ }
+});
+
 test('v4: celdas tácticas derivadas de suelos y piezas',()=>{
  const e={bioma:'pradera',sueloBase:'hierba',suelos:{'1,1':'agua','2,2':'abismo'},piezas:[{id:'a',pieza:'arbusto',x:3,y:3,ancho:1,alto:1},{id:'b',pieza:'penasco',x:5,y:5,ancho:2,alto:2},{id:'c',pieza:'pinchos',x:1,y:1,ancho:1,alto:1}],tactico:{'0,0':'cobertura','2,2':'suelo'}};
  const c=v4.derivarCeldas(e,8,8);
