@@ -79,7 +79,7 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
    <Interruptor etiqueta="Sustituye un concepto básico (desarmado o guardia)" valor={!!e.concepto} onChange={v=>patch({concepto:v?e.concepto||structuredClone({...DESARMADO_BASE,nombre:'Mordisco',dano:{...DESARMADO_BASE.dano,cantidad:2,caras:6,tipo_dano:'perforante'},requiere_mano:false}):undefined})}/>
    {e.concepto&&<EditorConcepto valor={e.concepto} onChange={concepto=>patch({concepto})}/>}
    {e.concepto?.id==='desarmado'&&<button type="button" className="yq-boton" onClick={onAnimacion}>Editar animación</button>}
-   <Interruptor etiqueta="Contención irreversible" valor={!!e.contencion} onChange={v=>patch({contencion:v?nuevaContencion():undefined})}/>
+   <Interruptor etiqueta="Contención irreversible" valor={!!e.contencion} onChange={v=>patch(v?{contencion:nuevaContencion(),estado:e.estado||e.nombre||'Contención'}:{contencion:undefined})}/>
    {e.contencion&&<div className="yq-fila">
     <label>Umbral de vida (%)<Rueda nombre="umbral-contencion" etiqueta="Umbral de ruptura" valor={e.contencion.umbral_pct} min={1} max={99} onChange={umbral_pct=>patch({contencion:{...e.contencion!,umbral_pct}})}/></label>
     <label>Dados añadidos por turno<Rueda nombre="contencion-dados" etiqueta="Dados añadidos por turno" valor={e.contencion.dados_por_turno} min={1} max={10} onChange={dados_por_turno=>patch({contencion:{...e.contencion!,dados_por_turno}})}/></label>
@@ -131,7 +131,7 @@ export default function EditorAccion({b,nodo,operar,onAnimacion}:EditorNodoProps
     :{rafaga:undefined})}/>
    {e.rafaga&&<p className="yq-nota">{e.cantidad} disparos de 1d{e.caras}{e.modificador?` ${e.modificador>0?'+':'−'} ${Math.abs(e.modificador)}`:''}: cada uno tira para impactar por separado y puede ir al mismo enemigo o a otro. El coste se paga una vez. Tras el primer disparo solo se puede seguir disparando o moverse; los que queden se pierden al terminar el turno.</p>}
   </>}
-  {e.efecto==='estado'&&<Interruptor etiqueta="Implantar una orden condicionada" valor={!!e.orden_condicionada} onChange={v=>patch(v?{orden_condicionada:nuevaOrden(),tablero:{forma:'individual',tamano:0,afecta:'enemigos',alcance:8},salvacion:{cd:18,atributo:'salvacion',exito:'anula'}}:{orden_condicionada:undefined})}/>}
+  {e.efecto==='estado'&&<Interruptor etiqueta="Implantar una orden condicionada" valor={!!e.orden_condicionada} onChange={v=>patch(v?{orden_condicionada:nuevaOrden(),estado:e.estado||'Orden condicionada',tablero:{forma:'individual',tamano:0,afecta:'enemigos',alcance:8},salvacion:{cd:18,atributo:'salvacion',exito:'anula'}}:{orden_condicionada:undefined})}/>}
   {e.orden_condicionada&&<div className="yq-fila">
    <label>Disparador<select value={e.orden_condicionada.disparador} onChange={x=>{const disparador=x.target.value as NonNullable<Efecto['orden_condicionada']>['disparador'];patch({orden_condicionada:{...e.orden_condicionada!,disparador,resultado:disparador==='ataque'?e.orden_condicionada!.resultado:'cancelar'}});}}>
     <option value="ataque">Ataque a un objetivo</option><option value="tecnica">Uso de otra técnica</option><option value="movimiento">Movimiento voluntario</option>

@@ -6950,7 +6950,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
             return n;
         }
         if (e.efecto === "estado") {
-            if (!e.estado && !e.estado_def && !e.estado_tipo && e.tablero?.desplazamiento) {
+            if (e.desplaza_sin_estado || !e.estado && !e.estado_def && !e.estado_tipo && e.tablero?.desplazamiento) {
                 secundariosTablero(n, a, t, e, centro, supera);
                 return n;
             }

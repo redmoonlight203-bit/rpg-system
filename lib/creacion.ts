@@ -158,6 +158,8 @@ export type Efecto = {
   contencion?: DefinicionContencion;
   /** Limita esta técnica a los afectados por el dominio activo del lanzador. */
   requiere_dominio?: boolean;
+  /** Resuelve el desplazamiento configurado sin aplicar un estado al objetivo. */
+  desplaza_sin_estado?: boolean;
   /** Vínculo con la plantilla viva de la que viene este efecto (Yunque). */
   origen?: OrigenPlantilla;
   /** Ataque múltiple: cada dado es un disparo con su propia tirada para impactar y su propio objetivo (puede repetirse).
@@ -466,6 +468,7 @@ export function validarEfectos(efectos: Efecto[]): string | null {
     const errorVision=validarVision(e.vision);if(errorVision)return errorVision;
     const errorContencion=validarContencion(e.contencion);if(errorContencion)return errorContencion;
     if(e.contencion&&!e.solo_pasivo)return 'La contención es una pasiva, no una acción voluntaria.';
+    if(e.desplaza_sin_estado!==undefined&&(typeof e.desplaza_sin_estado!=='boolean'||e.desplaza_sin_estado&&(e.efecto!=='estado'||!e.tablero?.desplazamiento)))return 'El desplazamiento sin estado necesita una atracción o un empujón.';
     const errorOrden=validarOrden(e.orden_condicionada);if(errorOrden)return errorOrden;
     if(e.requiere_dominio!==undefined&&(typeof e.requiere_dominio!=='boolean'||e.requiere_dominio&&!e.tablero))return 'La técnica de dominio requiere un alcance de tablero.';
     if(e.orden_condicionada&&(e.efecto!=='estado'||e.solo_pasivo||e.tablero?.forma!=='individual'||e.salvacion?.exito!=='anula'||e.tablero.afecta==='yo'))return 'La orden requiere una acción de estado con un objetivo y salvación que la anula.';

@@ -2568,7 +2568,7 @@ function resolverEfecto(n:Combate,a:Combatiente,t:Combatiente,e:Efecto,act:Accio
       return n;
     }
     if (e.efecto === "estado") {
-      if(!e.estado&&!e.estado_def&&!e.estado_tipo&&e.tablero?.desplazamiento){secundariosTablero(n,a,t,e,centro,supera);return n;}
+      if(e.desplaza_sin_estado||!e.estado&&!e.estado_def&&!e.estado_tipo&&e.tablero?.desplazamiento){secundariosTablero(n,a,t,e,centro,supera);return n;}
       if (supera) {
         log(n, `${t.nombre} evita el estado.`);
         return n;

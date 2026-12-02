@@ -13,7 +13,7 @@ const alrededor=(tamano:number,afecta:'todos'|'enemigos'='enemigos')=>({alcance:
 const aturdido=definicionBase('aturdido')!;
 const quemadura=definicionBase('quemadura');
 const separado={emisor:'manifestacion' as const};
-const accion=(id:string,datos:Partial<Efecto>&{nombre:string})=>({tipo:'accion' as const,datos:{...nuevoEfecto(),id,efecto:'estado' as const,cantidad:0,coste_ph:0,...datos}});
+const accion=(id:string,datos:Partial<Efecto>&{nombre:string})=>({tipo:'accion' as const,datos:{...nuevoEfecto(),id,efecto:'estado' as const,estado:datos.nombre,cantidad:0,coste_ph:0,...datos}});
 const regla=(id:string,datos:Partial<Regla>&{nombre:string})=>({tipo:'cuando' as const,datos:{...nuevaRegla(),id,...datos}});
 const fase=(minimo:number)=>({atributo:'fase_rei_gan',minimo});
 
@@ -35,7 +35,7 @@ export const PLANTILLAS_MATRIARCA:Plantilla[]=[
    salvacion:{...salvacion,exito:'solo_estado'},estado_impacto:aturdido,tablero:{...alrededor(3),forma:'cuadrado'},vfx:{impacto:vfx('reencuentro')}}),
   accion('proteccion-lunar',{nombre:'Protección lunar',imagen:icono('abrazo'),coste_ph:1,duracion:1,estado:'Protección lunar',estado_def:proteccion,
    remoto:separado,tablero:{...alrededor(3,'todos'),afecta_lanzador:true},vfx:{lanzamiento:vfx('proteccion'),impacto:vfx('proteccion')}}),
-  accion('atraccion-lunar',{nombre:'Atracción lunar',imagen:icono('petalos'),coste_ph:2,remoto:separado,salvacion:{...salvacion,exito:'anula'},
+  accion('atraccion-lunar',{nombre:'Atracción lunar',imagen:icono('petalos'),coste_ph:2,desplaza_sin_estado:true,remoto:separado,salvacion:{...salvacion,exito:'anula'},
    tablero:{...alrededor(4,'todos'),desplazamiento:{tipo:'atraer',casillas:2,cuando:'fallo_salvacion'}},vfx:{lanzamiento:vfx('atraccion')}}),
   accion('lluvia-petalos',{nombre:'Lluvia de pétalos',efecto:'dano',cantidad:3,caras:8,coste_ph:2,tipo_dano:'cortante',imagen:icono('petalos'),remoto:separado,tablero:alrededor(3),vfx:{lanzamiento:vfx('petalos'),impacto:vfx('petalos')}}),
   accion('reflejo-lunar',{nombre:'Reflejo lunar',coste_ph:1,imagen:icono('reflejo'),remoto:{requiere:'separado'},reaccion:{disparador:'antes_ser_atacado',principal:{intercambiar:{},animacion:vfx('reflejo')}}}),
