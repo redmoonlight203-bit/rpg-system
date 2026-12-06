@@ -24,7 +24,7 @@ test('una pasiva al iniciar el turno reproduce su animación sobre la criatura',
  const iniciar=animacion=>{let n=Edge.agregar(Edge.nuevoCombate(),lobo(animacion),'jugador',()=>20);n=Edge.agregar(n,enemigo,'enemigo',()=>1);return Edge.turnoConReacciones(n,'iniciar',dado);};
  const con=iniciar({id:onda,escala:3});
  assert.equal(con.actual,'a');
- assert.deepEqual(JSON.parse(JSON.stringify(con.evento_visual?.activaciones||[])).filter(a=>a.animacion===onda),[{id:'0',animacion:onda,posicion:{x:1,y:1},escala:3}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(con.evento_visual?.activaciones||[])).filter(a=>a.animacion===onda),[{id:'0',objetivo:'a',animacion:onda,posicion:{x:1,y:1},escala:3}]);
  assert.equal((iniciar().evento_visual?.activaciones||[]).length,0);
 });
 

@@ -6,6 +6,7 @@ import {buscarVFX,esLanzamientoRayoDivino,separarVFX,transformacionClipVFX,trans
 import {ColaVisual} from '../lib/cola-visual';
 import {FRACCION_AVANCE_HAZ} from '../lib/secuencia-vfx';
 import {precargarVFX} from '../lib/precarga-vfx';
+import {aspectoEstadoOcular} from '../lib/estados';
 import './vfx.css';
 
 type Lote={id:string;clips:ClipVFX[];pantalla?:string;contenedorPantalla?:HTMLElement};
@@ -55,7 +56,11 @@ function Haz({clip,columnas,filas}:{clip:ClipVFX;columnas:number;filas:number}){
 function ImagenDiferida({clip,src}:{clip:ClipVFX;src:string}){
  const [visible,setVisible]=useState(clip.inicio===0);
  useEffect(()=>{const timer=setTimeout(()=>setVisible(true),clip.inicio);return()=>clearTimeout(timer);},[clip.inicio]);
- return visible?<img src={src} alt="" style={{transform:transformacionClipVFX(clip)}}/>:null;
+ const estado=aspectoEstadoOcular(clip.estado);
+ return visible?<>
+  <img src={src} alt="" style={{transform:transformacionClipVFX(clip)}}/>
+  {estado&&<strong className="vfx-estado-ocular" style={{'--estado-ocular':estado.color} as CSSProperties}>{estado.etiqueta}</strong>}
+ </>:null;
 }
 export default function EfectosCombate({eventos=SIN_EVENTOS,columnas,filas}:{eventos?:readonly EventoVisual[];columnas:number;filas:number}){
  const [lotes,setLotes]=useState<Lote[]>([]);

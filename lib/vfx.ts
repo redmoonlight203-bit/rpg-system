@@ -67,7 +67,7 @@ export function validarVFX(config:ConfiguracionVFX|AnimacionEtapa|undefined):str
 }
 
 import type {EventoVisual,Posicion} from './combate';
-export type ClipVFX={id:string;animacion:string;desde:Posicion;hasta:Posicion;inicio:number;duracion:number;escala:number;giro?:number;salto?:boolean;oculto?:boolean;haz?:boolean;contacto?:boolean;horizontal?:boolean;vertical?:boolean};
+export type ClipVFX={id:string;animacion:string;desde:Posicion;hasta:Posicion;inicio:number;duracion:number;escala:number;giro?:number;salto?:boolean;oculto?:boolean;haz?:boolean;contacto?:boolean;horizontal?:boolean;vertical?:boolean;estado?:string};
 export function esLanzamientoRayoDivino(clip:ClipVFX){
  return (clip.id==='salida'||clip.id==='lanzamiento-origen')&&separarVFX(clip.animacion).base==='foundry-divine-beam';
 }
@@ -189,9 +189,21 @@ export function planificarVFX(evento:EventoVisual):ClipVFX[]{
   const clip=clips[clips.length-1];if(clip?.id==='etapa-'+t.id)clip.escala=t.escala||1.5;
  }
  for(const a of evento.activaciones||[]){
+  const coincidencia=a.estado?tecnica.find(c=>c.animacion===a.animacion&&!c.haz&&mismaCasillaVFX(c.desde,c.hasta)&&mismaCasillaVFX(c.hasta,a.posicion)):undefined;
+  if(coincidencia){
+   coincidencia.estado=a.estado;
+   coincidencia.duracion=Math.max(coincidencia.duracion,1100);
+   continue;
+  }
   const anterior=clips.length;
   agregar('regla-'+a.id,a.animacion,a.posicion,a.posicion,a.golpe?alGolpe(a.posicion):0);
-  if(clips.length>anterior)clips[anterior].escala=a.escala||1.5;
+  if(clips.length>anterior){
+   clips[anterior].escala=a.escala||1.5;
+   if(a.estado){
+    clips[anterior].estado=a.estado;
+    clips[anterior].duracion=Math.max(clips[anterior].duracion,1100);
+   }
+  }
  }
  return clips;
 }

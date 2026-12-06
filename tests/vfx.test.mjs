@@ -35,6 +35,14 @@ test('un proyectil enlaza lanzamiento, recorrido e impacto sin alterar posicione
  assert.equal(p.length,3);assert.ok(p[1].inicio>0);assert.equal(p[2].inicio,p[1].inicio+p[1].duracion);assert.equal(p[1].hasta.x,6);assert.equal(JSON.stringify(evento),original);
  assert.equal(validarVFX(vfx),null);assert.ok(validarVFX({impacto:'no-existe'}));assert.ok(validarVFX({escala:99}));
 });
+test('una aplicación ocular confirmada rotula el impacto una sola vez',()=>{
+ const planificar=cargarDependencia('vfx').planificarVFX;
+ const base={...evento,vfx:{impacto:'rei-gan-dominacion-ocular'}};
+ assert.equal(planificar(base)[0].estado,undefined);
+ const clips=planificar({...base,activaciones:[{id:'0',objetivo:'b',posicion:base.hasta,animacion:'rei-gan-dominacion-ocular',estado:'control_mental'}]});
+ assert.equal(clips.length,1);
+ assert.equal(clips[0].estado,'control_mental');
+});
 test('teletransporte omite trayecto, salto dibuja arco y atracción anima posiciones reales',()=>{
  const movimiento={id:'a',desde:{x:1,y:1},hasta:{x:4,y:2},tipo:'teletransporte'};
  let p=planificarVFX({...evento,hasta:undefined,movimientos:[movimiento]});assert.ok(!p.some(c=>c.id.startsWith('estela')));assert.equal(p.find(c=>c.id==='llegada-a').hasta.x,4);

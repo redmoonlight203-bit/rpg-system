@@ -174,5 +174,12 @@
 .ficha-estados>span.estado-elemental{color:#a8ddff;border-color:#6cc8ff99}
 .ficha-estados>span.estado-fisico{color:#ffc3a8;border-color:#d9734a99}
 .ficha-estados b{padding:0 3px;border-radius:999px;background:#0c0a13ee;font:700 9px/1.5 var(--font-sans,sans-serif);color:#f1e4bd}
+.ficha-ocular{position:absolute;z-index:7;display:grid;place-items:center;width:clamp(20px,1.85vw,32px);aspect-ratio:1;pointer-events:none;background:#130e22;border:2px solid var(--estado-ocular);box-shadow:0 0 0 1px #050309,0 0 10px color-mix(in srgb,var(--estado-ocular) 68%,transparent)}
+.campo .ficha-ocular img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.ficha-ocular-fase{top:-8%;left:-12%;border-radius:50%;width:clamp(18px,1.55vw,26px)}
+.ficha-ocular-estado{right:-11%;bottom:3%;border-radius:5px}
+.ficha-ocular b,.ficha-ocular small{position:absolute;color:#fff;border-radius:8px;background:#161022;border:1px solid var(--estado-ocular);font:800 10px/1.35 var(--font-sans,sans-serif);padding:0 3px;white-space:nowrap}
+.ficha-ocular b{right:-4px;bottom:-5px}
+.ficha-ocular small{left:-6px;top:-7px}
 .campo-estados-chips{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
 @media (prefers-reduced-motion:reduce){.campo-estados-chips .estado-chip{animation:none}}
