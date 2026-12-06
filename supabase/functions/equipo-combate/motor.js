@@ -1395,6 +1395,19 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
+const ASPECTOS_OCULARES = {
+    asustado: { etiqueta: 'Asustado', recurso: 'trance-ocular', color: '#fbbf65', prioridad: 3 },
+    hipnotizado: { etiqueta: 'Hipnosis', recurso: 'ilusion-ocular', color: '#d8a7ff', prioridad: 4 },
+    disonancia_perceptiva: { etiqueta: 'Disonancia', recurso: 'falsa-percepcion', color: '#76dcff', prioridad: 4 },
+    control_mental: { etiqueta: 'Control mental', recurso: 'dominacion-ocular', color: '#ff8dbb', prioridad: 1 },
+    dominio_ocular: { etiqueta: 'Dominio ocular', recurso: 'dominio-marchito', color: '#ff747d', prioridad: 1 },
+    colapso_energetico: { etiqueta: 'Colapso', recurso: 'colapso-energetico', color: '#6cf5db', prioridad: 2 },
+    sueno_eterno: { etiqueta: 'Sueño eterno', recurso: 'sueno-eterno', color: '#a7baff', prioridad: 0 },
+    llama_negra: { etiqueta: 'Llama negra', recurso: 'llama-objetivo', color: '#c3a0f5', prioridad: 2 },
+};
+function aspectoEstadoOcular(clave) {
+    return clave && Object.hasOwn(ASPECTOS_OCULARES, clave) ? ASPECTOS_OCULARES[clave] : undefined;
+}
 const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
 const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
@@ -1697,7 +1710,7 @@ const elementoVacio = (id = 'elemento_nuevo', base = 'fuego') => { const b = ele
 
 return { definicionElemento };
 })();
-const { TIPOS_ESTADO_LEGADO, iconoEstado, capaDeEstados, describirEstado, definicionDe, definicionBase, primitivas, bonosDefinicion, turnosIniciales, movimientoPermitido, permiteReacciones } = (() => {
+const { TIPOS_ESTADO_LEGADO, iconoEstado, capaDeEstados, describirEstado, definicionDe, definicionBase, primitivas, bonosDefinicion, turnosIniciales, movimientoPermitido, permiteReacciones, aspectoEstadoOcular } = (() => {
 const { validarInmunidades } = (() => {
 const TIPOS_INMUNIDAD = ['dano', 'estado', 'categoria'];
 const MODOS_INMUNIDAD = ['bloquear_dano', 'bloquear_aplicacion', 'bloquear_todo', 'resistir'];
@@ -1838,6 +1851,19 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
+const ASPECTOS_OCULARES = {
+    asustado: { etiqueta: 'Asustado', recurso: 'trance-ocular', color: '#fbbf65', prioridad: 3 },
+    hipnotizado: { etiqueta: 'Hipnosis', recurso: 'ilusion-ocular', color: '#d8a7ff', prioridad: 4 },
+    disonancia_perceptiva: { etiqueta: 'Disonancia', recurso: 'falsa-percepcion', color: '#76dcff', prioridad: 4 },
+    control_mental: { etiqueta: 'Control mental', recurso: 'dominacion-ocular', color: '#ff8dbb', prioridad: 1 },
+    dominio_ocular: { etiqueta: 'Dominio ocular', recurso: 'dominio-marchito', color: '#ff747d', prioridad: 1 },
+    colapso_energetico: { etiqueta: 'Colapso', recurso: 'colapso-energetico', color: '#6cf5db', prioridad: 2 },
+    sueno_eterno: { etiqueta: 'Sueño eterno', recurso: 'sueno-eterno', color: '#a7baff', prioridad: 0 },
+    llama_negra: { etiqueta: 'Llama negra', recurso: 'llama-objetivo', color: '#c3a0f5', prioridad: 2 },
+};
+function aspectoEstadoOcular(clave) {
+    return clave && Object.hasOwn(ASPECTOS_OCULARES, clave) ? ASPECTOS_OCULARES[clave] : undefined;
+}
 const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
 const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
@@ -2060,7 +2086,7 @@ function definicionAplicada(d, pedidos, legado = false) {
     return d;
 }
 
-return { TIPOS_ESTADO_LEGADO, iconoEstado, capaDeEstados, describirEstado, definicionDe, definicionBase, primitivas, bonosDefinicion, turnosIniciales, movimientoPermitido, permiteReacciones };
+return { TIPOS_ESTADO_LEGADO, iconoEstado, capaDeEstados, describirEstado, definicionDe, definicionBase, primitivas, bonosDefinicion, turnosIniciales, movimientoPermitido, permiteReacciones, aspectoEstadoOcular };
 })();
 const { potenciar, potenciadoresPara, etiquetasDe, describirPotenciado } = (() => {
 const { validarRecurso } = (() => {
@@ -2514,6 +2540,19 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
+const ASPECTOS_OCULARES = {
+    asustado: { etiqueta: 'Asustado', recurso: 'trance-ocular', color: '#fbbf65', prioridad: 3 },
+    hipnotizado: { etiqueta: 'Hipnosis', recurso: 'ilusion-ocular', color: '#d8a7ff', prioridad: 4 },
+    disonancia_perceptiva: { etiqueta: 'Disonancia', recurso: 'falsa-percepcion', color: '#76dcff', prioridad: 4 },
+    control_mental: { etiqueta: 'Control mental', recurso: 'dominacion-ocular', color: '#ff8dbb', prioridad: 1 },
+    dominio_ocular: { etiqueta: 'Dominio ocular', recurso: 'dominio-marchito', color: '#ff747d', prioridad: 1 },
+    colapso_energetico: { etiqueta: 'Colapso', recurso: 'colapso-energetico', color: '#6cf5db', prioridad: 2 },
+    sueno_eterno: { etiqueta: 'Sueño eterno', recurso: 'sueno-eterno', color: '#a7baff', prioridad: 0 },
+    llama_negra: { etiqueta: 'Llama negra', recurso: 'llama-objetivo', color: '#c3a0f5', prioridad: 2 },
+};
+function aspectoEstadoOcular(clave) {
+    return clave && Object.hasOwn(ASPECTOS_OCULARES, clave) ? ASPECTOS_OCULARES[clave] : undefined;
+}
 const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
 const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
@@ -2934,6 +2973,19 @@ return { etiquetaClave };
 const CAPAS_ESTADO = ['aire', 'subsuelo', 'agua', 'plano'];
 const NOMBRE_CAPA = { aire: 'En el aire', subsuelo: 'Bajo tierra', agua: 'Bajo el agua', plano: 'En otro plano' };
 const ICONO_CAPA = { aire: 'ala', subsuelo: 'subsuelo', agua: 'agua', plano: 'portal' };
+const ASPECTOS_OCULARES = {
+    asustado: { etiqueta: 'Asustado', recurso: 'trance-ocular', color: '#fbbf65', prioridad: 3 },
+    hipnotizado: { etiqueta: 'Hipnosis', recurso: 'ilusion-ocular', color: '#d8a7ff', prioridad: 4 },
+    disonancia_perceptiva: { etiqueta: 'Disonancia', recurso: 'falsa-percepcion', color: '#76dcff', prioridad: 4 },
+    control_mental: { etiqueta: 'Control mental', recurso: 'dominacion-ocular', color: '#ff8dbb', prioridad: 1 },
+    dominio_ocular: { etiqueta: 'Dominio ocular', recurso: 'dominio-marchito', color: '#ff747d', prioridad: 1 },
+    colapso_energetico: { etiqueta: 'Colapso', recurso: 'colapso-energetico', color: '#6cf5db', prioridad: 2 },
+    sueno_eterno: { etiqueta: 'Sueño eterno', recurso: 'sueno-eterno', color: '#a7baff', prioridad: 0 },
+    llama_negra: { etiqueta: 'Llama negra', recurso: 'llama-objetivo', color: '#c3a0f5', prioridad: 2 },
+};
+function aspectoEstadoOcular(clave) {
+    return clave && Object.hasOwn(ASPECTOS_OCULARES, clave) ? ASPECTOS_OCULARES[clave] : undefined;
+}
 const NOMBRE_PRIMITIVA = { perder_turno: 'Perder turno', movimiento_forzado: 'Movimiento forzado', cesion_control: 'Cesión de control', percepcion_alterada: 'Percepción alterada', dano_periodico: 'Daño periódico', curacion_periodica: 'Curación periódica', modificador_movimiento: 'Modificador de movimiento', vulnerabilidad_elemental: 'Vulnerabilidad elemental', bonos: 'Bonos y penalizaciones', inmunidad: 'Inmunidad temporal', capa: 'Capa del tablero', anular_ataques: 'Anular ataques' };
 const ICONO_PRIMITIVA = { perder_turno: 'alma', movimiento_forzado: 'ojo', cesion_control: 'alma', percepcion_alterada: 'ojo', dano_periodico: 'fuego', curacion_periodica: 'vida', modificador_movimiento: 'escudo', vulnerabilidad_elemental: 'agua', bonos: 'escudo', inmunidad: 'escudo', capa: 'ala', anular_ataques: 'escudo' };
 const CATEGORIAS_ESTADO = ['mental', 'fisico', 'elemental', 'narrativo'];
@@ -4656,7 +4708,7 @@ function aplicarDefinicion(c, t, d, fuente, duracion, extras = {}, e) {
         log(c, `${t.nombre} resiste ${d.nombre}: dura ${turnos} turno(s).`);
     }
     estado(t, d.id, d.nombre, turnos, bonosDefinicion(d), { ...(definicionBase(d.id) === d ? {} : { def: d }), ...(fuente ? { fuente } : {}), ...(d.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}), ...extras });
-    encolarActivacion(c, d.animacion, t);
+    encolarEstado(c, t, d);
     return true;
 }
 function estado(m, tipo, nombre, duracion = 0, bonos = {}, extras = {}) {
@@ -5257,8 +5309,9 @@ function iniciarInterno(c, rng) {
 const activacionesPendientes = new WeakMap();
 const geometriaPendiente = new WeakMap();
 const areasPendientes = new WeakMap();
+const impactoPendiente = new WeakMap();
 /** Encola un efecto suelto (regla, pasiva, estado, zona) sobre una criatura o en una casilla del tablero. */
-function encolarActivacion(c, animacion, donde, golpe = false) {
+function encolarActivacion(c, animacion, donde, golpe = false, estado) {
     if (!animacion || typeof animacion.id !== 'string' || !/^[a-z0-9_-]{1,120}$/.test(animacion.id) || !donde)
         return;
     let posicion, tamano = 1;
@@ -5276,8 +5329,14 @@ function encolarActivacion(c, animacion, donde, golpe = false) {
         return;
     const escala = animacion.escala;
     activaciones.push({ id: String(activaciones.length), animacion: animacion.id, posicion,
-        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1), ...(golpe ? { golpe } : {}) });
+        escala: typeof escala === 'number' && Number.isFinite(escala) && escala >= .5 && escala <= 4 ? escala : Math.min(4, Math.max(1.5, tamano) + 1),
+        ...('id' in donde ? { objetivo: donde.id } : {}), ...(golpe ? { golpe } : {}), ...(estado ? { estado } : {}) });
     activacionesPendientes.set(c, activaciones);
+}
+function encolarEstado(c, objetivo, def) {
+    const aspecto = aspectoEstadoOcular(def?.id);
+    const animacion = def?.animacion || (aspecto ? { id: `rei-gan-${aspecto.recurso}` } : undefined);
+    encolarActivacion(c, animacion, objetivo, !!aspecto, aspecto ? def?.id : undefined);
 }
 function siguienteInterno(c, rng) {
     if (c.fase !== "en_curso")
@@ -5289,6 +5348,9 @@ function siguienteInterno(c, rng) {
     const geometria = geometriaPendiente.get(c);
     if (geometria)
         geometriaPendiente.set(n, geometria);
+    const impacto = impactoPendiente.get(c);
+    if (impacto)
+        impactoPendiente.set(n, impacto);
     delete n.resultado;
     if (a && combatienteActivo(a))
         dispararReacciones(n, n.miembros.filter(w => w.id !== a.id && w.bando !== a.bando), "fin_de_turno", rng, { cerca: a, victima: a, hasta: () => a.vida <= 0 });
@@ -6682,19 +6744,20 @@ function actuarBase(c, actorId, accionId, objetivoId, rng, forzar, centro, auton
         !patron && (!tactica.origen_area || tactica.origen_area === 'objetivo') && tiene(a, 'disonancia_perceptiva');
     if (desviar) {
         const celdas = areaDesde(apuntado, apuntado, { ...tactica, forma: 'circulo', tamano: 2 }, dimensiones);
-        const desvio = celdas.find(p => (p.x !== apuntado.x || p.y !== apuntado.y) && n.mapa?.celdas[claveHuella(p)] !== 'muro' &&
-            alcanceVisibleEntreFichas(a, origen, {}, p, tactica.alcance, n.mapa));
+        const desvio = celdas.find(p => (p.x !== apuntado.x || p.y !== apuntado.y) && mapaA?.celdas[claveHuella(p)] !== 'muro' &&
+            alcanceVisibleEntreFichas(a, origen, {}, p, tactica.alcance, mapaA));
         if (desvio) {
             quitarEstado(a, 'disonancia_perceptiva');
             punto = desvio;
-            const area = areaDesdeFicha(a, origen, desvio, tactica, dimensiones, n.mapa);
+            impactoPendiente.set(n, desvio);
+            const area = areaDesdeFicha(a, origen, desvio, tactica, dimensiones, mapaArea);
             areasPendientes.set(n, area);
             if (geometria) {
                 geometria.area = area;
                 geometria.objetivo = desvio;
             }
             const claves = new Set(area.map(claveHuella));
-            objetivos = n.miembros.filter(m => combatienteActivo(m) && objetivoDelArea(a, m, e) &&
+            objetivos = n.miembros.filter(m => combatienteActivo(m) && enPiso(m) && !(e.suelo && capaCombatiente(m) === 'aire') && objetivoDelArea(a, m, e) &&
                 casillasHuella(m, posiciones[m.id]).some(p => claves.has(claveHuella(p))));
             if (objetivos.length === 1)
                 n.objetivo_final = objetivos[0].id;
@@ -6974,7 +7037,7 @@ function resolverEfecto(n, a, t, e, act, rng, centro) {
                 ...(defEstado?.duracion.tipo === "hasta_su_turno" ? { inicio: true } : {}),
             });
             if (!legado)
-                encolarActivacion(n, defEstado?.animacion, t);
+                encolarEstado(n, t, defEstado);
             if (defEstado && primitivas(defEstado, "cesion_control").length)
                 log(n, `${t.nombre} pierde el control: ${primitivas(defEstado, "cesion_control")[0].controlador === "gm" ? "el GM decide sus actos" : `${a.nombre} decide sus actos`}.`);
         }
@@ -7481,7 +7544,7 @@ export const saldoRecurso = (m, d) => m.recursos_especiales?.[d.id] ?? d.inicial
 /** Capa del tablero en la que está: la marca la primitiva «Capa» de sus estados (o el vuelo del motor). */
 export const capaCombatiente = (m) => capaDeEstados(m.estados);
 export function estadosVisibles(m) {
-    return m.estados.map(e => { const d = definicionDe(e); return { id: e.id, nombre: e.nombre, icono: d ? iconoEstado(d) : (e.tipo || e.id) === 'vuelo' ? 'ala' : 'libro', restantes: e.restantes, categoria: d?.categoria, frase: d ? describirEstado({ ...d, nombre: e.nombre.split(':')[0] }) : e.nombre }; });
+    return m.estados.map(e => { const d = definicionDe(e); const clave = d?.id || e.tipo || e.id; return { id: e.id, clave, nombre: e.nombre, icono: d ? iconoEstado(d) : clave === 'vuelo' ? 'ala' : 'libro', restantes: e.restantes, categoria: d?.categoria, frase: d ? describirEstado({ ...d, nombre: e.nombre.split(':')[0] }) : e.nombre }; });
 }
 /** Barra de recursos para la tarjeta y la ficha, con su nombre configurado. */
 export function recursosVisibles(m, gm = false) {
@@ -7590,7 +7653,7 @@ function animarAccion(c, n, actorId, efecto, accionId, objetivoId, centro) {
     const reunion = efecto?.remoto?.reunir && actor?.separado && !n.miembros.find(m => m.id === actorId)?.separado
         ? movimientos?.find(m => m.id === actorId) : undefined;
     const llegada = efecto?.remoto?.reunir === 'antes' ? reunion?.hasta : undefined;
-    const hasta = llegada || (patron || propio ? desde : centro || pos[final || objetivoId] || desde);
+    const hasta = llegada || n.evento_visual?.hasta || (patron || propio ? desde : centro || pos[final || objetivoId] || desde);
     const area = n.evento_visual?.area ?? (efecto?.tablero && desde && hasta && actor
         ? areaDesdeFicha(actor, desde, patron ? orientacion : hasta, efecto.tablero, medidasDe(c, actor), mapaDe(c, actor)) : undefined);
     const geometria = n.evento_visual?.geometria_vfx;
@@ -7885,7 +7948,7 @@ function aplicarEstadoRegla(ctx, t, e, clave) {
     }
     estado(t, def.id, nombre, turnos, bonosDefinicion(def), { ...(e.estado_def ? { def: e.estado_def } : {}), cd: 12, atributo: 'salvacion', fuente: ctx.yo.id, ...(def.duracion.tipo === 'hasta_su_turno' ? { inicio: true } : {}) });
     log(ctx.c, `${t.nombre} sufre ${nombre}.`);
-    encolarActivacion(ctx.c, def.animacion, t);
+    encolarEstado(ctx.c, t, def);
     return true;
 }
 function efectosMotor(efectos, ctx, origen) {
@@ -9432,7 +9495,7 @@ export function evolucionarEnCombate(c, actorId, etapa, opciones) {
         log(n, `${m.nombre} evoluciona: ${etapa.nombre}.`);
         const posicion = posicionesTablero(n)[m.id];
         if (etapa.vfx?.entrada && posicion)
-            activacionesPendientes.set(n, [...(activacionesPendientes.get(n) || []), { id: m.id, animacion: etapa.vfx.entrada, posicion, escala: etapa.vfx.escala }]);
+            activacionesPendientes.set(n, [...(activacionesPendientes.get(n) || []), { id: m.id, objetivo: m.id, animacion: etapa.vfx.entrada, posicion, escala: etapa.vfx.escala }]);
         return n;
     }, rng, null);
 }
@@ -10104,10 +10167,11 @@ export function registrarCambiosVida(antes, despues) {
         if (m.ultima_defensa && m.ultima_defensa.id !== antes.miembros.find(p => p.id === m.id)?.ultima_defensa?.id)
             transformaciones.push({ id: m.id, animacion: m.ultima_defensa.animacion, posicion: actuales[m.id], escala: 2.8 });
     }
-    const activaciones = activacionesPendientes.get(despues), geometria_vfx = geometriaPendiente.get(despues), area = areasPendientes.get(despues);
+    const activaciones = activacionesPendientes.get(despues), geometria_vfx = geometriaPendiente.get(despues), area = areasPendientes.get(despues), hasta = impactoPendiente.get(despues);
     activacionesPendientes.delete(despues);
     geometriaPendiente.delete(despues);
-    return { ...despues, evento_visual: { ...(area ? { area } : {}), ...(activaciones?.length ? { activaciones } : {}), ...(geometria_vfx ? { geometria_vfx } : {}), id: crypto.randomUUID(), creado_en: Date.now(), nombre: despues.miembros.find(m => m.id === despues.actual)?.nombre || 'Combate', dados: [], resultado: despues.resultado, cambios_vida: cambiosVida(antes, despues), movimientos, transformaciones } };
+    impactoPendiente.delete(despues);
+    return { ...despues, evento_visual: { ...(area ? { area } : {}), ...(hasta ? { hasta } : {}), ...(activaciones?.length ? { activaciones } : {}), ...(geometria_vfx ? { geometria_vfx } : {}), id: crypto.randomUUID(), creado_en: Date.now(), nombre: despues.miembros.find(m => m.id === despues.actual)?.nombre || 'Combate', dados: [], resultado: despues.resultado, cambios_vida: cambiosVida(antes, despues), movimientos, transformaciones } };
 }
 /** Obstáculos y terrenos del encuentro; los identificadores no representan navegación mundial. */
 export function configurarMapa(c, mapa) {
@@ -10432,15 +10496,25 @@ export function eventoConNiebla(evento, casillas, fichas, propias) {
     if (!evento)
         return undefined;
     const g = evento.geometria_vfx, desde = evento.desde || g?.origen;
+    const visible = (p) => casillas.has(claveHuella({ x: Math.floor(p.x), y: Math.floor(p.y) }));
     const puntos = [desde, evento.hasta, g?.objetivo, ...evento.area || [], ...g?.area || [], ...g?.impactos?.flat() || [],
         ...evento.movimientos?.flatMap(m => [m.desde, m.hasta]) || [], ...evento.activaciones?.map(m => m.posicion) || [], ...evento.transformaciones?.map(m => m.posicion) || []];
     const ids = [evento.emisor, ...evento.cambios_vida?.map(m => m.id) || [], ...evento.movimientos?.map(m => m.id) || [],
-        ...evento.activaciones?.map(m => m.id) || [], ...evento.transformaciones?.map(m => m.id) || []];
-    if ((evento.emisor && fichas.has(evento.emisor) || desde && casillas.has(claveHuella(desde)))
-        && puntos.every(p => !p || casillas.has(claveHuella(p))) && ids.every(id => !id || fichas.has(id))) {
+        ...evento.activaciones?.map(m => m.objetivo) || [], ...evento.transformaciones?.map(m => m.id) || []];
+    if ((evento.emisor && fichas.has(evento.emisor) || desde && visible(desde))
+        && puntos.every(p => !p || visible(p)) && ids.every(id => !id || fichas.has(id))) {
         return g ? { ...evento, geometria_vfx: { ...g, tablero: { columnas: g.tablero.columnas, filas: g.tablero.filas } } } : evento;
     }
-    if (evento.emisor && propias.has(evento.emisor))
+    const propia = !!evento.emisor && propias.has(evento.emisor);
+    const activaciones = evento.activaciones?.filter(a => visible(a.posicion) && (!a.objetivo || fichas.has(a.objetivo)));
+    const transformaciones = evento.transformaciones?.filter(a => visible(a.posicion) && fichas.has(a.id));
+    if (activaciones?.length || transformaciones?.length) {
+        // El efecto local puede verse aunque el lanzador o el resto de los impactos queden ocultos.
+        return { id: evento.id, nombre: propia ? 'Tu tirada' : 'Efecto visible', creado_en: evento.creado_en, recibido_en: evento.recibido_en,
+            dados: propia ? evento.dados : [], ...(propia ? { accion: evento.accion, resultado: evento.resultado } : {}),
+            ...(activaciones?.length ? { activaciones } : {}), ...(transformaciones?.length ? { transformaciones } : {}) };
+    }
+    if (propia)
         return { id: evento.id, nombre: 'Tu tirada', ...(evento.accion ? { accion: evento.accion } : {}), dados: evento.dados, resultado: evento.resultado };
 }
 /** Ojos abiertos de un combatiente: los activados (estados) y los permanentes de sus habilidades y equipo. */

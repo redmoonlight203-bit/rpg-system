@@ -16,15 +16,24 @@ function tablero(){
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../components/${archivo}`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require,setTimeout:()=>1,clearTimeout:()=>{}});
   return exports;
  };
- let huellasTablero;
+ let huellasTablero,oculares;
  const vfx=cargarDependencia('vfx');
- const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/pisos'?cargarDependencia('pisos'):nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
+ const require=nombre=>nombre==='react'?react:nombre==='react/jsx-runtime'?{jsx,jsxs:jsx}:nombre==='../lib/pisos'?cargarDependencia('pisos'):nombre==='../lib/patron-area'?cargarDependencia('patron-area'):nombre==='../lib/movimiento-visual'?cargarDependencia('movimiento-visual'):nombre==='../lib/huellas-combate'?cargarDependencia('huellas-combate'):nombre==='./huellas-tablero'?(huellasTablero??=cargarComponente('huellas-tablero.ts')):nombre==='./CapaOcular'?{casillasDebiles:()=>new Map(),estiloOcular:()=>undefined,lineaOcular:()=>null,HudOcular:()=>null,MarcasOculares:()=>null,PanelOcular:()=>null}:nombre==='../lib/combate'?{...motor,alcanceDesdeFicha:(...a)=>{cuentas.alcance++;return motor.alcanceDesdeFicha(...a);},areaDesdeFicha:(...a)=>{cuentas.area++;return motor.areaDesdeFicha(...a);}}:nombre==='../lib/combate-interfaz'?cargarDependencia('combate-interfaz'):nombre==='../lib/vfx'?vfx:nombre==='../lib/estados'?cargarDependencia('estados'):nombre==='./EstadosOculares'?(oculares??=cargarComponente('EstadosOculares.tsx')):nombre==='../lib/precarga-vfx'?{precargarVFX:()=>{}}:nombre==='../lib/descripciones'?{describirEfecto:()=>({resumen:'',detalles:[]}),describirRegla:()=>({resumen:'',detalles:[]})}:nombre==='lucide-react'?new Proxy({},{get:(_,k)=>k}):()=>null;
  cargarComponente('TableroCombate.tsx',exports);
  return {cuentas,render:props=>{cursor=0;const vista=exports.TableroCombate(props);efectos.splice(0).forEach(fn=>fn());return vista;}};
 }
 function nodos(n){return Array.isArray(n)?n.flatMap(nodos):n&&typeof n==='object'?[n,...nodos(n.props?.children)]:[];}
 const ficha=(id,x)=>({id,nombre:id,bando:id==='a'?'jugador':'enemigo',vida:10,max_vida:10,posicion:{x,y:1}});
 const base=()=>({fichas:[ficha('a',1),ficha('b',3)],actual:'a',objetivo:'',moviendo:false,ocupado:false,onObjetivo:()=>{},onMover:()=>{},puedeApuntar:true,lanzador:'a',habilidad:{id:'azul',nombre:'Azul',efecto:'dano',tablero:{alcance:6,forma:'circulo',tamano:1,afecta:'enemigos'}}});
+test('las fichas distinguen la fase activa y el estado ocular que afecta al objetivo',()=>{
+ const props=base();
+ props.fichas[0].vfx={entrada:'rei-gan-cristalizado'};
+ props.fichas[1].estados_detalle=[{id:'control_mental',clave:'control_mental',nombre:'Control mental',restantes:2,icono:'alma',frase:'Bajo control'}];
+ const elementos=nodos(tablero().render(props));
+ assert.ok(elementos.some(n=>n.props?.fase&&n.props.etiqueta==='Rei-Gan Cristalizado'));
+ assert.ok(elementos.some(n=>n.props?.etiqueta==='Control mental'&&n.props.duracion===2));
+ assert.ok(elementos.some(n=>n.type==='button'&&n.props['aria-label']?.includes('Control mental')));
+});
 test('cambiar objetivo y previsualizar áreas reutiliza el alcance calculado',()=>{
  const h=tablero(),p=base();let v=h.render(p);assert.equal(h.cuentas.alcance,1);
  v=h.render({...p,objetivo:'b'});assert.equal(h.cuentas.alcance,1);

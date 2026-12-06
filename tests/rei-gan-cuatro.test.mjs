@@ -33,16 +33,16 @@ const campos=(m,x=40000,vida=100)=>{
  c=m.agregar(c,ficha('victima',{x:10,y:8}),'enemigo',dado);
  return m.iniciar(c,dado);
 };
-function turno(m,c,id){
- for(let i=0;i<10&&c.actual!==id;i++)c=m.siguiente(c,dado);
+function turno(m,c,id,rng=dado){
+ for(let i=0;i<10&&c.actual!==id;i++)c=m.siguiente(c,rng);
  assert.equal(c.actual,id);
  return c;
 }
 const pasarCuatro=(m,c)=>turno(m,m.siguiente(c,dado),'cuatro');
-function fase(m,c,id){
+function fase(m,c,id,rng=dado){
  const a=m.acciones(de(c,'cuatro')).find(a=>a.forma_destino===id);
  assert.ok(a,id);
- return m.actuar(c,'cuatro',a.id,'cuatro',dado);
+ return m.actuar(c,'cuatro',a.id,'cuatro',rng);
 }
 function llegar(m,c,id){
  for(const forma of ['despertado','cristalizado','marchitado']){
@@ -59,6 +59,31 @@ function invocar(m,c,habilidad){
   configuracion:{tipo_creacion:'personaje'}},config.duracionTurnos,config.maxActivas,dado);
 }
 for(const [entorno,m] of [['TypeScript',ts],['Edge',edge]]){
+ test(entorno+' · Disonancia señala su aplicación y el ataque apunta a la casilla desviada',()=>{
+  const alto=caras=>caras;
+  let c=campos(m,1800);
+  de(c,'victima').posicion={x:10,y:9};
+  c=fase(m,c,'despertado',alto);
+  c=fase(m,turno(m,m.siguiente(c,alto),'cuatro',alto),'cristalizado',alto);
+  c=turno(m,m.siguiente(c,alto),'cuatro',alto);
+  const poder=m.acciones(de(c,'cuatro')).find(a=>a.efecto.id==='falsa-percepcion');
+  const resiste=m.actuar(c,'cuatro',poder.id,'victima',alto);
+  assert.ok(!resiste.evento_visual.activaciones?.some(a=>a.estado==='disonancia_perceptiva'));
+  c=m.actuar(c,'cuatro',poder.id,'victima',dado);
+  assert.ok(m.estadosVisibles(de(c,'victima')).some(e=>e.clave==='disonancia_perceptiva'));
+  assert.ok(c.evento_visual.activaciones.some(a=>a.objetivo==='victima'&&a.estado==='disonancia_perceptiva'));
+  c=turno(m,c,'victima',alto);
+  const original=m.posicionesTablero(c).cuatro;
+  const rival=de(c,'rival'),vidaRival=rival.vida;
+  rival.en_dimension='otra';
+  rival.posicion={x:10,y:8};
+  c=m.actuar(c,'victima','ataque','cuatro',dado);
+  assert.ok(!m.estadosVisibles(de(c,'victima')).some(e=>e.clave==='disonancia_perceptiva'));
+  assert.notDeepEqual({...c.evento_visual.hasta},{...original});
+  assert.deepEqual({...c.evento_visual.hasta},{x:10,y:8});
+  assert.deepEqual({...c.evento_visual.area[0]},{...c.evento_visual.hasta});
+  assert.equal(de(c,'rival').vida,vidaRival,'El desvío no alcanza a alguien de otra dimensión');
+ });
  test(entorno+' · las fases que el nivel no alcanza no se ofrecen, ni bloqueadas',()=>{
   const destinos=puntos=>m.acciones(de(campos(m,puntos),'cuatro')).filter(a=>a.forma_destino).map(a=>String(a.forma_destino)).slice();
   assert.deepEqual([...destinos(60)],['despertado']);

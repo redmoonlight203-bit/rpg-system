@@ -79,6 +79,22 @@ test('una animación fuera de vista conserva los dados propios y oculta los dato
  assert.equal(motor.eventoConNiebla({...evento,emisor:'oculto'},celdas,visibles,visibles),undefined);
 });
 
+test('la niebla conserva la aplicación visible de un estado y oculta los demás objetivos',()=>{
+ const visible={id:'0',objetivo:'a',animacion:'rei-gan-trance-ocular',estado:'asustado',posicion:p(1,3)};
+ const oculto={...visible,id:'1',objetivo:'sombra',posicion:p(4,3)};
+ const evento={id:'mirada',nombre:'Nombre del lanzador',emisor:'b',desde:p(2,3),creado_en:123,
+  dados:[{caras:20,valor:4}],activaciones:[visible]};
+ const casillas=new Set(['1,3','2,3']),fichas=new Set(['a','b']),propias=new Set(['a']);
+ assert.equal(motor.eventoConNiebla(evento,casillas,fichas,propias),evento);
+ const soloLocal=motor.eventoConNiebla({...evento,emisor:'sombra',activaciones:[visible,oculto]},casillas,fichas,propias);
+ assert.deepEqual(soloLocal.activaciones,[visible]);
+ assert.deepEqual(soloLocal.dados,[]);
+ assert.equal(soloLocal.emisor,undefined);
+ assert.equal(soloLocal.desde,undefined);
+ assert.equal(soloLocal.creado_en,123);
+ assert.equal(motor.eventoConNiebla({...evento,emisor:undefined,desde:undefined,activaciones:[{...visible,objetivo:'sombra'}]},casillas,fichas,propias),undefined);
+});
+
 test('la respuesta Edge omite de la vista de combate al enemigo detrás de un muro',async()=>{
  const c=encuentro({a:ficha('a',p(1,3)),b:ficha('b',p(4,3)),celdas:{'2,3':'muro','5,3':'peligro'}});
  c.actual='b';

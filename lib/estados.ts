@@ -65,6 +65,21 @@ export type DefinicionEstado={id:string;nombre:string;icono?:string;categoria:Ca
  /** Efecto visual que se reproduce sobre la criatura al aplicarse el estado. */
  animacion?:AnimacionRegla;
  descripcion?:string};
+
+const ASPECTOS_OCULARES = {
+ asustado: {etiqueta:'Asustado', recurso:'trance-ocular', color:'#fbbf65', prioridad:3},
+ hipnotizado: {etiqueta:'Hipnosis', recurso:'ilusion-ocular', color:'#d8a7ff', prioridad:4},
+ disonancia_perceptiva: {etiqueta:'Disonancia', recurso:'falsa-percepcion', color:'#76dcff', prioridad:4},
+ control_mental: {etiqueta:'Control mental', recurso:'dominacion-ocular', color:'#ff8dbb', prioridad:1},
+ dominio_ocular: {etiqueta:'Dominio ocular', recurso:'dominio-marchito', color:'#ff747d', prioridad:1},
+ colapso_energetico: {etiqueta:'Colapso', recurso:'colapso-energetico', color:'#6cf5db', prioridad:2},
+ sueno_eterno: {etiqueta:'Sueño eterno', recurso:'sueno-eterno', color:'#a7baff', prioridad:0},
+ llama_negra: {etiqueta:'Llama negra', recurso:'llama-objetivo', color:'#c3a0f5', prioridad:2},
+} as const;
+
+export function aspectoEstadoOcular(clave?:string){
+ return clave&&Object.hasOwn(ASPECTOS_OCULARES,clave)?ASPECTOS_OCULARES[clave as keyof typeof ASPECTOS_OCULARES]:undefined;
+}
 export const NOMBRE_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'Perder turno',movimiento_forzado:'Movimiento forzado',cesion_control:'Cesión de control',percepcion_alterada:'Percepción alterada',dano_periodico:'Daño periódico',curacion_periodica:'Curación periódica',modificador_movimiento:'Modificador de movimiento',vulnerabilidad_elemental:'Vulnerabilidad elemental',bonos:'Bonos y penalizaciones',inmunidad:'Inmunidad temporal',capa:'Capa del tablero',anular_ataques:'Anular ataques'};
 export const ICONO_PRIMITIVA:Record<TipoPrimitiva,string>={perder_turno:'alma',movimiento_forzado:'ojo',cesion_control:'alma',percepcion_alterada:'ojo',dano_periodico:'fuego',curacion_periodica:'vida',modificador_movimiento:'escudo',vulnerabilidad_elemental:'agua',bonos:'escudo',inmunidad:'escudo',capa:'ala',anular_ataques:'escudo'};
 export const CATEGORIAS_ESTADO:CategoriaEstado[]=['mental','fisico','elemental','narrativo'];
