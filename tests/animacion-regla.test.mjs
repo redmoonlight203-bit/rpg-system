@@ -46,7 +46,7 @@ test('Arena: entrada y rugido son distintos; 3×3 emite una sola onda y no cambi
  assert.deepEqual(clonar(con.evento_visual.cambios_vida),[{id:'saco',delta:-10},{id:'saco-2',delta:-10}]);
  assert.deepEqual(clonar(m(con,'doll').motor),clonar(m(sin,'doll').motor));
  const eventos=clonar(con.evento_visual.activaciones);
- assert.deepEqual(eventos,[{id:'0',animacion:onda,posicion:{x:origen.x+1,y:origen.y+1},escala:4}]);
+ assert.deepEqual(eventos,[{id:'0',objetivo:'doll',animacion:onda,posicion:{x:origen.x+1,y:origen.y+1},escala:4}]);
  const clips=clonar(planificarVFX(con.evento_visual));
  assert.equal(clips.length,1);assert.equal(clips[0].animacion,onda);assert.deepEqual(clips[0].desde,eventos[0].posicion);
  assert.equal(clips[0].duracion,960);
@@ -68,7 +68,7 @@ test('Edge: pasar turno genera la onda conservada por JSON, ligera, vista normal
  const vuelto=Edge.turnoConReacciones(pasa,'siguiente',dado);
  const proyeccion=clonar({tablero:{columnas:10,filas:10},objetivos:[{id:'b',nombre:'Blanco',bando:'enemigo',posicion:enemigo.posicion}],evento_visual:vuelto.evento_visual,recibo:{evento:vuelto.evento_visual}});
  const original=proyeccion.evento_visual.activaciones;
- assert.deepEqual(original,[{id:'0',animacion:onda,posicion:{x:2,y:2},escala:3.5}]);
+ assert.deepEqual(original,[{id:'0',objetivo:'a',animacion:onda,posicion:{x:2,y:2},escala:3.5}]);
  assert.deepEqual(vuelto.evento_visual.cambios_vida,[{id:'b',delta:-10}]);
  assert.deepEqual(clonar(cambiosCombate(pasa,vuelto)).campos.evento_visual.activaciones,original);
  assert.deepEqual(clonar(recibirEvento(proyeccion)).evento_visual.activaciones,original);
