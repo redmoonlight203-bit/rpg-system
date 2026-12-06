@@ -43,6 +43,13 @@
 .cx-subtitulo{display:block;margin-bottom:8px;font:600 16px var(--font-display);color:var(--color-gold-soft)}
 .cx-capitular::first-letter{float:left;margin:4px 8px 0 0;font:600 3.2em/0.85 var(--font-display);color:var(--color-gold)}
 .cx-formula{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid var(--color-line-strong);border-radius:2px;font:600 13px var(--font-serif);font-variant-numeric:tabular-nums;color:var(--color-gold-bright)}
+.cx-accion-cabecera{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cx-accion-imagen{display:block;width:40px;height:40px;overflow:hidden;border:1px solid var(--color-line-strong);border-radius:3px}
+.cx-vista-animaciones{margin-top:8px}
+.cx-vista-animaciones summary{width:fit-content;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.cx-vista-animaciones ul{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 0;padding:0;list-style:none}
+.cx-vista-animaciones li{display:grid;gap:4px;width:128px;font-size:12px}
+.cx-vista-animaciones img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--color-well);border:1px solid var(--color-line)}
 .cx-ficha-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
 .cx-ficha-lista>div{padding:10px 12px;border:1px solid var(--color-line);border-radius:2px;background:color-mix(in srgb,var(--color-well) 60%,transparent)}
 .cx-ficha-lista dt{font-size:13px;color:var(--color-text-muted)}

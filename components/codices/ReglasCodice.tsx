@@ -1,9 +1,12 @@
 "use client";
-import {EFECTOS_NOMBRE,efectosDe,formula} from "../../lib/creacion";
+import {EFECTOS_NOMBRE,efectosDe,formula,type Efecto} from "../../lib/creacion";
 import {EVENTOS,EFECTOS_REGLA,DESTINOS,type CondicionRegla,type EfectoRegla,type ValorRegla} from "../../lib/reglas";
 import {describirEfecto,describirRegla} from "../../lib/descripciones";
 import {cadenaPasiva} from "../../lib/codices";
+import {buscarVFX,clipsDeConfiguracion} from "../../lib/vfx";
 import ContenidoAyuda from "../ContenidoAyuda";
+import FotoEncuadrada from "../FotoEncuadrada";
+import MiniaturaVFX from "../MiniaturaVFX";
 import type {PiezaGaleria} from "../GaleriaCreacion";
 import type {ContextoCodice} from "./tipos";
 
@@ -38,14 +41,45 @@ export function ResumenEfecto({efecto:e,depth=0}:{efecto:EfectoRegla;depth?:numb
   </div>;
 }
 
+function animacionesDeAccion(e: Efecto) {
+  const desarmado = e.concepto?.id === 'desarmado' ? e.concepto.vfx : undefined;
+  return [
+    ...clipsDeConfiguracion(e.vfx ?? desarmado).map(paso => paso.recurso),
+    e.reaccion?.principal?.animacion,
+    e.estado_def?.animacion?.id,
+    e.manifestacion?.atravesar?.animacion,
+    ...(e.transformacion?.etapas ?? []).flatMap(etapa => [etapa.vfx?.entrada, etapa.vfx?.aura]),
+  ];
+}
+
+function VistaAnimaciones({ids}: {ids: (string | undefined)[]}) {
+  const animaciones = [...new Set(ids)].flatMap(id => {
+    const recurso = buscarVFX(id);
+    return id && recurso ? [{id, nombre: recurso.nombre}] : [];
+  });
+  if (!animaciones.length) return null;
+  return <details className="cx-vista-animaciones">
+    <summary>{animaciones.length === 1 ? "Ver animación" : "Ver animaciones"}</summary>
+    <ul>{animaciones.map(({id, nombre}) => <li key={id}><MiniaturaVFX clip={id}/><span>{nombre}</span></li>)}</ul>
+  </details>;
+}
+
 /** Acciones con dados, costes y su ayuda emergente. */
-export function ListaAcciones<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T>}){
-  return <>{efectosDe(ctx.item).map(e=><div className="cg-rule cg-action-help cx-accion" key={e.id} tabIndex={0} aria-describedby={`efecto-ayuda-${e.id}`}>
-    <strong>{e.nombre||EFECTOS_NOMBRE[e.efecto]}</strong>
-    {e.cantidad>0&&<span className="cx-formula">{formula(e)}</span>}
+export function ListaAcciones<T extends PiezaGaleria>({ctx,soloIlustradas=false}:{ctx:ContextoCodice<T>;soloIlustradas?:boolean}){
+  const acciones=efectosDe(ctx.item).map(efecto=>({efecto,animaciones:animacionesDeAccion(efecto)}));
+  const visibles=soloIlustradas?acciones.filter(({efecto,animaciones})=>efecto.imagen||animaciones.some(id=>buscarVFX(id))):acciones;
+  if (!visibles.length) return null;
+  const lista=visibles.map(({efecto:e,animaciones})=><div className="cg-rule cg-action-help cx-accion" key={e.id} tabIndex={0} aria-describedby={`efecto-ayuda-${e.id}`}>
+    <div className="cx-accion-cabecera">
+      {e.imagen && <span className="cx-accion-imagen"><FotoEncuadrada src={e.imagen} fallback={null}/></span>}
+      <strong>{e.nombre||EFECTOS_NOMBRE[e.efecto]}</strong>
+      {e.cantidad>0&&<span className="cx-formula">{formula(e)}</span>}
+    </div>
     <p>{describirEfecto(e).resumen}</p>
+    <VistaAnimaciones ids={animaciones}/>
     <span className="cg-effect-tooltip" role="tooltip" id={`efecto-ayuda-${e.id}`}><ContenidoAyuda ayuda={describirEfecto(e)}/></span>
-  </div>)}</>;
+  </div>);
+  return soloIlustradas?<section className="cx-seccion"><h3>Arte de las técnicas</h3>{lista}</section>:<>{lista}</>;
 }
 
 /** Pasivas propias en texto. */
@@ -76,5 +110,6 @@ export function ListaReglas<T extends PiezaGaleria>({ctx}:{ctx:ContextoCodice<T>
     <p>Si: {resumenCondicion(r.condicion)}</p>
     <ul>{r.efectos.map((efecto,j)=><li key={j}><ResumenEfecto efecto={efecto}/></li>)}</ul>
     <p>{r.coste_ph||0} PH · {r.coste_fatiga||0} Fatiga{r.enfriamiento?` · Enfriamiento: ${r.enfriamiento} turnos`:""}{r.usos?` · ${r.usos} usos`:""}</p>
+    <VistaAnimaciones ids={[r.animacion?.id]}/>
   </div>)}</>;
 }

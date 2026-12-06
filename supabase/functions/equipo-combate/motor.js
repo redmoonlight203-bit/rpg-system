@@ -7585,15 +7585,19 @@ function animarAccion(c, n, actorId, efecto, accionId, objetivoId, centro) {
     const desde = pos[actorId], patron = patronDelLanzador(efecto?.tablero);
     const apuntaPatron = patron && efecto?.tablero?.patron?.orientacion === 'apuntar';
     const orientacion = apuntaPatron ? centro || pos[objetivoId] || desde : desde;
-    const hasta = patron || propio ? desde : centro || pos[final || objetivoId] || desde;
     const actor = c.miembros.find(m => m.id === actorId);
+    const movimientos = n.evento_visual?.movimientos;
+    const reunion = efecto?.remoto?.reunir && actor?.separado && !n.miembros.find(m => m.id === actorId)?.separado
+        ? movimientos?.find(m => m.id === actorId) : undefined;
+    const llegada = efecto?.remoto?.reunir === 'antes' ? reunion?.hasta : undefined;
+    const hasta = llegada || (patron || propio ? desde : centro || pos[final || objetivoId] || desde);
     const area = n.evento_visual?.area ?? (efecto?.tablero && desde && hasta && actor
         ? areaDesdeFicha(actor, desde, patron ? orientacion : hasta, efecto.tablero, medidasDe(c, actor), mapaDe(c, actor)) : undefined);
     const geometria = n.evento_visual?.geometria_vfx;
     if (geometria && !geometria.patron && final && pos[final])
         geometria.objetivo = pos[final];
     n.evento_visual = { ...n.evento_visual, id: n.evento_visual?.id || crypto.randomUUID(), nombre: efecto?.nombre || accionId, dados: n.evento_visual?.dados || [], animacion: efecto?.animacion || 'impacto', vfx: efecto?.vfx, emisor: actorId, desde: pos[actorId], hasta, area,
-        movimientos: n.evento_visual?.movimientos?.map(m => ({ ...m, tipo: m.id === actorId ? efecto?.tablero?.movimiento_lanzador?.tipo || m.tipo : m.tipo })) };
+        movimientos: movimientos?.map(m => ({ ...m, tipo: m === reunion ? 'teletransporte' : m.id === actorId ? efecto?.tablero?.movimiento_lanzador?.tipo || m.tipo : m.tipo })) };
     return n;
 }
 export function mover(c, id, bando) {
@@ -8621,8 +8625,8 @@ function reunirPorTeletransporte(n, a, rng) {
     const pos = posicionesTablero(n), destino = pos[m.id], desde = pos[a.id];
     for (const x of n.miembros)
         x.posicion = pos[x.id];
-    unirManifestacion(n, m, 'teletransporte', rng);
     a.posicion = { ...destino };
+    unirManifestacion(n, m, 'teletransporte', rng);
     if (!cabeFichaEn(n, a, destino))
         throw Error('El portador no cabe en la casilla de su manifestación.');
     anotarTrayecto(n, a.id, [desde, destino]);

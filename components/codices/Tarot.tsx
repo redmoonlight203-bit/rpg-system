@@ -7,6 +7,7 @@ import {describirEfecto} from "../../lib/descripciones";
 import {Portada,type PiezaGaleria} from "../GaleriaCreacion";
 import {CabeceraCodice} from "./Comunes";
 import {SeccionesCodice} from "./Secciones";
+import {ListaAcciones} from "./ReglasCodice";
 import type {VistaProps} from "./tipos";
 import {useMedia,useMovimiento} from "./useMedia";
 
@@ -74,6 +75,7 @@ export default function Tarot<T extends PiezaGaleria>({ctx}:VistaProps<T>){
       <CabeceraCodice ctx={ctx}/>
       {ctx.ranuras.acciones}
       <SeccionesCodice ctx={ctx}/>
+      {!config.codices.tarot.secciones.some(seccion=>seccion.clave==="acciones")&&<ListaAcciones ctx={ctx} soloIlustradas/>}
       {ctx.ranuras.peligro}
     </div>
   </div>;
