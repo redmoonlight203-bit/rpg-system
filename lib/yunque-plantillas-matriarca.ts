@@ -26,7 +26,7 @@ export const PLANTILLAS_MATRIARCA:Plantilla[]=[
   accion('palma-de-seda',{nombre:'Palma de Seda',solo_pasivo:true,imagen:icono('palma'),
    concepto:{id:'desarmado',nombre:'Palma de Seda',alcance:1,dano:{cantidad:1,caras:6,modificador:0,tipo_dano:'contundente'},coste:{ph:0,fatiga:0},animacion:'punos',requiere_mano:true,vfx:{impacto:vfx('palma')}}}),
  ]},
- {id:'tsukikage',version:1,nombre:'Tsukikage',descripcion:'Wagasa de dos manos. Une o separa la misma pieza y sostiene dos posiciones de combate.',icono:'luna',para:'objeto',slot:'dos_manos',imagen:icono('tsukikage'),fragmentos:[
+ {id:'tsukikage',version:2,nombre:'Tsukikage',descripcion:'Wagasa de dos manos. Une o separa la misma pieza y sostiene dos posiciones de combate.',icono:'luna',para:'objeto',slot:'dos_manos',imagen:icono('tsukikage'),fragmentos:[
   accion('abrir-a-distancia',{nombre:'Abrir a distancia',efecto:'desplazamiento',imagen:icono('tsukikage'),tablero:{...objetivo(6),afecta:'todos'},
    manifestacion:{movimiento:12,armadura:0,ph:1,vida:1,alcance_separar:6,retorno:'al_ser_atacado',paga:'portador',reservar_manos:true,
     atravesar:{cantidad:1,caras:20,tipo_dano:'cortante',afecta:'todos',al_terminar_ocupada:'avanzar',animacion:vfx('danza')}},vfx:{impacto:vfx('separacion')}}),
@@ -40,7 +40,7 @@ export const PLANTILLAS_MATRIARCA:Plantilla[]=[
   accion('lluvia-petalos',{nombre:'Lluvia de pétalos',efecto:'dano',cantidad:3,caras:8,coste_ph:2,tipo_dano:'cortante',imagen:icono('petalos'),remoto:separado,tablero:alrededor(3),vfx:{lanzamiento:vfx('petalos'),impacto:vfx('petalos')}}),
   accion('reflejo-lunar',{nombre:'Reflejo lunar',coste_ph:1,imagen:icono('reflejo'),remoto:{requiere:'separado'},reaccion:{disparador:'antes_ser_atacado',principal:{intercambiar:{},animacion:vfx('reflejo')}}}),
   accion('refugio-de-seda',{nombre:'Refugio de seda',coste_ph:2,imagen:icono('abrazo'),remoto:separado,reaccion:{disparador:'aliado_atacado',alcance:3,principal:{interponerse:{},animacion:vfx('refugio')}}}),
-  accion('eclipse-petalos',{nombre:'Eclipse de los mil pétalos',efecto:'dano',cantidad:5,caras:20,coste_ph:5,usos_encuentro:1,imagen:icono('eclipse'),presupuesto:'legendaria',remoto:{reunir:'despues'},
+  accion('eclipse-petalos',{nombre:'Eclipse de los mil pétalos',efecto:'dano',cantidad:5,caras:20,tipo_dano:'cortante',coste_ph:5,usos_encuentro:1,imagen:icono('eclipse'),presupuesto:'legendaria',remoto:{reunir:'despues'},
    salvacion:{...salvacion,exito:'mitad'},estado_impacto:aturdido,estado_solo_fallo:true,tablero:{...alrededor(1),forma:'cuadrado',origen_area:'corredor',ancho_corredor:3},vfx:{lanzamiento:vfx('eclipse'),impacto:vfx('eclipse')}}),
   regla('abrazo-lunar',{nombre:'Abrazo lunar',evento:'unirse',efectos:[{tipo:'estado',destino:'yo',clave:abrazo.id,estado_def:abrazo}],animacion:{id:vfx('abrazo')}}),
  ]},

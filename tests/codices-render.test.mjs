@@ -23,6 +23,15 @@ test('el arnés renderiza una Carta de la galería',()=>{
 
 const vista=(item,items=[item],extra={})=>renderizar('components/codices/VistaCodice.tsx','default',{item,props:propsBase(items),volver:()=>{},abrir:()=>{},...extra});
 
+test('la carta de habilidad muestra el icono y la vista de animación de cada técnica',()=>{
+ const item=fixture('habilidad',{configuracion_dados:[{id:'pulso',nombre:'Pulso',efecto:'dano',cantidad:1,caras:6,modificador:0,
+  imagen:'/arte/kara-kuro/iconos/chispazo.webp',vfx:{impacto:'kara-chispazo'}}]});
+ const html=vista(item);
+ assert.match(html,/Ver animación/);
+ assert.match(html,/\/arte\/kara-kuro\/iconos\/chispazo\.webp/);
+ assert.match(html,/\/arte\/kara-kuro\/vfx\/chispazo\.webp/);
+});
+
 test('la ficha conserva sus acciones y textos',()=>{
  const html=vista(fixture('objeto'));
  for(const t of ['Volver a la colección','Editar ficha','Entregar','Publicar en tienda','href="/dm/mercado?forja=id-objeto"','Eliminar creación','Las copias existentes conservan sus valores.','Elegir imagen o icono'])

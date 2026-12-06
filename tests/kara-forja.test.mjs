@@ -47,6 +47,35 @@ test('Tsukikage mantiene su pieza, paga Protección con el portador y es elegibl
  assert.equal(miembro(c,'autor').ph,ph-1);
  assert.ok(motor.estadisticas(miembro(c,'sujeto')).armadura>=5);
 });
+test('las técnicas de Tsukikage publican clips en las casillas del lanzamiento y del reencuentro',()=>{
+ const {planificarVFX}=cargar('vfx');
+ const c=escena({equipamiento:{mano_der:fuente('tsukikage')}});
+ const disparo=motor.actuar(c,'autor','ataque','sujeto',minimo);
+ const clips=planificarVFX(disparo.evento_visual);
+ assert.ok(disparo.evento_visual.creado_en);
+ assert.ok(clips.some(clip=>clip.animacion==='kara-proyeccion'&&clip.desde.x===2&&clip.hasta.x===3));
+
+ const destino={x:2,y:4};
+ let separado=motor.actuar(c,'autor','equipo:mano_der:abrir-a-distancia','autor',minimo,false,destino);
+ separado=turno(motor.siguiente(separado,minimo),'autor');
+ const unido=motor.actuar(separado,'autor','equipo:mano_der:reencuentro-lunar','',minimo);
+ const reencuentro=planificarVFX(unido.evento_visual);
+ assert.ok(reencuentro.some(clip=>clip.animacion==='kara-reencuentro'&&clip.hasta.x===destino.x&&clip.hasta.y===destino.y));
+ assert.ok(reencuentro.some(clip=>clip.animacion==='kara-abrazo'&&clip.hasta.x===destino.x&&clip.hasta.y===destino.y));
+ assert.equal(unido.evento_visual.movimientos.find(m=>m.id==='autor').tipo,'teletransporte');
+});
+test('Castigo del amo consume la vida de Flor Negra y anima la recuperación de PH de Kara',()=>{
+ const {planificarVFX}=cargar('vfx');
+ const c=escena({equipamiento:{pechera:fuente('flor-negra')}});
+ const kara=miembro(c,'autor');
+ kara.ph=10;
+ const n=motor.actuar(c,'autor','equipo:pechera:castigo-del-amo','autor',minimo);
+ const resultado=miembro(n,'autor');
+ assert.equal(resultado.ph,14);
+ assert.equal(resultado.vida,kara.vida);
+ assert.equal(motor.recursosVisibles(resultado).find(r=>r.nombre==='Vida de Flor Negra').saldo,118);
+ assert.ok(planificarVFX(n.evento_visual).some(clip=>clip.animacion==='kara-castigo'));
+});
 test('una orden afecta solo a la primera acción coincidente y redirige a un aliado alcanzable',()=>{
  let c=escena({habilidades:[fuente('orden-condicionada')]});
  c=motor.actuar(c,'autor','hab:orden-condicionada:orden-condicionada','sujeto',minimo);
