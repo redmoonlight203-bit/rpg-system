@@ -42,8 +42,9 @@ export function ResumenEfecto({efecto:e,depth=0}:{efecto:EfectoRegla;depth?:numb
 }
 
 function animacionesDeAccion(e: Efecto) {
+  const desarmado = e.concepto?.id === 'desarmado' ? e.concepto.vfx : undefined;
   return [
-    ...clipsDeConfiguracion(e.vfx ?? e.concepto?.vfx).map(paso => paso.recurso),
+    ...clipsDeConfiguracion(e.vfx ?? desarmado).map(paso => paso.recurso),
     e.reaccion?.principal?.animacion,
     e.estado_def?.animacion?.id,
     e.manifestacion?.atravesar?.animacion,
